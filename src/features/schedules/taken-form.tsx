@@ -43,7 +43,8 @@ import {
 // A swipe that starts on a control never closes the drawer.
 const swipeIgnore = { 'data-base-ui-swipe-ignore': 'y' }
 
-function offsetLabel(local: string, dueAt: string) {
+/** How far the intake is from the scheduled time: '25 min after scheduled'. */
+export function offsetLabel(local: string, dueAt: string) {
   const minutes = Math.round((instantOf(local).getTime() - new Date(dueAt).getTime()) / 60000)
   if (!Number.isFinite(minutes)) return ''
   if (minutes === 0) return 'Same as scheduled'
