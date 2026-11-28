@@ -6,6 +6,7 @@ import { DoseReviewScreen } from './dose-review-a-screens'
  * Today (`238·A1`) or History (`238·A4`) on Magnesium's 08:00 dose, taken at 08:05. Taken at and
  * Amount show each fact once in one inset group; a change shows in berry and brings Save changes
  * and Cancel into the pinned footer. Saving and its problems reuse the existing badges and Alerts.
+ * #517 builds A1, A2 and A5, #518 A3, A4 and A8, and #519 A6, A7, A9 and A10.
  */
 export const doseReviewAFrames = [
   {
