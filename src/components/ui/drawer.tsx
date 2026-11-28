@@ -101,7 +101,19 @@ function DrawerSwipeHandle({ className, ...props }: React.ComponentProps<'div'>)
   )
 }
 
-function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.Props) {
+// The keyboard covers the bottom safe area, so the last block's padding shrinks while it is open.
+const safeAreaBottom =
+  'pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)-var(--drawer-keyboard-inset,0px)))]'
+
+function DrawerContent({
+  className,
+  children,
+  footer,
+  ...props
+}: DrawerPrimitive.Popup.Props & {
+  /** Pinned below the scroll body, outside it, so its actions stay visible while content scrolls. */
+  footer?: React.ReactNode
+}) {
   const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer()
   const swipeAxis = swipeDirection === 'down' || swipeDirection === 'up' ? 'y' : 'x'
 
@@ -151,14 +163,27 @@ function DrawerContent({ className, children, ...props }: DrawerPrimitive.Popup.
           {...props}
         >
           {showSwipeHandle && <DrawerSwipeHandle />}
-          {/* The scroll body. Touch drags swipe the drawer only once it is scrolled to the top.
-              The keyboard covers the bottom safe area, so its padding shrinks while it is open. */}
+          {/* The scroll body. Touch drags swipe the drawer only once it is scrolled to the top. */}
           <DrawerPrimitive.Content
             data-slot="drawer-content"
-            className="flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain rounded-[inherit] px-5 pb-[max(1.5rem,calc(1.5rem+env(safe-area-inset-bottom,0px)-var(--drawer-keyboard-inset,0px)))] transition-opacity duration-320 ease-calm select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none group-data-[swipe-direction=down]/drawer-popup:pt-4.5 motion-reduce:transition-none"
+            className={cn(
+              'flex min-h-0 flex-1 flex-col gap-4.5 overflow-y-auto overscroll-contain rounded-[inherit] px-5 transition-opacity duration-320 ease-calm select-text group-data-nested-drawer-open/drawer-popup:opacity-0 group-data-nested-drawer-swiping/drawer-popup:opacity-100 group-data-swiping/drawer-popup:select-none group-data-[swipe-direction=down]/drawer-popup:pt-4.5 motion-reduce:transition-none',
+              footer ? 'pb-4.5' : safeAreaBottom,
+            )}
           >
             {children}
           </DrawerPrimitive.Content>
+          {footer && (
+            <div
+              data-slot="drawer-footer"
+              className={cn(
+                'flex shrink-0 flex-col gap-1.5 bg-background px-5 pt-3',
+                safeAreaBottom,
+              )}
+            >
+              {footer}
+            </div>
+          )}
         </DrawerPrimitive.Popup>
       </DrawerPrimitive.Viewport>
     </DrawerPortal>
