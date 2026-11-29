@@ -40,7 +40,8 @@ the reference.
 
 - **Network:** MSW (`helpers/msw-server.ts`) answers at the network layer. Each test adds
   its handlers with `server.use`, counting reads where needed. An unhandled request fails
-  the test.
+  the test. Teardown also fails the test and names each scheduled dose with a pending save
+  or Unconfirmed save check. Await those operations before the test returns.
 - **Query:** each test creates a client with `createQueryClient()` (the session client
   stays out of tests). Seed existing query data with `setQueryData` and `updatedAt`.
 - **Forms:** when filling a form is only setup, seed values through the
