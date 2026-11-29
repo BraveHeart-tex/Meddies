@@ -104,6 +104,8 @@ what ships. Each design-critical screen has exactly one built frame, titled by t
   no Medications view. Styled markup a frame needs moves out of the page into a production
   component, such as `ScreenStack` and `SettingsScreen`. Production code takes props for its own
   callers only.
+- To open a dose drawer in a built frame, wrap the list in `ReminderLinkProvider` and pass
+  the Occurrence ID in its `occurrence` prop, as in Dose review (`515·A1`).
 - A design's build ticket moves its frames for design-critical screens to `built/` and deletes
   the rest. Deleting a frame retargets every citation of it to the built frame that
   replaces it; `tests/design-citations.test.ts` fails on a citation to a deleted frame. A redesign's build ticket replaces the built frame in place.
