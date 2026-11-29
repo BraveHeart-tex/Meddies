@@ -1,4 +1,7 @@
-import { resolve } from 'node:path'
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { PNG } from 'pngjs'
 import { afterEach, expect, test, vi } from 'vitest'
 
 const { launch, spawnSync } = vi.hoisted(() => ({ launch: vi.fn(), spawnSync: vi.fn() }))
@@ -10,11 +13,14 @@ vi.mock('node:child_process', async (original) => ({
 
 const argv = process.argv
 const exit = new Error('command exited')
-afterEach(() => {
+let comparisonRoot: string | undefined
+afterEach(async () => {
   process.argv = argv
   vi.restoreAllMocks()
   vi.resetAllMocks()
   vi.resetModules()
+  if (comparisonRoot) await rm(comparisonRoot, { recursive: true, force: true })
+  comparisonRoot = undefined
 })
 
 async function capture(...args: string[]) {
@@ -102,4 +108,82 @@ test.each(
   expect(error.mock.calls[0][0]).toContain('--scale')
   expect(launch).not.toHaveBeenCalled()
   expect(spawnSync).not.toHaveBeenCalled()
+})
+
+async function comparisonFolders() {
+  comparisonRoot = await mkdtemp(join(tmpdir(), 'meddies-lab-compare-'))
+  const before = join(comparisonRoot, 'before')
+  const out = join(comparisonRoot, 'after')
+  await Promise.all([mkdir(before), mkdir(out)])
+  launch.mockResolvedValue({ newPage: vi.fn(), close: vi.fn() })
+  return { before, out }
+}
+
+function syntheticPng(width: number, height: number, changedPixels: number[] = []) {
+  const png = new PNG({ width, height, fill: true })
+  for (const pixel of changedPixels) png.data[pixel * 4 + 3] = 255
+  return PNG.sync.write(png)
+}
+
+test('writes a diff and inclusive image-pixel bounds for a changed shared frame', async () => {
+  const { before, out } = await comparisonFolders()
+  const name = '109-changed-402x874.png'
+  await writeFile(join(before, name), syntheticPng(3, 4))
+  await writeFile(join(out, name), syntheticPng(3, 4, [4, 11]))
+
+  const { status } = await capture('--compare', before, '--out', out)
+
+  expect(status).toHaveBeenCalledWith(0)
+  const diff = PNG.sync.read(await readFile(join(out, '109-changed-diff.png')))
+  expect([diff.width, diff.height]).toEqual([3, 4])
+  expect([...diff.data.filter((_, index) => index % 4 === 3)]).toEqual([
+    0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255,
+  ])
+  expect(JSON.parse(await readFile(join(out, '109-comparison.json'), 'utf8'))).toEqual({
+    '109-changed': { minX: 1, minY: 1, maxX: 2, maxY: 3 },
+  })
+})
+
+test('reports identical frames and skips unmatched or nonstandard captures', async () => {
+  const { before, out } = await comparisonFolders()
+  const png = syntheticPng(2, 2)
+  await Promise.all([
+    writeFile(join(before, '109-same-402x874.png'), png),
+    writeFile(join(out, '109-same-402x874.png'), png),
+    writeFile(join(before, '109-removed-402x874.png'), png),
+    writeFile(join(out, '109-added-402x874.png'), png),
+    writeFile(join(before, '109-same-402x874@3x.png'), 'ignored'),
+    writeFile(join(out, '109-same-402x874@3x.png'), 'ignored'),
+    writeFile(join(before, '110-other-402x874.png'), 'ignored'),
+    writeFile(join(out, '110-other-402x874.png'), 'ignored'),
+  ])
+
+  const { status } = await capture('--out', out, '--compare', before)
+
+  expect(status).toHaveBeenCalledWith(0)
+  expect((await readdir(out)).filter((name) => name.endsWith('-diff.png'))).toEqual([
+    '109-same-diff.png',
+  ])
+  const diff = PNG.sync.read(await readFile(join(out, '109-same-diff.png')))
+  expect(diff.data.every((value) => value === 0)).toBe(true)
+  expect(JSON.parse(await readFile(join(out, '109-comparison.json'), 'utf8'))).toEqual({
+    '109-same': null,
+  })
+})
+
+test.each([
+  { input: Buffer.from('invalid PNG'), diagnostic: 'Cannot read PNG' },
+  { input: syntheticPng(2, 3), diagnostic: 'different dimensions' },
+])('fails on matching inputs with $diagnostic', async ({ input, diagnostic }) => {
+  const { before, out } = await comparisonFolders()
+  const name = '109-invalid-402x874.png'
+  await writeFile(join(before, name), syntheticPng(3, 2))
+  await writeFile(join(out, name), input)
+
+  const { status, error } = await capture('--compare', before, '--out', out)
+
+  expect(status).toHaveBeenCalledWith(1)
+  expect(error.mock.calls.flat().join('\n')).toContain(diagnostic)
+  expect(error.mock.calls.flat().join('\n')).toContain(join(out, name))
+  expect(await readdir(out)).toEqual([name])
 })
