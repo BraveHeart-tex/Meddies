@@ -1,3 +1,4 @@
+import { openAmountCorrection, openTimeCorrection } from './dose-review'
 import { expect, test } from './fixtures'
 import { datePicker, expectTime, pickDate, pickTime } from './pickers'
 import {
@@ -112,10 +113,8 @@ test('review, edit and correct past doses in History', async ({
   await test.step('edit actual intake details without changing the schedule', async () => {
     const originalTakenAt = await intakeTime(first).getAttribute('datetime')
     await reviewFirst()
-    await dialog.getByRole('button', { name: /^Change time or amount, / }).click()
+    await openAmountCorrection(dialog)
     await expect(dialog.getByLabel(/^Amount/)).toHaveValue('½')
-    await expect(takenDay(dialog, '2035-06-15')).toHaveAttribute('aria-pressed', 'true')
-    await expectTime(dialog, 'Taken time in Istanbul', '09:00')
     await dialog.getByLabel(/^Amount/).fill('1.5')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(first).toContainText('took 1½ tablets')
@@ -130,7 +129,9 @@ test('review, edit and correct past doses in History', async ({
 
   await test.step('edit actual time while preserving quantity', async () => {
     await reviewFirst()
-    await dialog.getByRole('button', { name: /^Change time or amount, / }).click()
+    await openTimeCorrection(dialog)
+    await expect(takenDay(dialog, '2035-06-15')).toHaveAttribute('aria-pressed', 'true')
+    await expectTime(dialog, 'Taken time in Istanbul', '09:00')
     await takenDay(dialog, date).click()
     await pickTime(page, 'Taken time in Istanbul', '12:00')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
