@@ -33,6 +33,7 @@ export const designCriticalScreens = [
   'Fresh Stock count',
   'Final Type correction review',
   'Scanner',
+  'Dose review',
 ] as const
 
 /**

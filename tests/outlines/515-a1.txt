@@ -1,0 +1,18 @@
+- dialog "Magnesium"
+  - heading "Magnesium" [level=2]
+  - paragraph
+    - text: 400 mg · tablet
+  - button "Close dose details"
+  - text: Taken
+  - text: Scheduled
+  - time
+    - text: 08:00 today
+  - group
+    - list
+      - listitem
+        - button "Taken at 08:05 today, 5 min after scheduled"
+          - time
+      - listitem
+        - text: Amount
+        - text: 1 tablet
+    - button "I skipped it instead, Magnesium at 08:00"

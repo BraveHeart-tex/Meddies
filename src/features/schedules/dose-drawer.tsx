@@ -23,6 +23,7 @@ export function DoseDrawer({
   type,
   title,
   description,
+  layout = 'record',
   initialFocus,
   finalFocus,
   onClose,
@@ -34,6 +35,8 @@ export function DoseDrawer({
   type: MedicineType
   title: string
   description: string
+  /** A recorded dose's review puts the Type tile, title and Close on one row (515·A1). */
+  layout?: 'record' | 'review'
   /** Replaces the title as the open target when it returns an element. */
   initialFocus?: () => HTMLElement | null
   finalFocus?: RefObject<HTMLElement | null>
@@ -60,9 +63,21 @@ export function DoseDrawer({
         initialFocus={() => initialFocus?.() ?? titleRef.current}
         finalFocus={finalFocus}
       >
-        <DrawerHeader className="grid grid-cols-[1fr_auto] items-center gap-3.5">
-          <TypeTile type={type} size="lg" />
-          <div className="order-3 col-span-full flex min-w-0 flex-col gap-0.75 wrap-break-word">
+        <DrawerHeader
+          className={
+            layout === 'review'
+              ? 'flex-row items-center gap-3'
+              : 'grid grid-cols-[1fr_auto] items-center gap-3.5'
+          }
+        >
+          <TypeTile type={type} size={layout === 'review' ? 'md' : 'lg'} />
+          <div
+            className={
+              layout === 'review'
+                ? 'flex min-w-0 flex-1 flex-col gap-0.5 wrap-break-word'
+                : 'order-3 col-span-full flex min-w-0 flex-col gap-0.75 wrap-break-word'
+            }
+          >
             <DrawerTitle
               ref={titleRef}
               tabIndex={-1}

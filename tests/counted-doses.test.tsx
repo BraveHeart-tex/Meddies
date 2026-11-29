@@ -111,9 +111,9 @@ function renderWith(ui: React.ReactNode) {
   return userEvent.setup()
 }
 
-// The frame's "Taken at 08:00 · 2 puffs" is the drawer's recorded line, worded
-// "Taken 2 puffs at 08:00" (recorded-outcome.tsx).
-test('a scheduled Inhaler dose change reads "Taken 2 puffs at 08:00" and saves 1 puff (#265)', async () => {
+// The frame's "Taken at 08:00 · 2 puffs" is the review's Taken at and Amount facts
+// (taken-facts.tsx).
+test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#265)', async () => {
   const { writes } = api(inhaler, [schedule])
   const user = renderWith(<SchedulePanel mode="today" initialNow={now} />)
   await user.click(

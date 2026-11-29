@@ -65,10 +65,10 @@ const primaryLabels: Record<Mode, { save: string; retry: string }> = {
 }
 
 /**
- * Actual intake details for a Taken outcome. `record` opens from the
- * drawer's outcome choice, `correct` changes a Skipped dose to Taken, and `edit` opens a recorded
- * intake through Change time or amount. Values stay here; the parent's mutation owns saving, the duplicate
- * lock, retry identity and errors.
+ * Actual intake details for a Taken outcome. `record` opens from the drawer's outcome choice,
+ * `correct` changes a Skipped dose to Taken, and `edit` opens a recorded intake from the review's
+ * Taken at row, which mounts it on the saved values. Values stay here; the parent's mutation owns
+ * saving, the duplicate lock, retry identity and errors.
  */
 export function TakenForm({
   dose,
@@ -166,32 +166,6 @@ export function TakenForm({
 
   return (
     <>
-      {/* Hidden while its fields are open, so focus moves to the chosen Taken at; Cancel closes them (#283). */}
-      {mode === 'edit' && !open && (
-        <Button
-          type="button"
-          variant="outline"
-          aria-expanded={false}
-          aria-controls={id}
-          aria-label={`Change time or amount, ${medicine.label} at ${formatTime(dose.dueAt)}`}
-          disabled={saving}
-          onClick={() => {
-            if (dose.status === 'Taken') {
-              setSubmitted(null)
-              form.reset(takenFormDefaults(medicine.unit, dose.record.quantity, original))
-            }
-            onOpen(true)
-            requestAnimationFrame(() =>
-              document
-                .getElementById(id)
-                ?.querySelector<HTMLElement>('[aria-pressed="true"]')
-                ?.focus(),
-            )
-          }}
-        >
-          Change time or amount
-        </Button>
-      )}
       <form
         id={id}
         noValidate

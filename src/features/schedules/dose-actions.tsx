@@ -15,7 +15,9 @@ import { DoseDrawer } from './dose-drawer'
 import { OutcomeChoice } from './outcome-choice'
 import { outcomeConfirmation } from './dose-confirmation'
 import { ScheduledChip } from './scheduled-chip'
-import { RecordedElsewhere, RecordedOutcome } from './recorded-outcome'
+import { DoseStatusLine } from './dose-status-line'
+import { TakenReview } from './taken-review'
+import { RecordedElsewhere, SkippedOutcome } from './recorded-outcome'
 import type { AttemptForm, DoseCommand } from './dose-saves'
 import { useDoseDrawerDraft } from './use-dose-drawer-draft'
 import { useDoseOutcomeMutation } from './use-dose-outcome-mutation'
@@ -198,6 +200,19 @@ export function DoseActions({
       snooze.attempt?.uncertain ||
       (clock.now().getTime() >= Date.parse(dose.dueAt) &&
         clock.now().getTime() <= Date.parse(dose.dueAt) + 80 * 60_000))
+  // Taken at opens the existing editor on the saved values, pinned to the reviewed revision.
+  function editTaken(open: boolean) {
+    clearError()
+    // Only a Taken dose's facts open the editor.
+    const editing = open && dose.status === 'Taken' ? dose : null
+    setEditingDose(editing)
+    pinCorrection(editing && { outcome: 'Taken', revision: editing.record.revision ?? 0 })
+    if (editing) return
+    resetRetry()
+    setDrawerOpen(false)
+  }
+
+  const StatusLine = recorded ? DoseStatusLine : ScheduledChip
   const choosing = !recorded || correcting || (openedWithoutOutcome && editor !== null)
 
   return (
@@ -264,6 +279,7 @@ export function DoseActions({
         type={medicine.unit}
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+        layout={recorded ? 'review' : 'record'}
         initialFocus={() => (focusNowOnOpen.current ? nowChoice.current : null)}
         finalFocus={returnFocus}
         onClose={() => {
@@ -276,9 +292,10 @@ export function DoseActions({
         }}
       >
         <div className="flex flex-col gap-1.5">
-          <ScheduledChip
+          {/* A recorded dose's review shows its status line; a record shows the Scheduled chip. */}
+          <StatusLine
             dose={dose}
-            today={todayDate}
+            today={reference}
             savingOutcome={saving ? savingOutcome : null}
             unconfirmed={problem?.kind === 'uncertain'}
           />
@@ -297,45 +314,28 @@ export function DoseActions({
         {openedWithoutOutcome && recorded && editor !== null && <RecordedElsewhere dose={dose} />}
         {recorded && (!correcting || needsReview) && (
           <>
-            <RecordedOutcome dose={dose} unit={medicine.unit} today={istanbulDate(clock.now())} />
+            {dose.status === 'Skipped' && <SkippedOutcome />}
             <fieldset
               disabled={needsReview}
               data-base-ui-swipe-ignore="y"
-              className="flex min-w-0 flex-wrap gap-2.5"
+              className="flex min-w-0 flex-wrap gap-x-2.5 gap-y-3"
             >
-              {(dose.status === 'Taken' || editingDose !== null) &&
-                (editingDose ?? dose).status === 'Taken' && (
-                  <TakenForm
-                    dose={editingDose ?? dose}
-                    medicine={medicine}
-                    open={editingDose !== null}
-                    saving={saving}
-                    reviewRequired={needsReview}
-                    problem={editingDose ? problem : null}
-                    mode="edit"
-                    onOpen={(open) => {
-                      clearError()
-                      if (open && dose.status === 'Taken') {
-                        setEditingDose(dose)
-                        pinCorrection({
-                          outcome: 'Taken',
-                          revision: dose.record.revision ?? 0,
-                        })
-                      }
-                      if (!open) {
-                        resetRetry()
-                        pinCorrection(null)
-                        setEditingDose(null)
-                        setDrawerOpen(false)
-                      }
-                    }}
-                    onSubmit={(details) => save({ outcome: 'Taken', ...details })}
-                  />
-                )}
+              <TakenReview
+                dose={dose}
+                editing={editingDose}
+                medicine={medicine}
+                today={reference}
+                saving={saving}
+                reviewRequired={needsReview}
+                problem={problem}
+                onEditing={editTaken}
+                onSubmit={(details) => save({ outcome: 'Taken', ...details })}
+              />
               {editingDose === null && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={dose.status === 'Taken' ? 'ghost' : 'outline'}
+                  className={dose.status === 'Taken' ? 'w-full' : undefined}
                   aria-label={`${switchLabel}, ${medicine.label} at ${formatTime(dose.dueAt)}`}
                   onClick={() => {
                     pinCorrection({
