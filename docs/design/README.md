@@ -147,6 +147,20 @@ than 1 adds a `<slug>-402x874@<n>x.png` at the same CSS viewport and normal text
 For example, `--scale 3` adds a 1206×2622 PNG and preserves the standard PNG and JSON.
 Use `--out <dir>` to choose the output folder, in either order with `--scale`.
 
+For capture review, use separate, fresh output folders before and after the change:
+
+```sh
+pnpm lab:capture 241- --out /tmp/241-before
+pnpm lab:capture 241- --out /tmp/241-after --compare /tmp/241-before
+```
+
+Compare mode pairs standard PNGs by frame slug within the requested prefix. Each shared
+frame gets a `<slug>-diff.png` with changed pixels in magenta on a transparent background.
+The output folder's `<prefix>comparison.json` maps each shared slug to its inclusive,
+zero-based image-pixel bounds (`minX`, `minY`, `maxX`, `maxY`), or `null` for identical
+images. Frames present in only one folder produce no diff. An unreadable matching PNG or
+a pair with different dimensions makes the command fail.
+
 The command hides the Next dev overlay and exits non-zero on horizontal overflow or a
 console error. The design-ticket skill (`.agents/skills/design-ticket/`) runs the full
 process, including attaching captures to the issue. Choose additional checks by risk under
@@ -159,7 +173,8 @@ MEDDIES_BROWSER_DEV=1 MEDDIES_VISUAL_OUT=/tmp/meddies-lab pnpm exec playwright t
 
 A significant visual change to a design-critical screen (layout, spacing, type, color or
 control placement) gets a capture review: capture its built frames before building and again
-after, compare the PNGs yourself, fix unintended drift, and attach both sets to the evidence
+after. Use the diff PNG and bounds to locate changed areas in the original captures and name
+the affected controls or regions in the evidence. Fix unintended drift and attach both sets
 with every remaining difference named. Outlines cover copy and structure, not this.
 
 `gh issue comment --attach` takes images and video only; link JSON from the CI run or paste

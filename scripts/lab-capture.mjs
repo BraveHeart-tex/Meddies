@@ -4,26 +4,31 @@
 // on horizontal overflow or a console error. Probes the browser before builds or services.
 // Runs its own next dev, so stop pnpm dev first. Holds the generated Next.js files lock
 // (scripts/next-output-lock.mjs) from before the preflight; its journeys re-enter it.
-// Usage: pnpm lab:capture <slug-prefix> [--out <dir>] [--scale <n>]
+// Usage: pnpm lab:capture <slug-prefix> [--out <dir>] [--scale <n>] [--compare <before-dir>]
 import { spawnSync } from 'node:child_process'
+import { realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import * as playwright from '@playwright/test'
 import { browserUse } from './browser-config.mjs'
 import { devServerError } from './dev-server.mjs'
+import { compareCaptures } from './lab-capture-compare.mjs'
 import { acquireNextOutputLock } from './next-output-lock.mjs'
 
 const [prefix, ...args] = process.argv.slice(2)
 let dir
 let scale
+let beforeDir
 try {
   if (!prefix || prefix.startsWith('-')) throw new Error('Provide a frame slug prefix.')
   const { values } = parseArgs({
     args,
-    options: { out: { type: 'string' }, scale: { type: 'string' } },
+    options: { out: { type: 'string' }, scale: { type: 'string' }, compare: { type: 'string' } },
   })
   dir = values.out
+  beforeDir = values.compare
+  if (beforeDir === '') throw new Error('--compare requires a directory.')
   if (dir === '') throw new Error('--out requires a directory.')
   if (values.scale !== undefined) {
     scale = Number(values.scale)
@@ -33,7 +38,9 @@ try {
   }
 } catch (error) {
   console.error(`[lab:capture] ${error.message}`)
-  console.error('Usage: pnpm lab:capture <slug-prefix> [--out <dir>] [--scale <n>]')
+  console.error(
+    'Usage: pnpm lab:capture <slug-prefix> [--out <dir>] [--scale <n>] [--compare <before-dir>]',
+  )
   process.exit(2)
 }
 const devServer = await devServerError(process.cwd())
@@ -42,6 +49,20 @@ if (devServer) {
   process.exit(1)
 }
 const out = dir ? resolve(dir) : join(tmpdir(), 'meddies-lab', prefix)
+if (beforeDir !== undefined) {
+  try {
+    beforeDir = await realpath(beforeDir)
+    if (!(await stat(beforeDir)).isDirectory()) throw new Error(`${beforeDir} is not a directory.`)
+    const actualOut = await realpath(out).catch((error) => {
+      if (error.code !== 'ENOENT') throw error
+      return out
+    })
+    if (beforeDir === actualOut) throw new Error('Use separate --compare and --out directories.')
+  } catch (error) {
+    console.error(`[lab:capture] --compare: ${error.message}`)
+    process.exit(1)
+  }
+}
 let lock
 try {
   lock = await acquireNextOutputLock({ root: process.cwd(), owner: 'pnpm lab:capture' })
@@ -80,7 +101,7 @@ try {
 
 // Global setup expects the Worker bundle even when no frame reads storage.
 if (run('pnpm', ['worker:build']) !== 0) await exit(1)
-const status = run(
+let status = run(
   'pnpm',
   ['exec', 'playwright', 'test', 'browser/lab-capture', '--project=phone', '--grep=@visual'],
   {
@@ -91,5 +112,14 @@ const status = run(
     MEDDIES_LAB_SCALE: scale === undefined ? '' : String(scale),
   },
 )
+if (status === 0 && beforeDir !== undefined) {
+  try {
+    const report = await compareCaptures(prefix, beforeDir, out)
+    console.log(`[lab:capture] Comparison bounds in ${report}`)
+  } catch (error) {
+    console.error(`[lab:capture] ${error.message}`)
+    status = 1
+  }
+}
 console.log(`[lab:capture] ${status === 0 ? 'PASS' : 'FAIL'}: captures and JSON in ${out}`)
 await exit(status)
