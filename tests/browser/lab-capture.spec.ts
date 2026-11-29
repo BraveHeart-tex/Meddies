@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { hydrated, scrollsHorizontally, stylesheetsLoaded } from './actions'
-import type { Browser, Locator, Page } from '@playwright/test'
+import type { Browser, Locator, Page, Route } from '@playwright/test'
 import { captureCases } from './capture'
 import { expect, test } from './fixtures'
 import { correctionDay, openTimeCorrection } from './dose-review'
@@ -214,8 +214,66 @@ const takenAtCaptures = [
   },
 ]
 
-for (const { slug, title, text, prepare } of takenAtCaptures) {
-  test(`capture Taken at in Dose review - ${title}`, { tag: '@visual' }, async ({ page }) => {
+/** Amount at 0.5, then Save changes with `answer` deciding the PATCH. */
+const saveAmount =
+  (answer: (route: Route) => Promise<void> | void) => async (page: Page, review: Locator) => {
+    await review.getByRole('button', { name: 'Fewer: Amount' }).click()
+    await page.route('**/api/schedules', (route) =>
+      route.request().method() === 'PATCH' ? answer(route) : route.fallback(),
+    )
+    await review.getByRole('button', { name: 'Save changes' }).click()
+  }
+
+// #519 save states, production-backed: the lab's seeded read returns the original record.
+const saveStateCaptures = [
+  {
+    slug: '515-a6',
+    title: 'saving',
+    text: 'Saving · Taken',
+    // Held unanswered for the capture.
+    prepare: saveAmount(() => new Promise<void>(() => {})),
+  },
+  {
+    slug: '515-a7',
+    title: 'unconfirmed',
+    text: 'That might not have saved.',
+    allow: 'net::ERR_FAILED',
+    prepare: saveAmount((route) => route.abort()),
+  },
+  {
+    slug: '515-a9',
+    title: 'offline',
+    text: "You're offline. Keep Meddies open to retain these details. Reconnect to save.",
+    async prepare(page: Page, review: Locator) {
+      await review.getByRole('button', { name: 'Fewer: Amount' }).click()
+      await page.context().setOffline(true)
+    },
+  },
+  {
+    slug: '515-a10',
+    title: 'conflict',
+    text: "This dose has changed. Check what's saved now.",
+    allow: '409 (Conflict)',
+    prepare: saveAmount((route) => route.fulfill({ status: 409, json: { error: 'conflict' } })),
+  },
+]
+
+const reviewCaptures = [
+  ...takenAtCaptures.map((entry) => ({
+    ...entry,
+    title: `Taken at - ${entry.title}`,
+    open: openTimeCorrection,
+    allow: entry.slug === '515-a8' ? '400 (Bad Request)' : undefined,
+  })),
+  ...saveStateCaptures.map((entry) => ({
+    allow: undefined,
+    ...entry,
+    open: (review: Locator) => review.getByRole('button', { name: /^Amount\b/ }).click(),
+  })),
+]
+
+for (const { slug, title, text, prepare, open, allow } of reviewCaptures) {
+  test(`capture Dose review - ${title}`, { tag: '@visual' }, async ({ page }) => {
     const out = process.env.MEDDIES_VISUAL_OUT
     const prefix = process.env.MEDDIES_LAB_PREFIX
     // eslint-disable-next-line playwright/no-skipped-test -- local design review opt-in
@@ -228,12 +286,12 @@ for (const { slug, title, text, prepare } of takenAtCaptures) {
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => {
       if (message.type() !== 'error') return
-      if (slug === '515-a8' && message.text().includes('400 (Bad Request)')) return
+      if (allow && message.text().includes(allow)) return
       errors.push(message.text())
     })
     await openLabFrame(page, '515-a1')
     const review = page.getByRole('dialog', { name: 'Magnesium' })
-    await openTimeCorrection(review)
+    await open(review)
     await prepare(page, review)
     await expect(review.getByText(text, { exact: true })).toBeVisible()
     const screenshot = `${slug}-${viewport.width}x${viewport.height}.png`

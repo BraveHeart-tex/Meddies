@@ -311,16 +311,20 @@ class DoseSaves {
       } else if (response.status === 409) {
         await this.checkRecorded(dose, request.today)
         if (!this.active) return
+        // A review fact-row change keeps the drawer open, read-only, until she checks (#519).
+        const inReview = request.form?.savedAmount !== undefined
         settle({
           attempt: null,
           correction: null,
           form: undefined,
-          error: correction
-            ? "This dose changed somewhere else, so your change didn't save. Check what's saved now before changing it again."
-            : "This dose is already logged. Check what's saved.",
+          error: inReview
+            ? saveMessages.doseChanged
+            : correction
+              ? "This dose changed somewhere else, so your change didn't save. Check what's saved now before changing it again."
+              : "This dose is already logged. Check what's saved.",
           needsReview: true,
         })
-        this.finish(key)
+        if (!inReview) this.finish(key)
       } else if (response.ok) {
         const body = await response.json()
         if (!this.active) return
