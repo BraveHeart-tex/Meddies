@@ -1,8 +1,6 @@
 import type { Medicine } from '@/features/medicines/contract'
-import type { DoseOutcomeRecord, SkippedDoseRecord } from '@/features/schedules/contract'
-import { scheduleHistoryDay } from '@/features/schedules/occurrences'
 import type { QueryFixtures } from '../fixture-query'
-import { magnesium, magnesiumSchedule, morningTaken, NOW, routine, TODAY } from '../lab-fixtures'
+import { magnesium, morningTaken, routine, TODAY } from '../lab-fixtures'
 
 /**
  * #515 Review and change a recorded dose: Magnesium's 08:00 dose today, taken at 08:05, opened
@@ -52,7 +50,6 @@ export type TakenAt =
 
 /** One frame's drawer state. Omitted values keep the saved ones. */
 export type ReviewState = {
-  status: 'Taken' | 'Skipped'
   timeOpen?: boolean
   amountOpen?: boolean
   takenAt?: TakenAt
@@ -60,34 +57,10 @@ export type ReviewState = {
   save?: 'saving' | 'unconfirmed' | 'rejected' | 'offline' | 'conflict'
 }
 
-const skippedMorning: SkippedDoseRecord = {
-  outcome: 'Skipped',
-  scheduleId: magnesiumSchedule.id,
-  dueAt: morningTaken.dueAt,
-  recordedAt: '2026-11-09T05:30:00.000Z',
-  revision: 1,
-}
-
-/** Today behind the drawer, with the 08:00 Magnesium skipped instead of taken. */
-export function routineFor(status: ReviewState['status']): QueryFixtures {
-  if (status === 'Taken') return { ...routine, medicines: withReviewMedicine() }
-  const records: DoseOutcomeRecord[] = routine.snapshot.records.map((record) =>
-    record === morningTaken ? skippedMorning : record,
-  )
-  // Istanbul midnight starting today.
-  const todayRecords = records.filter((record) => record.dueAt >= '2026-11-08T21:00:00.000Z')
-  return {
-    ...routine,
-    medicines: withReviewMedicine(),
-    snapshot: { ...routine.snapshot, records },
-    history: {
-      [TODAY]: scheduleHistoryDay(routine.snapshot.schedules, TODAY, new Date(NOW), todayRecords),
-    },
-  }
-}
-
-function withReviewMedicine() {
-  return routine.medicines.map((medicine) =>
+/** Today behind the drawer, with the two strength periods for Magnesium. */
+export const reviewRoutine: QueryFixtures = {
+  ...routine,
+  medicines: routine.medicines.map((medicine) =>
     medicine.id === reviewMedicine.id ? reviewMedicine : medicine,
-  )
+  ),
 }

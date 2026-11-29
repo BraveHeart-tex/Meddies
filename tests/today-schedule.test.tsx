@@ -755,7 +755,7 @@ describe('recording a dose', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 
-  test('changing a skipped dose reads in plain wording', async () => {
+  test('a Skipped dose shows one status and scheduled time before opening the record flow', async () => {
     schedulesApi(initialNow)
     const record: DoseOutcomeRecord = {
       scheduleId: scheduleFor('09:00').id,
@@ -777,7 +777,13 @@ describe('recording a dose', () => {
     await doses()
     await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
-    expect(within(dialog).getByText('Skipped.')).toBeVisible()
+    expect(within(dialog).getByText('Skipped', { exact: true })).toBeVisible()
+    expect(within(dialog).queryByText('Skipped.')).not.toBeInTheDocument()
+    expect(within(dialog).getByText('Scheduled', { exact: true })).toBeVisible()
+    expect(within(dialog).getByText('09:00 today', { exact: true })).toHaveAttribute(
+      'datetime',
+      record.dueAt,
+    )
     const change = within(dialog).getByRole('button', {
       name: 'I took it instead, Morning Tablet at 09:00',
     })

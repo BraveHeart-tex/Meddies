@@ -52,7 +52,7 @@ export const savedAt: TakenAt = {
   time: saved.takenAt.slice(11),
 }
 
-/* 515·A1-A10 header: the Type tile, the label over "strength · Type", and Close on one row. */
+/* The production Dose review (515·A1) puts the Type tile, title and Close on one row. */
 export function ReviewHeader({ saving }: { saving: boolean }) {
   return (
     <DrawerHeader className="flex-row items-center gap-3">
@@ -81,14 +81,14 @@ export function ReviewHeader({ saving }: { saving: boolean }) {
 
 /* The status line replaces the Scheduled chip: the status badge, then the scheduled time. A save
    in flight or unconfirmed takes the badge's slot. */
-export function StatusLine({ status, save }: Pick<ReviewState, 'status' | 'save'>) {
+export function StatusLine({ save }: Pick<ReviewState, 'save'>) {
   const pending =
     save === 'saving' || save === 'unconfirmed'
-      ? { id: 'review', outcome: status, unconfirmed: save === 'unconfirmed' }
+      ? { id: 'review', outcome: 'Taken' as const, unconfirmed: save === 'unconfirmed' }
       : undefined
   return (
     <div className="-mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-body-sm font-bold text-muted-foreground">
-      <DoseStatusBadge status={status} pending={pending} />
+      <DoseStatusBadge status="Taken" pending={pending} />
       <span>
         Scheduled{' '}
         <time dateTime={saved.dueAt} className="font-extrabold text-foreground">
