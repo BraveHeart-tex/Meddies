@@ -84,8 +84,8 @@ export const builtFrames = [
     title: 'Dose review',
     citation: '515·A1',
     route: '/?occurrence=<id>',
-    // Today with the 08:00 Magnesium's drawer open, as its Reminder link opens it. Amount is a
-    // read-only fact until inline editing ships (#523).
+    // Today with the 08:00 Magnesium drawer open from its Reminder link. Open Amount and
+    // tap minus to see the pinned save footer.
     render: () => (
       <FixtureQuery {...routine}>
         <AppShell current="/">

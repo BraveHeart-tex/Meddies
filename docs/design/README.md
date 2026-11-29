@@ -106,6 +106,8 @@ what ships. Each design-critical screen has exactly one built frame, titled by t
   callers only.
 - To open a dose drawer in a built frame, wrap the list in `ReminderLinkProvider` and pass
   the Occurrence ID in its `occurrence` prop, as in Dose review (`515·A1`).
+- In Dose review (`515·A1`), open Amount and tap minus once to review the changed Amount
+  and pinned footer. `pnpm lab:capture 515-` captures this state as `515-a2-402x874.png`.
 - A design's build ticket moves its frames for design-critical screens to `built/` and deletes
   the rest. Deleting a frame retargets every citation of it to the built frame that
   replaces it; `tests/design-citations.test.ts` fails on a citation to a deleted frame. A redesign's build ticket replaces the built frame in place.

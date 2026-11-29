@@ -66,6 +66,8 @@ export function useDoseOutcomeMutation({
   const problem = save?.problem ?? null
   // An unconfirmed attempt keeps its problem until retried, reconciled or reviewed.
   const uncertain = problem?.kind === 'uncertain' && !!save?.attempt
+  const savedAmount = save?.form?.savedAmount
+  const retry = savedAmount !== undefined ? store.retryDetails(key) : null
   return {
     submit(command: DoseCommand, form?: AttemptForm) {
       return store.submit(key, {
@@ -89,6 +91,8 @@ export function useDoseOutcomeMutation({
     problem,
     /** The attempt a reopened drawer restores, with its outcome and form values. */
     attempt: save?.attempt ? { outcome: save.attempt.payload.outcome, form: save.form } : null,
+    amountRetry:
+      retry?.outcome === 'Taken' && savedAmount !== undefined ? { ...retry, savedAmount } : null,
     clearFeedback() {
       if (uncertain) return
       store.clearFeedback(key)
@@ -108,6 +112,11 @@ export function useDoseOutcomeMutation({
     },
     pinCorrection(correction: PinnedCorrection | null) {
       pinnedCorrection.current = correction
+    },
+    cancelCorrection() {
+      pinnedCorrection.current = null
+      store.discard(key)
+      if (!needsReview) store.clearFeedback(key)
     },
     resetRetry() {
       store.discard(key)

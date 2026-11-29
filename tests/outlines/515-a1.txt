@@ -13,6 +13,5 @@
         - button "Taken at 08:05 today, 5 min after scheduled"
           - time
       - listitem
-        - text: Amount
-        - text: 1 tablet
+        - button "Amount 1 tablet"
     - button "I skipped it instead, Magnesium at 08:00"

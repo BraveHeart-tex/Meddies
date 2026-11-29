@@ -1,13 +1,11 @@
 'use client'
 
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { medicineForDose } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
-import { saveMessages } from '@/lib/save-messages'
 import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 import { SkippedForm } from './skipped-form'
 import { TakenForm } from './taken-form'
@@ -16,7 +14,8 @@ import { OutcomeChoice } from './outcome-choice'
 import { outcomeConfirmation } from './dose-confirmation'
 import { ScheduledChip } from './scheduled-chip'
 import { DoseStatusLine } from './dose-status-line'
-import { TakenReview } from './taken-review'
+import { DoseReviewAlert, RecordedDoseReview } from './taken-review'
+import { useTakenAmount } from './use-taken-amount'
 import { RecordedElsewhere } from './recorded-outcome'
 import type { AttemptForm, DoseCommand } from './dose-saves'
 import { useDoseDrawerDraft } from './use-dose-drawer-draft'
@@ -76,8 +75,10 @@ export function DoseActions({
     needsReview,
     problem,
     attempt,
+    amountRetry,
     clearFeedback,
     clearError,
+    cancelCorrection,
     dismissReview,
     reviewCurrent,
     pinCorrection,
@@ -107,6 +108,8 @@ export function DoseActions({
     onFinished() {
       draft.discard()
       setCorrecting(false)
+      amount.reset()
+      pinCorrection(null)
       setEditingDose(null)
       setEditor(null)
       setDrawerOpen(false)
@@ -121,6 +124,18 @@ export function DoseActions({
     setSavingOutcome(command.outcome)
     return submit(command, form)
   }
+
+  const amount = useTakenAmount({
+    unit: medicine.unit,
+    saving,
+    needsReview,
+    problem,
+    retryQuantity: amountRetry?.quantity,
+    onPin: pinCorrection,
+    onCancel: cancelCorrection,
+    onSave: (command, savedAmount, value) =>
+      save(command, { savedAmount, values: value, now: clock.now().toISOString() }),
+  })
 
   function edit(outcome: Outcome | null) {
     setEditor(outcome)
@@ -164,6 +179,7 @@ export function DoseActions({
     focusNowOnOpen.current = false
     clearFeedback()
     setDrawerOpen(true)
+    if (dose.status === 'Taken' && amountRetry) amount.restore(amountRetry)
     if (!recorded && unconfirmed && attempt) choose(attempt.outcome)
   }
   // A Reminder link for this dose opens its drawer like a row tap (#367).
@@ -185,8 +201,6 @@ export function DoseActions({
   const attemptMatches = (outcome: Outcome) =>
     problem?.kind !== 'uncertain' || !attempt || attempt.outcome === outcome
   const verb = recorded ? 'Review' : 'Record'
-  // Names the outcome the review switches to (#283 F6).
-  const switchLabel = dose.status === 'Skipped' ? 'I took it instead' : 'I skipped it instead'
   // A dose from another day names that day: 'Record dose for Melatonin scheduled at 22:30 on Thu 5 Nov'.
   const reference = todayDate ?? istanbulDate(clock.now())
   const dueDate = istanbulDate(new Date(dose.dueAt))
@@ -205,6 +219,7 @@ export function DoseActions({
     clearError()
     // Only a Taken dose's facts open the editor.
     const editing = open && dose.status === 'Taken' ? dose : null
+    if (!editing) amount.reset()
     setEditingDose(editing)
     pinCorrection(editing && { outcome: 'Taken', revision: editing.record.revision ?? 0 })
     if (editing) return
@@ -212,6 +227,10 @@ export function DoseActions({
     setDrawerOpen(false)
   }
 
+  const amountFooter = dose.status === 'Taken' && !correcting && !editingDose && amount.footer
+  const reviewAlert = needsReview && drawerOpen && (
+    <DoseReviewAlert error={error} onReview={reviewCurrent} />
+  )
   const StatusLine = recorded ? DoseStatusLine : ScheduledChip
   const choosing = !recorded || correcting || (openedWithoutOutcome && editor !== null)
 
@@ -252,25 +271,20 @@ export function DoseActions({
         editor === null &&
         !correcting &&
         editingDose === null && (
-          <Alert className="relative z-10 mt-1 basis-full [overflow-wrap:anywhere]">
-            <AlertDescription className="flex flex-col items-start gap-2 text-foreground">
-              <p>{error}</p>
-              {needsReview && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
+          <DoseReviewAlert
+            className="relative z-10 mt-1 basis-full [overflow-wrap:anywhere]"
+            error={error}
+            onReview={
+              needsReview
+                ? () => {
                     void refresh()
                     // A closed unconfirmed attempt ends here; a conflict only hides its button.
                     if (attempt) reviewCurrent()
                     else dismissReview()
-                  }}
-                >
-                  {saveMessages.checkWhatsSaved}
-                </Button>
-              )}
-            </AlertDescription>
-          </Alert>
+                  }
+                : undefined
+            }
+          />
         )}
       <DoseDrawer
         open={drawerOpen}
@@ -280,6 +294,14 @@ export function DoseActions({
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
         layout={recorded ? 'review' : 'record'}
+        footer={
+          amountFooter && (
+            <>
+              {reviewAlert}
+              {amountFooter}
+            </>
+          )
+        }
         initialFocus={() => (focusNowOnOpen.current ? nowChoice.current : null)}
         finalFocus={returnFocus}
         onClose={() => {
@@ -287,6 +309,8 @@ export function DoseActions({
           setDrawerOpen(false)
           setEditor(null)
           setCorrecting(false)
+          amount.reset()
+          pinCorrection(null)
           setEditingDose(null)
           setOpenedWithoutOutcome(false)
         }}
@@ -301,52 +325,26 @@ export function DoseActions({
           />
           {!recorded && snoozeResult && <SnoozeResultLine snooze={snoozeResult} />}
         </div>
-        {needsReview && drawerOpen && (
-          <Alert>
-            <AlertDescription className="flex flex-col items-start gap-2 text-foreground">
-              <p>{error}</p>
-              <Button type="button" variant="outline" onClick={reviewCurrent}>
-                {saveMessages.checkWhatsSaved}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
+        {!amountFooter && reviewAlert}
         {openedWithoutOutcome && recorded && editor !== null && <RecordedElsewhere dose={dose} />}
         {recorded && (!correcting || needsReview) && (
-          <fieldset
-            disabled={needsReview}
-            data-base-ui-swipe-ignore="y"
-            className="flex min-w-0 flex-wrap gap-x-2.5 gap-y-3"
-          >
-            <TakenReview
-              dose={dose}
-              editing={editingDose}
-              medicine={medicine}
-              today={reference}
-              saving={saving}
-              reviewRequired={needsReview}
-              problem={problem}
-              onEditing={editTaken}
-              onSubmit={(details) => save({ outcome: 'Taken', ...details })}
-            />
-            {editingDose === null && (
-              <Button
-                type="button"
-                variant={dose.status === 'Taken' ? 'ghost' : 'outline'}
-                className="w-full"
-                aria-label={`${switchLabel}, ${medicine.label} at ${formatTime(dose.dueAt)}`}
-                onClick={() => {
-                  pinCorrection({
-                    outcome: dose.status,
-                    revision: dose.record.revision ?? 0,
-                  })
-                  setCorrecting(true)
-                }}
-              >
-                {switchLabel}
-              </Button>
-            )}
-          </fieldset>
+          <RecordedDoseReview
+            dose={dose}
+            editing={editingDose}
+            medicine={medicine}
+            today={reference}
+            saving={saving}
+            reviewRequired={needsReview}
+            problem={problem}
+            amount={amount}
+            onEditing={editTaken}
+            onSubmit={(details) => save({ outcome: 'Taken', ...details })}
+            onSwitch={(pin) => {
+              amount.reset()
+              pinCorrection(pin)
+              setCorrecting(true)
+            }}
+          />
         )}
         {choosing && (
           <OutcomeChoice

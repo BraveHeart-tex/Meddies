@@ -10,7 +10,12 @@ export type SaveProblem = { kind: 'rejected' } | { kind: 'uncertain'; checked: b
 /** What a dose row shows while its save is pending or unconfirmed. */
 export type PendingDose = { id: string; outcome: Outcome; unconfirmed?: boolean }
 /** Raw Taken form values at submit and the Now minute they used, to reopen the attempt. */
-export type AttemptForm = Readonly<{ values: unknown; now: string }>
+export type AttemptForm = Readonly<{
+  values: unknown
+  now: string
+  /** The recorded baseline for an inline Amount retry. */
+  savedAmount?: number
+}>
 
 /** One occurrence's save, owned by the session so leaving Today or closing the drawer keeps it. */
 export type DoseSave = {

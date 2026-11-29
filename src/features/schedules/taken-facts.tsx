@@ -1,10 +1,18 @@
 'use client'
 
 import { ChevronDown } from 'lucide-react'
+import { QuantityStepper } from '@/components/quantity-stepper'
 import { Card } from '@/components/ui/card'
 import { Item, ItemGroup } from '@/components/ui/item'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
-import { quantityLabel, type MedicineType } from '@/lib/quantity-policy'
+import {
+  formatQuantity,
+  parseQuantity,
+  quantityLabel,
+  type MedicineType,
+} from '@/lib/quantity-policy'
+import { cn } from '@/lib/utils'
+import type { TakenAmount } from './use-taken-amount'
 import type { DoseOccurrence } from './contract'
 import { offsetLabel } from './taken-form'
 import { localMinute } from './taken-form-schema'
@@ -19,8 +27,7 @@ const rowBody = 'min-h-15 gap-3 rounded-none border-0 py-2.5 pr-3.5 pl-4'
 /**
  * A Taken review's saved facts, each once, in one inset group (515·A1): Taken at with its day
  * and offset, then Amount. Taken at opens the existing editor until its time panel ships (#518).
- * Amount stays a read-only fact until inline editing ships (#523); its chevron slot stays empty
- * so both values align.
+ * Amount replaces its saved value with the inline stepper in the same row.
  */
 export function TakenFacts({
   dose,
@@ -28,6 +35,7 @@ export function TakenFacts({
   today,
   disabled,
   onChangeTime,
+  amount,
 }: {
   dose: TakenDose
   unit: MedicineType
@@ -35,12 +43,18 @@ export function TakenFacts({
   today: string
   disabled: boolean
   onChangeTime: () => void
+  amount: TakenAmount
 }) {
   const local = localMinute(dose.record.takenAt)
   const date = local.slice(0, 10)
   const time = formatTime(dose.record.takenAt)
   const day = date === today ? 'today' : `on ${formatShortDay(date, today)}`
   const offset = offsetLabel(local, dose.dueAt)
+  const { id, open, changed, issue, setTrigger, setInput, change, toggle } = amount
+  const value = amount.value ?? formatQuantity(dose.record.quantity, unit)
+  const parsed = parseQuantity(value)
+  const summary = parsed !== null && Number.isFinite(parsed) ? quantityLabel(parsed, unit) : value
+
   return (
     <Card className="basis-full gap-0 py-0">
       <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
@@ -66,13 +80,69 @@ export function TakenFacts({
             <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
           </Item>
         </div>
-        <Item role="listitem" className={`${row} ${rowBody}`}>
-          <span className="flex-1 font-extrabold">Amount</span>
-          <span className="font-extrabold tabular-nums">
-            {quantityLabel(dose.record.quantity, unit)}
-          </span>
-          <span aria-hidden="true" className="size-5 shrink-0" />
-        </Item>
+        <div role="listitem" className={cn(row, open && 'bg-background/60')}>
+          <div className="flex flex-wrap items-center">
+            <Item
+              className={cn(
+                rowBody,
+                'text-left focus-visible:-outline-offset-2 disabled:opacity-50',
+                open ? 'w-auto' : 'w-full',
+              )}
+              render={
+                <button
+                  ref={setTrigger}
+                  aria-label={open ? undefined : `Amount ${summary}`}
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={open ? id : undefined}
+                  disabled={disabled}
+                  onClick={() => toggle(dose)}
+                />
+              }
+            >
+              <span className="flex-1 font-extrabold">Amount</span>
+              {!open && (
+                <>
+                  <span
+                    className={cn(
+                      'font-extrabold tabular-nums',
+                      changed && 'text-accent-foreground',
+                    )}
+                  >
+                    {summary}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-5 shrink-0 text-muted-foreground"
+                  />
+                </>
+              )}
+            </Item>
+            {open && (
+              <div data-base-ui-swipe-ignore="y" className="ml-auto py-1.5 pr-3.5">
+                <label htmlFor={id} className="sr-only">
+                  Amount
+                </label>
+                <QuantityStepper
+                  ref={setInput}
+                  id={id}
+                  label="Amount"
+                  unit={unit}
+                  value={value}
+                  onValueChange={change}
+                  disabled={disabled}
+                  aria-invalid={!!issue}
+                  aria-describedby={issue ? `${id}-error` : undefined}
+                />
+              </div>
+            )}
+          </div>
+          {open && issue && (
+            <p id={`${id}-error`} role="alert" className="px-4 pb-2 text-body-sm text-destructive">
+              {issue}
+            </p>
+          )}
+        </div>
       </ItemGroup>
     </Card>
   )

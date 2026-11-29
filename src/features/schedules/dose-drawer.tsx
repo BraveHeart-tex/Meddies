@@ -28,6 +28,7 @@ export function DoseDrawer({
   finalFocus,
   onClose,
   children,
+  footer,
 }: {
   open: boolean
   saving: boolean
@@ -42,6 +43,7 @@ export function DoseDrawer({
   finalFocus?: RefObject<HTMLElement | null>
   onClose: () => void
   children: ReactNode
+  footer?: ReactNode
 }) {
   // The title takes focus on open, so nothing is chosen for her.
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -60,6 +62,7 @@ export function DoseDrawer({
       }}
     >
       <DrawerContent
+        footer={footer}
         initialFocus={() => initialFocus?.() ?? titleRef.current}
         finalFocus={finalFocus}
       >

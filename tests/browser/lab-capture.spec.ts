@@ -4,6 +4,7 @@ import { hydrated, scrollsHorizontally, stylesheetsLoaded } from './actions'
 import type { Browser, Page } from '@playwright/test'
 import { captureCases } from './capture'
 import { expect, test } from './fixtures'
+import { captureSettled } from './settled-capture'
 
 // Design-review captures for `pnpm lab:capture <slug-prefix>`, outside CI. Lab frames are
 // persistent synthetic screens, so they need no storage, auth or held reads.
@@ -123,6 +124,58 @@ test('capture lab frames by prefix', { tag: '@visual' }, async ({ page, browser,
   )
   expect(problems, `Frames captured to ${out}`).toEqual([])
   await captureHighDpi(browser, baseURL, out!, slugs)
+})
+
+// The former A2 frame is now an interaction in the built A1 frame.
+test('capture the changed Amount in Dose review', { tag: '@visual' }, async ({ page }) => {
+  const out = process.env.MEDDIES_VISUAL_OUT
+  const prefix = process.env.MEDDIES_LAB_PREFIX
+  // eslint-disable-next-line playwright/no-skipped-test -- local design review opt-in
+  test.skip(!out || !prefix || !'515-a1'.startsWith(prefix), 'Run pnpm lab:capture 515-')
+  test.setTimeout(90_000)
+  await mkdir(out!, { recursive: true })
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  const { viewport, reducedMotion } = captureCases.phone
+  await page.setViewportSize(viewport)
+  await page.emulateMedia({ reducedMotion })
+  await openLabFrame(page, '515-a1')
+  const review = page.getByRole('dialog', { name: 'Magnesium' })
+  const amount = review.getByRole('button', { name: /^Amount\b/ })
+  const row = review
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: /^Amount\b/ }) })
+  const closed = await row.boundingBox()
+  expect(closed).not.toBeNull()
+  await amount.click()
+  await expect(amount).toHaveAttribute('aria-expanded', 'true')
+  await expect(review.getByRole('textbox', { name: 'Amount' })).toBeFocused()
+  const opened = await row.boundingBox()
+  expect(opened?.height).toBeCloseTo(closed!.height, 0)
+  await review.getByRole('button', { name: 'Fewer: Amount' }).click()
+  await expect(review.getByRole('button', { name: 'Save changes' })).toBeVisible()
+
+  const screenshot = `515-a2-${viewport.width}x${viewport.height}.png`
+  await captureSettled(page, { path: resolve(out!, screenshot) })
+  const horizontalOverflow = await scrollsHorizontally(page)
+  const summary = {
+    slug: '515-a2',
+    path: '/lab/515-a1',
+    captures: [
+      {
+        viewport: `${viewport.width}x${viewport.height}`,
+        screenshot,
+        horizontalOverflow,
+        consoleErrors: errors,
+      },
+    ],
+  }
+  await writeFile(resolve(out!, '515-a2.json'), `${JSON.stringify(summary, null, 2)}\n`)
+  expect(horizontalOverflow).toBe(false)
+  expect(errors).toEqual([])
 })
 
 // The Scanner from Add medicine at the default viewport: the Scan row, framing, a stalled read,
