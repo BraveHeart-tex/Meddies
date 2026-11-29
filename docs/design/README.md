@@ -112,6 +112,9 @@ what ships. Each design-critical screen has exactly one built frame, titled by t
   **At 08:00** for the scheduled shortcut. Select Sun 8 Nov and 23:30 and open Amount for the
   earlier strength period. Select Sun 8 Nov and 07:30 and save with a validation rejection for
   the pinned **Not saved.** Alert.
+- It also proves Dose review's save states from that changed Amount: **Save changes** held
+  pending for saving, its PATCH failing for **Might not have saved**, the browser offline for
+  **Connect to save**, and an HTTP 409 for the read-only conflict with **Check what's saved**.
 - A design's build ticket moves its frames for design-critical screens to `built/` and deletes
   the rest. Deleting a frame retargets every citation of it to the built frame that
   replaces it; `tests/design-citations.test.ts` fails on a citation to a deleted frame. A redesign's build ticket replaces the built frame in place.

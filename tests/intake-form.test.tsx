@@ -265,74 +265,65 @@ function recordedApi() {
   return state
 }
 
-test.each(['edit', 'correct'] as const)(
-  'a stale %s keeps the server outcome, returns focus and permits correction after review',
-  async (mode) => {
-    const state = recordedApi()
-    const patches: Record<string, unknown>[] = []
-    server.use(
-      http.patch('/api/schedules', async ({ request }) => {
-        const body = (await request.json()) as Record<string, unknown>
-        patches.push(body)
-        if (patches.length === 1) {
-          state.records = [
-            {
-              scheduleId: schedule.id,
-              dueAt,
-              outcome: 'Taken',
-              takenAt: preciseTakenAt,
-              quantity: 3,
-              revision: 1,
-            },
-          ]
-          return HttpResponse.json({}, { status: 409 })
-        }
-        const record = { ...body, recordedAt: now, revision: 2 }
-        state.records = [record as unknown as DoseOutcomeRecord]
-        return HttpResponse.json({ record })
-      }),
-    )
-    const { user } = session()
-    const trigger = await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ })
-    await user.click(trigger)
-    if (mode === 'edit') await openAmountCorrection(user)
-    else await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
-    if (mode === 'edit') {
-      const amount = screen.getByLabelText(/^Amount/)
-      await user.clear(amount)
-      await user.type(amount, '2')
-    } else await user.click(screen.getByRole('button', { name: 'I skipped it' }))
-    await user.click(
-      screen.getByRole('button', { name: mode === 'edit' ? 'Save changes' : 'Save as skipped' }),
-    )
-    expect(
-      await screen.findByText(
-        "This dose changed somewhere else, so your change didn't save. Check what's saved now before changing it again.",
-      ),
-    ).toBeVisible()
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: medicine.label })).not.toBeInTheDocument(),
-    )
-    expect(await row()).toHaveTextContent('took 3 tablets')
-    expect(await row()).not.toHaveTextContent('Skipped')
-    expect(await row()).toHaveTextContent("so your change didn't save")
-    await waitFor(() => expect(trigger).toHaveFocus())
-    await user.click(screen.getByRole('button', { name: "Check what's saved" }))
-    await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent('3 tablets')
-    await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
-    await user.click(screen.getByRole('button', { name: 'I skipped it' }))
-    await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
-    await waitFor(async () => expect(await row()).toHaveTextContent('Skipped'))
-    expect(patches).toHaveLength(2)
-    expect(patches[0]).toMatchObject({ expectedRevision: 0, expectedOutcome: 'Taken' })
-    expect(patches[1]).toMatchObject({
-      expectedRevision: 1,
-      expectedOutcome: 'Taken',
-      outcome: 'Skipped',
-    })
-  },
-)
+// A review fact-row edit stays open on a conflict: tests/dose-review-saves.test.tsx.
+test('a stale correction keeps the server outcome, returns focus and permits correction after review', async () => {
+  const state = recordedApi()
+  const patches: Record<string, unknown>[] = []
+  server.use(
+    http.patch('/api/schedules', async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>
+      patches.push(body)
+      if (patches.length === 1) {
+        state.records = [
+          {
+            scheduleId: schedule.id,
+            dueAt,
+            outcome: 'Taken',
+            takenAt: preciseTakenAt,
+            quantity: 3,
+            revision: 1,
+          },
+        ]
+        return HttpResponse.json({}, { status: 409 })
+      }
+      const record = { ...body, recordedAt: now, revision: 2 }
+      state.records = [record as unknown as DoseOutcomeRecord]
+      return HttpResponse.json({ record })
+    }),
+  )
+  const { user } = session()
+  const trigger = await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ })
+  await user.click(trigger)
+  await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
+  await user.click(screen.getByRole('button', { name: 'I skipped it' }))
+  await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
+  expect(
+    await screen.findByText(
+      "This dose changed somewhere else, so your change didn't save. Check what's saved now before changing it again.",
+    ),
+  ).toBeVisible()
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: medicine.label })).not.toBeInTheDocument(),
+  )
+  expect(await row()).toHaveTextContent('took 3 tablets')
+  expect(await row()).not.toHaveTextContent('Skipped')
+  expect(await row()).toHaveTextContent("so your change didn't save")
+  await waitFor(() => expect(trigger).toHaveFocus())
+  await user.click(screen.getByRole('button', { name: "Check what's saved" }))
+  await user.click(trigger)
+  expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent('3 tablets')
+  await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
+  await user.click(screen.getByRole('button', { name: 'I skipped it' }))
+  await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
+  await waitFor(async () => expect(await row()).toHaveTextContent('Skipped'))
+  expect(patches).toHaveLength(2)
+  expect(patches[0]).toMatchObject({ expectedRevision: 0, expectedOutcome: 'Taken' })
+  expect(patches[1]).toMatchObject({
+    expectedRevision: 1,
+    expectedOutcome: 'Taken',
+    outcome: 'Skipped',
+  })
+})
 
 test('editing only the amount preserves the exact recorded instant', async () => {
   const state = recordedApi()
