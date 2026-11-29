@@ -42,6 +42,9 @@ Cozy Care is the approved visual direction for Meddies. The app should feel warm
 - Use Drawer for every slide-in panel: a content-sized bottom drawer on phone and desktop, capped at a readable width, without snap points. Keep its swipe handle and Cozy Care scrim, radius, and safe-area padding.
 - Swiping, Close, backdrop press, and Escape dismiss it and discard unsaved input. While a save is pending, all of them are refused and Close is disabled.
 - A swipe that starts on a form control (Amount, pickers, the outcome choice) never closes the drawer; swipes on the handle, header and empty space still do.
+- In Dose review (`515·A1`), Amount opens its stepper in the cream-tinted row. A changed
+  value shows in berry when collapsed and replaces the switch action with Save changes and
+  Cancel in the pinned footer. Save problem Alerts sit above Save changes.
 - Add medicine is this Drawer over Medications, built like the Settings inset list.
 - The record drawer asks _What happened?_ with an explicit outcome choice and saves nothing until the user saves. Taken offers _Now_, the scheduled time once it has passed, or _Other_ date and time, plus an amount. _Other_'s date is a ToggleGroup of the allowed days as short days, none in the future: the scheduled dose's due day, the day before and the day after ([#275 rules](docs/product/medication-domain.md#275---approved-dose-status-and-late-logging-rules-november-14-2026)), or today and yesterday for an Unscheduled dose. A new record starts with no day chosen and a change starts on the saved day. The time sits on its own row so its digits stay on one line. _Now_ shows the current minute while the drawer stays open and saves the minute shown. Skipped confirms the skip and records no intake time or quantity.
 

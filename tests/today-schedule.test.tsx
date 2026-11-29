@@ -720,7 +720,10 @@ describe('recording a dose', () => {
     const [takenAt, amount] = within(facts).getAllByRole('listitem')
     expect(takenAt).toHaveTextContent('Taken at08:50 today10 min before scheduled')
     expect(amount).toHaveTextContent('Amount1 tablet')
-    expect(within(amount).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(amount).getByRole('button', { name: /^Amount 1\s+tablet$/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
     expect(dialog).not.toHaveTextContent(/Taken 1.tablet at/)
     expect(
       within(dialog).queryByRole('button', { name: /^Change time or amount/ }),
