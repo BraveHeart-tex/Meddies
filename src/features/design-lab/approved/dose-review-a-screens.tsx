@@ -30,7 +30,7 @@ import {
 } from './dose-review-a-parts'
 import {
   reviewMedicine,
-  routineFor,
+  reviewRoutine,
   saved,
   type ReviewState,
   type TakenAt,
@@ -69,107 +69,100 @@ function ReviewDrawer({ initial }: { initial: ReviewState }) {
     setAmountOpen(false)
   }
 
-  const footer =
-    initial.status === 'Taken' && changed ? (
-      <>
-        <SaveProblem save={initial.save} />
-        <Button
-          type="submit"
-          form={`${id}-form`}
-          size="drawer"
-          className="mt-1.5 w-full whitespace-normal"
-          disabled={saving || initial.save === 'offline' || initial.save === 'conflict'}
-        >
-          {primaryLabel(initial.save)}
-        </Button>
-        <Button type="button" variant="ghost" className="w-full" disabled={saving} onClick={cancel}>
-          Cancel
-        </Button>
-      </>
-    ) : undefined
+  const footer = changed ? (
+    <>
+      <SaveProblem save={initial.save} />
+      <Button
+        type="submit"
+        form={`${id}-form`}
+        size="drawer"
+        className="mt-1.5 w-full whitespace-normal"
+        disabled={saving || initial.save === 'offline' || initial.save === 'conflict'}
+      >
+        {primaryLabel(initial.save)}
+      </Button>
+      <Button type="button" variant="ghost" className="w-full" disabled={saving} onClick={cancel}>
+        Cancel
+      </Button>
+    </>
+  ) : undefined
 
   return (
     <Drawer open>
       <DrawerContent footer={footer}>
         <ReviewHeader saving={saving} />
-        <StatusLine status={initial.status} save={initial.save} />
-        {initial.status === 'Skipped' ? (
-          <Button type="button" variant="outline" className="w-full">
-            I took it instead
-          </Button>
-        ) : (
-          <form
-            id={`${id}-form`}
-            noValidate
-            aria-busy={saving}
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <fieldset disabled={locked} className="flex min-w-0 flex-col gap-3">
-              <legend className="sr-only">What you took: {reviewMedicine.label}</legend>
-              <Card className="gap-0 py-0">
-                <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
-                  <div role="listitem" className={cn(rowClass, timeOpen && openRow)}>
-                    <RowTrigger
-                      label="Taken at"
-                      value={dayTime(local)}
-                      caption={offsetLabel(local, saved.dueAt)}
-                      changed={timeChanged}
-                      open={timeOpen}
-                      controls={`${id}-time-panel`}
-                      disabled={locked}
-                      onToggle={() => setTimeOpen(!timeOpen)}
-                    />
-                    {timeOpen && (
-                      <TimePanel id={`${id}-time-panel`} takenAt={takenAt} onChange={setTakenAt} />
-                    )}
-                  </div>
-                  <div
-                    role="listitem"
-                    className={cn(rowClass, 'flex items-center', amountOpen && openRow)}
-                  >
-                    {amountOpen ? (
-                      <>
-                        <RowTrigger
-                          label="Amount"
-                          changed={amountChanged}
-                          open
-                          controls={`${id}-amount`}
-                          disabled={locked}
-                          onToggle={() => setAmountOpen(false)}
-                        />
-                        <div {...swipeIgnore} className="ml-auto py-2 pr-3.5">
-                          <QuantityStepper
-                            id={`${id}-amount`}
-                            label="Amount"
-                            unit={reviewMedicine.unit}
-                            value={quantity}
-                            onValueChange={setQuantity}
-                            disabled={locked}
-                          />
-                        </div>
-                      </>
-                    ) : (
+        <StatusLine save={initial.save} />
+        <form
+          id={`${id}-form`}
+          noValidate
+          aria-busy={saving}
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <fieldset disabled={locked} className="flex min-w-0 flex-col gap-3">
+            <legend className="sr-only">What you took: {reviewMedicine.label}</legend>
+            <Card className="gap-0 py-0">
+              <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
+                <div role="listitem" className={cn(rowClass, timeOpen && openRow)}>
+                  <RowTrigger
+                    label="Taken at"
+                    value={dayTime(local)}
+                    caption={offsetLabel(local, saved.dueAt)}
+                    changed={timeChanged}
+                    open={timeOpen}
+                    controls={`${id}-time-panel`}
+                    disabled={locked}
+                    onToggle={() => setTimeOpen(!timeOpen)}
+                  />
+                  {timeOpen && (
+                    <TimePanel id={`${id}-time-panel`} takenAt={takenAt} onChange={setTakenAt} />
+                  )}
+                </div>
+                <div
+                  role="listitem"
+                  className={cn(rowClass, 'flex items-center', amountOpen && openRow)}
+                >
+                  {amountOpen ? (
+                    <>
                       <RowTrigger
                         label="Amount"
-                        value={`${formatQuantity(amount, reviewMedicine.unit)} ${unitName(amount, reviewMedicine.unit)}`}
                         changed={amountChanged}
-                        open={false}
+                        open
                         controls={`${id}-amount`}
                         disabled={locked}
-                        onToggle={() => setAmountOpen(true)}
+                        onToggle={() => setAmountOpen(false)}
                       />
-                    )}
-                  </div>
-                </ItemGroup>
-              </Card>
-              {!changed && (
-                <Button type="button" variant="ghost" className="w-full">
-                  I skipped it instead
-                </Button>
-              )}
-            </fieldset>
-          </form>
-        )}
+                      <div {...swipeIgnore} className="ml-auto py-2 pr-3.5">
+                        <QuantityStepper
+                          id={`${id}-amount`}
+                          label="Amount"
+                          unit={reviewMedicine.unit}
+                          value={quantity}
+                          onValueChange={setQuantity}
+                          disabled={locked}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <RowTrigger
+                      label="Amount"
+                      value={`${formatQuantity(amount, reviewMedicine.unit)} ${unitName(amount, reviewMedicine.unit)}`}
+                      changed={amountChanged}
+                      open={false}
+                      controls={`${id}-amount`}
+                      disabled={locked}
+                      onToggle={() => setAmountOpen(true)}
+                    />
+                  )}
+                </div>
+              </ItemGroup>
+            </Card>
+            {!changed && (
+              <Button type="button" variant="ghost" className="w-full">
+                I skipped it instead
+              </Button>
+            )}
+          </fieldset>
+        </form>
       </DrawerContent>
     </Drawer>
   )
@@ -178,7 +171,7 @@ function ReviewDrawer({ initial }: { initial: ReviewState }) {
 /** Today (`238·A1`) behind the dose drawer reviewing the 08:00 Magnesium in `state`. */
 export function DoseReviewScreen({ state }: { state: ReviewState }) {
   return (
-    <FixtureQuery {...routineFor(state.status)}>
+    <FixtureQuery {...reviewRoutine}>
       <AppShell current="/">
         <ScreenStack>
           <TodayHeader initialNow={NOW} />

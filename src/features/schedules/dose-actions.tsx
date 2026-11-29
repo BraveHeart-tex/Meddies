@@ -17,7 +17,7 @@ import { outcomeConfirmation } from './dose-confirmation'
 import { ScheduledChip } from './scheduled-chip'
 import { DoseStatusLine } from './dose-status-line'
 import { TakenReview } from './taken-review'
-import { RecordedElsewhere, SkippedOutcome } from './recorded-outcome'
+import { RecordedElsewhere } from './recorded-outcome'
 import type { AttemptForm, DoseCommand } from './dose-saves'
 import { useDoseDrawerDraft } from './use-dose-drawer-draft'
 import { useDoseOutcomeMutation } from './use-dose-outcome-mutation'
@@ -313,43 +313,40 @@ export function DoseActions({
         )}
         {openedWithoutOutcome && recorded && editor !== null && <RecordedElsewhere dose={dose} />}
         {recorded && (!correcting || needsReview) && (
-          <>
-            {dose.status === 'Skipped' && <SkippedOutcome />}
-            <fieldset
-              disabled={needsReview}
-              data-base-ui-swipe-ignore="y"
-              className="flex min-w-0 flex-wrap gap-x-2.5 gap-y-3"
-            >
-              <TakenReview
-                dose={dose}
-                editing={editingDose}
-                medicine={medicine}
-                today={reference}
-                saving={saving}
-                reviewRequired={needsReview}
-                problem={problem}
-                onEditing={editTaken}
-                onSubmit={(details) => save({ outcome: 'Taken', ...details })}
-              />
-              {editingDose === null && (
-                <Button
-                  type="button"
-                  variant={dose.status === 'Taken' ? 'ghost' : 'outline'}
-                  className={dose.status === 'Taken' ? 'w-full' : undefined}
-                  aria-label={`${switchLabel}, ${medicine.label} at ${formatTime(dose.dueAt)}`}
-                  onClick={() => {
-                    pinCorrection({
-                      outcome: dose.status,
-                      revision: dose.record.revision ?? 0,
-                    })
-                    setCorrecting(true)
-                  }}
-                >
-                  {switchLabel}
-                </Button>
-              )}
-            </fieldset>
-          </>
+          <fieldset
+            disabled={needsReview}
+            data-base-ui-swipe-ignore="y"
+            className="flex min-w-0 flex-wrap gap-x-2.5 gap-y-3"
+          >
+            <TakenReview
+              dose={dose}
+              editing={editingDose}
+              medicine={medicine}
+              today={reference}
+              saving={saving}
+              reviewRequired={needsReview}
+              problem={problem}
+              onEditing={editTaken}
+              onSubmit={(details) => save({ outcome: 'Taken', ...details })}
+            />
+            {editingDose === null && (
+              <Button
+                type="button"
+                variant={dose.status === 'Taken' ? 'ghost' : 'outline'}
+                className="w-full"
+                aria-label={`${switchLabel}, ${medicine.label} at ${formatTime(dose.dueAt)}`}
+                onClick={() => {
+                  pinCorrection({
+                    outcome: dose.status,
+                    revision: dose.record.revision ?? 0,
+                  })
+                  setCorrecting(true)
+                }}
+              >
+                {switchLabel}
+              </Button>
+            )}
+          </fieldset>
         )}
         {choosing && (
           <OutcomeChoice
