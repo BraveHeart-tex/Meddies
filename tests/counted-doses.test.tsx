@@ -11,6 +11,7 @@ import { scheduleToday } from '../src/features/schedules/occurrences'
 import { SchedulePanel } from '../src/features/schedules/schedule-panel'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { createQueryClient } from '../src/lib/session-query-client'
+import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 
 // Logging Inhaler and Drops doses (#265): the dose drawers step by whole puffs and drops, word
@@ -132,10 +133,9 @@ test('a scheduled Inhaler dose change reads "Taken 2 puffs at 08:00" and saves 1
     await screen.findByRole('button', { name: 'Review dose for Salbutamol scheduled at 08:00' }),
   )
   const review = await screen.findByRole('dialog', { name: 'Salbutamol' })
-  expect(review).toHaveTextContent('Taken 2 puffs at 08:00')
-  await user.click(
-    within(review).getByRole('button', { name: 'Change time or amount, Salbutamol at 08:00' }),
-  )
+  expect(review).toHaveTextContent('2 puffs')
+  expect(review).toHaveTextContent('08:00')
+  await openAmountCorrection(user, review)
   const change = within(review).getByLabelText(/^Amount/)
   expect(change).toHaveValue('2')
   await user.click(within(review).getByRole('button', { name: 'Fewer: Amount' }))

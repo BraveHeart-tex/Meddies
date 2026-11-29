@@ -11,6 +11,7 @@ import { scheduleToday } from '../src/features/schedules/occurrences'
 import { SchedulePanel } from '../src/features/schedules/schedule-panel'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { createQueryClient } from '../src/lib/session-query-client'
+import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 
 // Logging Liquid doses in ml (#265): the dose drawers step by 0.1 ml, save decimals and
@@ -142,12 +143,9 @@ test('a scheduled Liquid dose saves as taken and changes in 0.1 ml steps', async
   await waitFor(() => expect(list).toHaveTextContent('took 4.9 ml'))
 
   await user.click(screen.getByRole('button', { name: /^Review dose for Amoxicillin/ }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Change time or amount, Amoxicillin at 14:00' }),
-  )
-  const change = within(screen.getByRole('dialog', { name: 'Amoxicillin' })).getByLabelText(
-    /^Amount/,
-  )
+  const review = await screen.findByRole('dialog', { name: 'Amoxicillin' })
+  await openAmountCorrection(user, review)
+  const change = within(review).getByLabelText(/^Amount/)
   expect(change).toHaveValue('4.9')
   await user.click(screen.getByRole('button', { name: 'More: Amount' }))
   expect(change).toHaveValue('5')

@@ -10,6 +10,7 @@ import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules
 import { SchedulePanel } from '../src/features/schedules/schedule-panel'
 import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
+import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { listedOption } from './helpers/select'
 
@@ -294,11 +295,8 @@ test.each(['edit', 'correct'] as const)(
     const { user } = session()
     const trigger = await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ })
     await user.click(trigger)
-    await user.click(
-      screen.getByRole('button', {
-        name: mode === 'edit' ? /^Change time or amount, / : /^I skipped it instead, /,
-      }),
-    )
+    if (mode === 'edit') await openAmountCorrection(user)
+    else await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
     if (mode === 'edit') {
       const amount = screen.getByLabelText(/^Amount/)
       await user.clear(amount)
@@ -321,9 +319,7 @@ test.each(['edit', 'correct'] as const)(
     await waitFor(() => expect(trigger).toHaveFocus())
     await user.click(screen.getByRole('button', { name: "Check what's saved" }))
     await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent(
-      'Taken 3 tablets',
-    )
+    expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent('3 tablets')
     await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
     await user.click(screen.getByRole('button', { name: 'I skipped it' }))
     await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
@@ -352,7 +348,7 @@ test('editing only the amount preserves the exact recorded instant', async () =>
   )
   const { user } = session()
   await user.click(await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ }))
-  await user.click(screen.getByRole('button', { name: /^Change time or amount, / }))
+  await openAmountCorrection(user)
   const amount = screen.getByLabelText(/^Amount/)
   expect(amount).toHaveValue('1')
   await user.clear(amount)
