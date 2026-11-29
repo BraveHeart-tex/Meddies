@@ -70,8 +70,20 @@ Work **lean** throughout:
    issue cites, plus the [AGENTS.md](../../../AGENTS.md#docs) row sections that
    apply to the owner (authorization, layers, schema changes, saves and retries). Open
    sections, not whole docs.
-   _Done when_ the owner is read and each acceptance criterion maps to the rule or frame
-   that governs it.
+   Before editing each owning TypeScript source file, set `file` to its path. Run
+   `pnpm exec eslint --print-config "$file"` to confirm the enabled `max-lines` rule
+   and its options. Lower only its maximum to 379 for this invocation. With the
+   current options, run:
+
+   ```sh
+   pnpm exec eslint --rule 'max-lines: [error, {max: 379, skipBlankLines: true, skipComments: true}]' "$file"
+   ```
+
+   Expect a nonzero exit when ESLint reports a violation. Read the count from the
+   `max-lines` diagnostic. Flag counts from 380 through 400 inclusive and plan any
+   extraction needed to keep the file within its budget.
+   _Done when_ the owner is read, applicable line budgets are checked, and each
+   acceptance criterion maps to the rule or frame that governs it.
 
 4. **Name the proof.** Each acceptance criterion names its evidence: an existing test, a
    new test where [one is required](../../../docs/verification.md#when-a-test-is-required),
