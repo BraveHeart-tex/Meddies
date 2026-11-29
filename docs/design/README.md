@@ -94,6 +94,7 @@ what ships. Each design-critical screen has exactly one built frame, titled by t
 | Final Type correction review | `440·D4`        | `/medications?medicine=<id>&record=fix` |
 | Cold launch                  | `109·L1`        | `/`                                     |
 | Scanner                      | `193·B·Scanner` | `/medications?add`                      |
+| Dose review                  | `515·A1`        | `/?occurrence=<id>`                     |
 
 - A built frame composes what its page renders, with the page's server reads replaced by
   fixtures seeded into `FixtureQuery` (`fixture-query.tsx`). Seeded data never goes stale and

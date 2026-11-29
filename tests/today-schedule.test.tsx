@@ -681,8 +681,9 @@ describe('recording a dose', () => {
     ).toBeVisible()
   })
 
-  // Catches the review buttons not naming what they change (#283 F6).
-  test('a Taken review names what each button changes', async () => {
+  // Catches the review losing its single fact group or Taken at not opening the saved values
+  // (515·A1, #283 F6).
+  test('a Taken review shows each saved fact once and Taken at opens the saved values', async () => {
     schedulesApi(initialNow)
     const record: DoseOutcomeRecord = {
       scheduleId: scheduleFor('09:00').id,
@@ -690,8 +691,9 @@ describe('recording a dose', () => {
       outcome: 'Taken',
       takenAt: '2026-11-14T05:50:00.000Z',
       quantity: 1,
-      revision: 0,
+      revision: 3,
     }
+    let correction: Record<string, unknown> | undefined
     server.use(
       http.get('/api/schedules', () =>
         HttpResponse.json({
@@ -700,24 +702,57 @@ describe('recording a dose', () => {
           today: { now: initialNow, date: '2026-11-14' },
         }),
       ),
+      http.patch('/api/schedules', async ({ request }) => {
+        correction = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          record: { ...record, revision: 4, actionId: correction.actionId },
+        })
+      }),
     )
     const user = renderToday()
     await doses()
     await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
-    const edit = within(dialog).getByRole('button', {
-      name: 'Change time or amount, Morning Tablet at 09:00',
-    })
-    expect(edit).toHaveTextContent('Change time or amount')
-    expect(
-      within(dialog).getByRole('button', { name: 'I skipped it instead, Morning Tablet at 09:00' }),
-    ).toHaveTextContent('I skipped it instead')
-    await user.click(edit)
-    expect(within(dialog).getByLabelText(/^Amount/)).toBeVisible()
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Other' })).toHaveFocus())
+    expect(within(dialog).getAllByRole('heading')).toHaveLength(1)
+    expect(within(dialog).getByText('Taken', { selector: '[data-slot=badge]' })).toBeVisible()
+    expect(dialog).toHaveTextContent('Scheduled 09:00 today')
+    const facts = within(dialog).getByRole('list')
+    const [takenAt, amount] = within(facts).getAllByRole('listitem')
+    expect(takenAt).toHaveTextContent('Taken at08:50 today10 min before scheduled')
+    expect(amount).toHaveTextContent('Amount1 tablet')
+    expect(within(amount).queryByRole('button')).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/Taken 1.tablet at/)
     expect(
       within(dialog).queryByRole('button', { name: /^Change time or amount/ }),
     ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'I skipped it instead, Morning Tablet at 09:00' }),
+    ).toHaveTextContent('I skipped it instead')
+    await user.click(within(takenAt).getByRole('button', { name: /^Taken at 08:50 today/ }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Other' })).toHaveFocus())
+    expect(within(dialog).getByRole('button', { name: 'Other' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Taken time in Istanbul hour' }),
+    ).toHaveTextContent('08')
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Taken time in Istanbul minute' }),
+    ).toHaveTextContent('50')
+    expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue('1')
+    expect(within(dialog).queryByRole('list')).not.toBeInTheDocument()
+    // Saving the opened values carries the reviewed revision as its precondition.
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() =>
+      expect(correction).toMatchObject({
+        outcome: 'Taken',
+        expectedOutcome: 'Taken',
+        expectedRevision: 3,
+        quantity: 1,
+      }),
+    )
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 
   test('changing a skipped dose reads in plain wording', async () => {
@@ -794,8 +829,12 @@ describe('recording a dose', () => {
     expect(
       await within(dialog).findByText("This dose has changed. Check what's saved now."),
     ).toBeVisible()
-    expect(dialog).toHaveTextContent('Taken 2 tablets at 08:55')
-    expect(within(dialog).getByRole('button', { name: /^Change time or amount, / })).toBeDisabled()
+    // The latest saved facts show once, and Taken at stays shut until she checks what's saved.
+    const [takenAt, amount] = within(within(dialog).getByRole('list')).getAllByRole('listitem')
+    expect(takenAt).toHaveTextContent('Taken at08:55 today5 min before scheduled')
+    expect(amount).toHaveTextContent('Amount2 tablets')
+    expect(within(dialog).getByRole('button', { name: /^Taken at / })).toBeDisabled()
+    expect(dialog).not.toHaveTextContent(/Taken 2.tablets at/)
     expect(
       within(dialog).getByRole('button', { name: 'Try saving as skipped again' }),
     ).toBeDisabled()

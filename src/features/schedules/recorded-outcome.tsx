@@ -1,31 +1,13 @@
 import { InfoIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { formatShortDay, formatTime } from '@/lib/calendar-date'
-import { quantityLabel, type MedicineType } from '@/lib/quantity-policy'
-import { istanbulDate, type DoseOccurrence } from './contract'
+import { formatTime } from '@/lib/calendar-date'
+import type { DoseOccurrence } from './contract'
 
 type Recorded = Extract<DoseOccurrence, { status: 'Taken' | 'Skipped' }>
 
-/** The drawer's recorded outcome line; an intake on another day names that day. */
-export function RecordedOutcome({
-  dose,
-  unit,
-  today,
-}: {
-  dose: Recorded
-  unit: MedicineType
-  today: string
-}) {
-  if (dose.status === 'Skipped') return <p className="font-extrabold">Skipped.</p>
-  const taken = istanbulDate(new Date(dose.record.takenAt))
-  const due = istanbulDate(new Date(dose.dueAt))
-  return (
-    <p className="font-extrabold">
-      Taken {quantityLabel(dose.record.quantity, unit)} at{' '}
-      <time dateTime={dose.record.takenAt}>{formatTime(dose.record.takenAt)}</time>
-      {taken !== due && ` on ${formatShortDay(taken, today)}`}
-    </p>
-  )
+/** A Skipped review's outcome line. A Taken review shows its facts instead (taken-facts.tsx). */
+export function SkippedOutcome() {
+  return <p className="font-extrabold">Skipped.</p>
 }
 
 /** A refresh found a record made elsewhere while the form was open. */

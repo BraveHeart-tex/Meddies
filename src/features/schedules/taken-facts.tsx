@@ -1,0 +1,79 @@
+'use client'
+
+import { ChevronDown } from 'lucide-react'
+import { Card } from '@/components/ui/card'
+import { Item, ItemGroup } from '@/components/ui/item'
+import { formatShortDay, formatTime } from '@/lib/calendar-date'
+import { quantityLabel, type MedicineType } from '@/lib/quantity-policy'
+import type { DoseOccurrence } from './contract'
+import { offsetLabel } from './taken-form'
+import { localMinute } from './taken-form-schema'
+
+type TakenDose = Extract<DoseOccurrence, { status: 'Taken' }>
+
+// Medication detail's inset rows without icon tiles: the divider runs the row's full width.
+const row =
+  'relative not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px not-first:before:bg-border'
+const rowBody = 'min-h-15 gap-3 rounded-none border-0 py-2.5 pr-3.5 pl-4'
+
+/**
+ * A Taken review's saved facts, each once, in one inset group (515·A1): Taken at with its day
+ * and offset, then Amount. Taken at opens the existing editor until its time panel ships (#518).
+ * Amount stays a read-only fact until inline editing ships (#523); its chevron slot stays empty
+ * so both values align.
+ */
+export function TakenFacts({
+  dose,
+  unit,
+  today,
+  disabled,
+  onChangeTime,
+}: {
+  dose: TakenDose
+  unit: MedicineType
+  /** Istanbul today, so an intake on another day names that day. */
+  today: string
+  disabled: boolean
+  onChangeTime: () => void
+}) {
+  const local = localMinute(dose.record.takenAt)
+  const date = local.slice(0, 10)
+  const time = formatTime(dose.record.takenAt)
+  const day = date === today ? 'today' : `on ${formatShortDay(date, today)}`
+  const offset = offsetLabel(local, dose.dueAt)
+  return (
+    <Card className="basis-full gap-0 py-0">
+      <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
+        <div role="listitem" className={row}>
+          <Item
+            className={`${rowBody} w-full text-left focus-visible:-outline-offset-2 disabled:opacity-50`}
+            render={
+              <button
+                type="button"
+                aria-label={`Taken at ${time} ${day}, ${offset}`}
+                disabled={disabled}
+                onClick={onChangeTime}
+              />
+            }
+          >
+            <span className="flex-1 font-extrabold">Taken at</span>
+            <span className="flex flex-col items-end gap-0.5 text-right">
+              <span className="font-extrabold tabular-nums">
+                <time dateTime={dose.record.takenAt}>{time}</time> {day}
+              </span>
+              <span className="text-label font-semibold text-muted-foreground">{offset}</span>
+            </span>
+            <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+          </Item>
+        </div>
+        <Item role="listitem" className={`${row} ${rowBody}`}>
+          <span className="flex-1 font-extrabold">Amount</span>
+          <span className="font-extrabold tabular-nums">
+            {quantityLabel(dose.record.quantity, unit)}
+          </span>
+          <span aria-hidden="true" className="size-5 shrink-0" />
+        </Item>
+      </ItemGroup>
+    </Card>
+  )
+}

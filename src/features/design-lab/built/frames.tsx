@@ -10,11 +10,20 @@ import { MedicinePanel } from '@/features/medicines/medicine-panel'
 import { HistoryDateNav } from '@/features/schedules/history-date-nav'
 import { HistoryResults } from '@/features/schedules/history-results'
 import { SchedulePanel } from '@/features/schedules/schedule-panel'
+import { ReminderLinkProvider } from '@/features/schedules/reminder-link-provider'
 import { SchedulingClockProvider } from '@/features/schedules/scheduling-clock'
 import { TodayHeader } from '@/features/schedules/today-header'
 import { FixtureQuery } from '../fixture-query'
 import type { BuiltFrame } from '../frames'
-import { amoxicillin, NOW, routine, SESSION_EXPIRES, TODAY } from '../lab-fixtures'
+import {
+  amoxicillin,
+  magnesiumSchedule,
+  morningTaken,
+  NOW,
+  routine,
+  SESSION_EXPIRES,
+  TODAY,
+} from '../lab-fixtures'
 import { LabNotificationsOff } from '../lab-notifications'
 import { scannerLookups } from './scanner-model'
 
@@ -65,6 +74,26 @@ export const builtFrames = [
           <ScreenStack>
             <TodayHeader initialNow={NOW} />
             <SchedulePanel mode="today" initialNow={NOW} />
+          </ScreenStack>
+        </AppShell>
+      </FixtureQuery>
+    ),
+  },
+  {
+    slug: '515-a1',
+    title: 'Dose review',
+    citation: '515·A1',
+    route: '/?occurrence=<id>',
+    // Today with the 08:00 Magnesium's drawer open, as its Reminder link opens it. Amount is a
+    // read-only fact until inline editing ships (#523).
+    render: () => (
+      <FixtureQuery {...routine}>
+        <AppShell current="/">
+          <ScreenStack>
+            <TodayHeader initialNow={NOW} />
+            <ReminderLinkProvider occurrence={`${magnesiumSchedule.id}:${morningTaken.dueAt}`}>
+              <SchedulePanel mode="today" initialNow={NOW} />
+            </ReminderLinkProvider>
           </ScreenStack>
         </AppShell>
       </FixtureQuery>

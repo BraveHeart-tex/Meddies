@@ -1,0 +1,44 @@
+'use client'
+
+import { formatShortDay, formatTime } from '@/lib/calendar-date'
+import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
+import { DoseStatusBadge } from './dose-status-badge'
+
+/**
+ * A recorded dose's review status (515·A1): the status badge, then "Scheduled 08:00 today" or
+ * "Scheduled 22:30 on Thu 5 Nov". A save in flight or unconfirmed takes the badge's slot.
+ */
+export function DoseStatusLine({
+  dose,
+  today,
+  savingOutcome,
+  unconfirmed,
+}: {
+  dose: DoseOccurrence
+  /** Istanbul today. */
+  today: string
+  /** The outcome being saved, or null. */
+  savingOutcome: DoseOutcomeRecord['outcome'] | null
+  unconfirmed: boolean
+}) {
+  const date = istanbulDate(new Date(dose.dueAt))
+  const pending =
+    savingOutcome || unconfirmed
+      ? {
+          id: dose.id,
+          outcome: savingOutcome ?? (dose.status === 'Skipped' ? 'Skipped' : 'Taken'),
+          unconfirmed: !savingOutcome && unconfirmed,
+        }
+      : undefined
+  return (
+    <div className="-mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-body-sm font-bold text-muted-foreground">
+      <DoseStatusBadge status={dose.status} pending={pending} />
+      <span>
+        Scheduled{' '}
+        <time dateTime={dose.dueAt} className="font-extrabold text-foreground">
+          {formatTime(dose.dueAt)} {date === today ? 'today' : `on ${formatShortDay(date, today)}`}
+        </time>
+      </span>
+    </div>
+  )
+}
