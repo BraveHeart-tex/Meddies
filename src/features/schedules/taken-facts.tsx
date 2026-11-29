@@ -1,21 +1,18 @@
 'use client'
 
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { QuantityStepper } from '@/components/quantity-stepper'
 import { Card } from '@/components/ui/card'
 import { Item, ItemGroup } from '@/components/ui/item'
-import { formatShortDay, formatTime } from '@/lib/calendar-date'
-import {
-  formatQuantity,
-  parseQuantity,
-  quantityLabel,
-  type MedicineType,
-} from '@/lib/quantity-policy'
+import { formatShortDay } from '@/lib/calendar-date'
+import { formatQuantity, parseQuantity, quantityLabel } from '@/lib/quantity-policy'
 import { cn } from '@/lib/utils'
 import type { TakenAmount } from './use-taken-amount'
 import type { DoseOccurrence } from './contract'
 import { offsetLabel } from './taken-form'
-import { localMinute } from './taken-form-schema'
+import type { Medicine } from '@/features/medicines/contract'
+import { TakenTimePanel } from './taken-time-panel'
+import { instantOf, localMinute } from './taken-form-schema'
 
 type TakenDose = Extract<DoseOccurrence, { status: 'Taken' }>
 
@@ -26,31 +23,44 @@ const rowBody = 'min-h-15 gap-3 rounded-none border-0 py-2.5 pr-3.5 pl-4'
 
 /**
  * A Taken review's saved facts, each once, in one inset group (515·A1): Taken at with its day
- * and offset, then Amount. Taken at opens the existing editor until its time panel ships (#518).
- * Amount replaces its saved value with the inline stepper in the same row.
+ * and offset, then Amount. Both facts can be changed inline.
  */
 export function TakenFacts({
   dose,
-  unit,
+  medicine,
   today,
   disabled,
-  onChangeTime,
   amount,
 }: {
   dose: TakenDose
-  unit: MedicineType
+  medicine: Medicine
   /** Istanbul today, so an intake on another day names that day. */
   today: string
   disabled: boolean
-  onChangeTime: () => void
   amount: TakenAmount
 }) {
-  const local = localMinute(dose.record.takenAt)
+  const { unit } = medicine
+  const saved = localMinute(dose.record.takenAt)
+  const local = amount.time?.local ?? saved
   const date = local.slice(0, 10)
-  const time = formatTime(dose.record.takenAt)
+  const time = local.slice(11)
   const day = date === today ? 'today' : `on ${formatShortDay(date, today)}`
   const offset = offsetLabel(local, dose.dueAt)
-  const { id, open, changed, issue, setTrigger, setInput, change, toggle } = amount
+  const {
+    id,
+    open,
+    quantityChanged,
+    issue,
+    setTrigger,
+    setInput,
+    change,
+    toggle,
+    timeOpen,
+    setTimeTrigger,
+    toggleTime,
+  } = amount
+  const timeId = `${id}-taken-at`
+  const TimeChevron = timeOpen ? ChevronUp : ChevronDown
   const value = amount.value ?? formatQuantity(dose.record.quantity, unit)
   const parsed = parseQuantity(value)
   const summary = parsed !== null && Number.isFinite(parsed) ? quantityLabel(parsed, unit) : value
@@ -58,27 +68,49 @@ export function TakenFacts({
   return (
     <Card className="basis-full gap-0 py-0">
       <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
-        <div role="listitem" className={row}>
+        <div role="listitem" className={cn(row, timeOpen && 'bg-background/60')}>
           <Item
             className={`${rowBody} w-full text-left focus-visible:-outline-offset-2 disabled:opacity-50`}
             render={
               <button
                 type="button"
+                ref={setTimeTrigger}
+                aria-expanded={timeOpen}
+                aria-controls={timeOpen ? timeId : undefined}
                 aria-label={`Taken at ${time} ${day}, ${offset}`}
                 disabled={disabled}
-                onClick={onChangeTime}
+                onClick={() => toggleTime(dose)}
               />
             }
           >
             <span className="flex-1 font-extrabold">Taken at</span>
             <span className="flex flex-col items-end gap-0.5 text-right">
-              <span className="font-extrabold tabular-nums">
-                <time dateTime={dose.record.takenAt}>{time}</time> {day}
+              <span
+                className={cn(
+                  'font-extrabold tabular-nums',
+                  local !== saved && 'text-accent-foreground',
+                )}
+              >
+                <time
+                  dateTime={local === saved ? dose.record.takenAt : instantOf(local).toISOString()}
+                >
+                  {time}
+                </time>{' '}
+                {day}
               </span>
               <span className="text-label font-semibold text-muted-foreground">{offset}</span>
             </span>
-            <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <TimeChevron aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
           </Item>
+          {timeOpen && (
+            <TakenTimePanel
+              id={timeId}
+              dose={dose}
+              medicine={medicine}
+              correction={amount}
+              disabled={disabled}
+            />
+          )}
         </div>
         <div role="listitem" className={cn(row, open && 'bg-background/60')}>
           <div className="flex flex-wrap items-center">
@@ -106,7 +138,7 @@ export function TakenFacts({
                   <span
                     className={cn(
                       'font-extrabold tabular-nums',
-                      changed && 'text-accent-foreground',
+                      quantityChanged && 'text-accent-foreground',
                     )}
                   >
                     {summary}

@@ -10,7 +10,7 @@
   - group
     - list
       - listitem
-        - button "Taken at 08:05 today, 5 min after scheduled"
+        - button "Taken at 09:10 today, 1 h 10 min after scheduled"
           - time
       - listitem
         - button "Amount 1 tablet"

@@ -1,9 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { hydrated, scrollsHorizontally, stylesheetsLoaded } from './actions'
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
 import { captureCases } from './capture'
 import { expect, test } from './fixtures'
+import { correctionDay, openTimeCorrection } from './dose-review'
+import { pickTime } from './pickers'
 import { captureSettled } from './settled-capture'
 
 // Design-review captures for `pnpm lab:capture <slug-prefix>`, outside CI. Lab frames are
@@ -177,6 +179,84 @@ test('capture the changed Amount in Dose review', { tag: '@visual' }, async ({ p
   expect(horizontalOverflow).toBe(false)
   expect(errors).toEqual([])
 })
+
+const takenAtCaptures = [
+  {
+    slug: '515-a3',
+    title: 'scheduled shortcut',
+    text: 'Same as scheduled',
+    async prepare(_page: Page, review: Locator) {
+      await review.getByRole('button', { name: 'At 08:00' }).click()
+    },
+  },
+  {
+    slug: '515-a4',
+    title: 'both rows and earlier strength',
+    text: '250 mg',
+    async prepare(page: Page, review: Locator) {
+      await correctionDay(review, '2026-11-08').click()
+      await pickTime(page, 'Taken time in Istanbul', '23:30')
+      await review.getByRole('button', { name: /^Amount/ }).click()
+    },
+  },
+  {
+    slug: '515-a8',
+    title: 'rejected time',
+    text: 'Not saved.',
+    async prepare(page: Page, review: Locator) {
+      await correctionDay(review, '2026-11-08').click()
+      await pickTime(page, 'Taken time in Istanbul', '07:30')
+      await page.route('**/api/schedules', async (route) => {
+        await route.fulfill({ status: 400, json: { error: 'validation' } })
+      })
+      await review.getByRole('button', { name: 'Save changes' }).click()
+    },
+  },
+]
+
+for (const { slug, title, text, prepare } of takenAtCaptures) {
+  test(`capture Taken at in Dose review - ${title}`, { tag: '@visual' }, async ({ page }) => {
+    const out = process.env.MEDDIES_VISUAL_OUT
+    const prefix = process.env.MEDDIES_LAB_PREFIX
+    // eslint-disable-next-line playwright/no-skipped-test -- local design review opt-in
+    test.skip(!out || !prefix || !'515-a1'.startsWith(prefix), 'Run pnpm lab:capture 515-')
+    test.setTimeout(90_000)
+    const { viewport, reducedMotion } = captureCases.phone
+    await page.setViewportSize(viewport)
+    await page.emulateMedia({ reducedMotion })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return
+      if (slug === '515-a8' && message.text().includes('400 (Bad Request)')) return
+      errors.push(message.text())
+    })
+    await openLabFrame(page, '515-a1')
+    const review = page.getByRole('dialog', { name: 'Magnesium' })
+    await openTimeCorrection(review)
+    await prepare(page, review)
+    await expect(review.getByText(text, { exact: true })).toBeVisible()
+    const screenshot = `${slug}-${viewport.width}x${viewport.height}.png`
+    await mkdir(out!, { recursive: true })
+    await captureSettled(page, { path: resolve(out!, screenshot) })
+    const horizontalOverflow = await scrollsHorizontally(page)
+    const summary = {
+      slug,
+      path: '/lab/515-a1',
+      captures: [
+        {
+          viewport: `${viewport.width}x${viewport.height}`,
+          screenshot,
+          horizontalOverflow,
+          consoleErrors: errors,
+        },
+      ],
+    }
+    await writeFile(resolve(out!, `${slug}.json`), `${JSON.stringify(summary, null, 2)}\n`)
+    expect(horizontalOverflow).toBe(false)
+    expect(errors).toEqual([])
+  })
+}
 
 // The Scanner from Add medicine at the default viewport: the Scan row, framing, a stalled read,
 // camera unavailable, No match and Barcode read, and the manual fallback back to the Drawer.

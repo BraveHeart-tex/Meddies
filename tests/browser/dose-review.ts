@@ -1,4 +1,5 @@
 import { expect, type Locator } from '@playwright/test'
+import { formatLongDay } from '../../src/lib/calendar-date'
 
 // Dose review correction entries, by intent, through #517's rollout. Each helper waits for any
 // entry, then clicks the first enabled one in priority order:
@@ -25,3 +26,9 @@ export const openAmountCorrection = (review: Locator) =>
 
 /** Opens the review's Taken at correction: the Taken at row when present, else the editor. */
 export const openTimeCorrection = (review: Locator) => openFirst(review, [takenAtRow, legacyEditor])
+
+/** One long-date choice in the inline Taken at panel. */
+export const correctionDay = (review: Locator, date: string) =>
+  review
+    .getByRole('group', { name: 'Day', exact: true })
+    .getByRole('button', { name: formatLongDay(date, date), exact: true })

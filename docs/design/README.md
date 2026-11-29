@@ -108,6 +108,10 @@ what ships. Each design-critical screen has exactly one built frame, titled by t
   the Occurrence ID in its `occurrence` prop, as in Dose review (`515·A1`).
 - In Dose review (`515·A1`), open Amount and tap minus once to review the changed Amount
   and pinned footer. `pnpm lab:capture 515-` captures this state as `515-a2-402x874.png`.
+- The same capture command proves the production Taken at panel from Dose review. Select
+  **At 08:00** for the scheduled shortcut. Select Sun 8 Nov and 23:30 and open Amount for the
+  earlier strength period. Select Sun 8 Nov and 07:30 and save with a validation rejection for
+  the pinned **Not saved.** Alert.
 - A design's build ticket moves its frames for design-critical screens to `built/` and deletes
   the rest. Deleting a frame retargets every citation of it to the built frame that
   replaces it; `tests/design-citations.test.ts` fails on a citation to a deleted frame. A redesign's build ticket replaces the built frame in place.
