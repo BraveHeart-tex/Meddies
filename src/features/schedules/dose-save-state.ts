@@ -43,3 +43,7 @@ export type DoseSaveRequest = {
   /** Presentation only; persistence never depends on this callback. */
   onRecorded?: (record: DoseOutcomeRecord, superseded: boolean) => void
 }
+
+/** An unconfirmed attempt still offers Retry and is rechecked on focus and reconnect. */
+export const isUnconfirmed = (save: DoseSave | undefined) =>
+  !!save?.attempt && !save.pending && save.problem?.kind === 'uncertain' && !save.needsReview

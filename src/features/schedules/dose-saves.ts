@@ -7,6 +7,7 @@ import { sessionSaves, type OutstandingSave } from '@/lib/session-saves'
 import { saveMessages } from '@/lib/save-messages'
 import { parseDoseOutcomeRecord, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 import { reconciledConfirmation } from './dose-confirmation'
+import { recheckDoseSaves } from './dose-save-checks'
 import { matchesDoseReceipt, type DoseAttempt } from './dose-receipt'
 import {
   applyRecord,
@@ -15,16 +16,21 @@ import {
   readFreshHistoryDay,
   cachedRecords,
   historyDate,
-  historyDayQuery,
   historyRecords,
   isHistoryKey,
   sameDose,
   scheduleKeys,
-  scheduleSnapshotQuery,
   type ScheduleSnapshot,
 } from './queries'
 
-import type { DoseSave, DoseSaveRequest, RecordCheck, PendingDose } from './dose-save-state'
+import {
+  isUnconfirmed,
+  type DoseSave,
+  type DoseSaveRequest,
+  type RecordCheck,
+  type PendingDose,
+} from './dose-save-state'
+export { isUnconfirmed } from './dose-save-state'
 export type {
   AttemptForm,
   DoseCommand,
@@ -38,10 +44,6 @@ export type {
 
 export const doseSaveKey = (dose: Pick<DoseOccurrence, 'scheduleId' | 'dueAt'>) =>
   `${dose.scheduleId}|${dose.dueAt}`
-
-/** An unconfirmed attempt still offers Retry and is rechecked on focus and reconnect. */
-export const isUnconfirmed = (save: DoseSave | undefined) =>
-  !!save?.attempt && !save.pending && save.problem?.kind === 'uncertain' && !save.needsReview
 
 const snapshotHash = hashKey(scheduleKeys.snapshot())
 
@@ -78,7 +80,7 @@ class DoseSaves {
       if (records) queueMicrotask(() => this.reconcile(records))
     })
     const recheck = () => {
-      if (document.visibilityState === 'visible') this.recheck()
+      if (document.visibilityState === 'visible') recheckDoseSaves(client, this.entries.values())
     }
     // Today server-renders; only the browser store listens for focus and reconnect.
     if (typeof window === 'undefined') {
@@ -369,26 +371,6 @@ class DoseSaves {
       type: 'warning',
       timeout: 0,
     })
-  }
-
-  /**
-   * Focus and reconnect read again where each unconfirmed attempt's dose lives: Today for
-   * a dose due on its date, otherwise the dose's History date.
-   */
-  private recheck() {
-    const reads = new Map<string, boolean>()
-    for (const save of this.entries.values()) {
-      if (!isUnconfirmed(save) || !save.attempt) continue
-      const date = historyDate(save.attempt.payload.dueAt)
-      reads.set(date, date === save.today())
-    }
-    // Each joins a read already in flight, such as the screen's own focus refresh.
-    for (const [date, dueToday] of reads) {
-      const read = dueToday
-        ? this.client.fetchQuery({ ...scheduleSnapshotQuery(), staleTime: 0 })
-        : this.client.fetchQuery({ ...historyDayQuery(date), staleTime: 0 })
-      void read.catch(() => {})
-    }
   }
 
   /**
