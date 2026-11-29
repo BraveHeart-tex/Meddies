@@ -149,7 +149,11 @@ test('the daily routine runs from Today through History to sign out', async ({ p
 
   await test.step('edit intake starts from the recorded time and returns focus', async () => {
     await openTimeCorrection(dialog)
-    await expectTime(dialog, 'Taken time in Istanbul', '09:20')
+    await expectTime(
+      dialog.getByRole('listitem').filter({ hasText: 'Taken at' }),
+      'Taken time in Istanbul',
+      '09:20',
+    )
     await pickTime(page, 'Taken time in Istanbul', '09:10')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(

@@ -17,6 +17,7 @@ import { FixtureQuery } from '../fixture-query'
 import type { BuiltFrame } from '../frames'
 import {
   amoxicillin,
+  magnesium,
   magnesiumSchedule,
   morningTaken,
   NOW,
@@ -26,6 +27,41 @@ import {
 } from '../lab-fixtures'
 import { LabNotificationsOff } from '../lab-notifications'
 import { scannerLookups } from './scanner-model'
+
+const doseReviewFixture = {
+  ...routine,
+  medicines: routine.medicines.map((medicine) =>
+    medicine.id === magnesium.id
+      ? {
+          ...magnesium,
+          strengthRevisions: [
+            {
+              id: 'earlier',
+              effectiveAt: '2026-11-01T00:00:00.000Z',
+              strength: '250 mg',
+              label: magnesium.label,
+              unit: magnesium.unit,
+              previousValues: [],
+            },
+            {
+              id: 'current',
+              effectiveAt: '2026-11-08T21:00:00.000Z',
+              strength: '400 mg',
+              label: magnesium.label,
+              unit: magnesium.unit,
+              previousValues: [],
+            },
+          ],
+        }
+      : medicine,
+  ),
+  snapshot: {
+    ...routine.snapshot,
+    records: routine.snapshot.records.map((record) =>
+      record === morningTaken ? { ...morningTaken, takenAt: '2026-11-09T06:10:00.000Z' } : record,
+    ),
+  },
+}
 
 /**
  * Design-critical screens rendered from production code, one frame each
@@ -87,7 +123,7 @@ export const builtFrames = [
     // Today with the 08:00 Magnesium drawer open from its Reminder link. Open Amount and
     // tap minus to see the pinned save footer.
     render: () => (
-      <FixtureQuery {...routine}>
+      <FixtureQuery {...doseReviewFixture}>
         <AppShell current="/">
           <ScreenStack>
             <TodayHeader initialNow={NOW} />

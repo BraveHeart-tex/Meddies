@@ -1,15 +1,7 @@
-import { openAmountCorrection, openTimeCorrection } from './dose-review'
+import { correctionDay, openAmountCorrection, openTimeCorrection } from './dose-review'
 import { expect, test } from './fixtures'
 import { datePicker, expectTime, pickDate, pickTime } from './pickers'
-import {
-  doseTrigger,
-  historyList,
-  historyRows,
-  intakeTime,
-  drawer,
-  takenDay,
-  toastMessage,
-} from './locators'
+import { doseTrigger, historyList, historyRows, intakeTime, drawer, toastMessage } from './locators'
 import { addDays, insertScheduledMedicine, insertSkippedRecord, insertTakenRecord } from './seed'
 
 // History shows the day before the frozen scheduling clock, in Europe/Istanbul.
@@ -130,9 +122,9 @@ test('review, edit and correct past doses in History', async ({
   await test.step('edit actual time while preserving quantity', async () => {
     await reviewFirst()
     await openTimeCorrection(dialog)
-    await expect(takenDay(dialog, '2035-06-15')).toHaveAttribute('aria-pressed', 'true')
+    await expect(correctionDay(dialog, '2035-06-15')).toHaveAttribute('aria-pressed', 'true')
     await expectTime(dialog, 'Taken time in Istanbul', '09:00')
-    await takenDay(dialog, date).click()
+    await correctionDay(dialog, date).click()
     await pickTime(page, 'Taken time in Istanbul', '12:00')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(intakeTime(first)).toHaveAttribute('datetime', `${date}T09:00:00.000Z`)

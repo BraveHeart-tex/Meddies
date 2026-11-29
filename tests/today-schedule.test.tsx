@@ -684,7 +684,8 @@ describe('recording a dose', () => {
   // Catches the review losing its single fact group or Taken at not opening the saved values
   // (515·A1, #283 F6).
   test('a Taken review shows each saved fact once and Taken at opens the saved values', async () => {
-    schedulesApi(initialNow)
+    const now = '2026-11-14T07:00:00.000Z'
+    schedulesApi(now)
     const record: DoseOutcomeRecord = {
       scheduleId: scheduleFor('09:00').id,
       dueAt: '2026-11-14T06:00:00.000Z',
@@ -693,23 +694,54 @@ describe('recording a dose', () => {
       quantity: 1,
       revision: 3,
     }
+    let reject = true
     let correction: Record<string, unknown> | undefined
     server.use(
       http.get('/api/schedules', () =>
         HttpResponse.json({
           schedules: [scheduleFor('09:00')],
           records: [record],
-          today: { now: initialNow, date: '2026-11-14' },
+          today: { now, date: '2026-11-14' },
         }),
       ),
       http.patch('/api/schedules', async ({ request }) => {
         correction = (await request.json()) as Record<string, unknown>
+        if (reject) return HttpResponse.json({ error: 'validation' }, { status: 400 })
         return HttpResponse.json({
-          record: { ...record, revision: 4, actionId: correction.actionId },
+          record: {
+            ...record,
+            takenAt: correction.takenAt,
+            quantity: correction.quantity,
+            revision: 4,
+            actionId: correction.actionId,
+          },
         })
       }),
     )
-    const user = renderToday()
+    client.setQueryData(medicineKeys.list(), [
+      {
+        ...medicine,
+        strengthRevisions: [
+          {
+            id: 'early',
+            strength: '250 mg',
+            effectiveAt: '2026-11-13T00:00:00.000Z',
+            label: medicine.label,
+            unit: medicine.unit,
+            previousValues: [],
+          },
+          {
+            id: 'late',
+            strength: '400 mg',
+            effectiveAt: '2026-11-13T21:00:00.000Z',
+            label: medicine.label,
+            unit: medicine.unit,
+            previousValues: [],
+          },
+        ],
+      },
+    ])
+    const user = renderToday(now)
     await doses()
     await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
@@ -732,30 +764,63 @@ describe('recording a dose', () => {
       within(dialog).getByRole('button', { name: 'I skipped it instead, Morning Tablet at 09:00' }),
     ).toHaveTextContent('I skipped it instead')
     await user.click(within(takenAt).getByRole('button', { name: /^Taken at 08:50 today/ }))
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Other' })).toHaveFocus())
-    expect(within(dialog).getByRole('button', { name: 'Other' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    const day = within(dialog).getByRole('button', { name: 'Saturday, 14 November' })
+    await waitFor(() => expect(day).toHaveFocus())
+    expect(day).toHaveAttribute('aria-pressed', 'true')
     expect(
       within(dialog).getByRole('combobox', { name: 'Taken time in Istanbul hour' }),
     ).toHaveTextContent('08')
     expect(
       within(dialog).getByRole('combobox', { name: 'Taken time in Istanbul minute' }),
     ).toHaveTextContent('50')
-    expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue('1')
-    expect(within(dialog).queryByRole('list')).not.toBeInTheDocument()
-    // Saving the opened values carries the reviewed revision as its precondition.
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
-    await waitFor(() =>
-      expect(correction).toMatchObject({
-        outcome: 'Taken',
-        expectedOutcome: 'Taken',
-        expectedRevision: 3,
-        quantity: 1,
-      }),
+    await user.keyboard('{Escape}')
+    const trigger = within(takenAt).getByRole('button', { name: /^Taken at 08:50 today/ })
+    expect(trigger).toHaveFocus()
+    await user.click(trigger)
+    await user.click(within(dialog).getByRole('button', { name: 'At 09:00' }))
+    expect(takenAt).toHaveTextContent('09:00 todaySame as scheduled')
+    expect(within(dialog).getByRole('button', { name: /^Now · / })).toBeVisible()
+    expect(within(dialog).queryByText('250 mg')).not.toBeInTheDocument()
+    const yesterday = within(dialog).getByRole('button', { name: 'Friday, 13 November' })
+    await user.click(yesterday)
+    expect(within(dialog).getByRole('button', { name: 'At 09:00' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     )
+    expect(within(dialog).getByText('250 mg')).toBeVisible()
+    await user.click(within(amount).getByRole('button', { name: /^Amount/ }))
+    await user.click(within(amount).getByRole('button', { name: 'More: Amount' }))
+    await user.click(within(amount).getByRole('button', { name: 'More: Amount' }))
+    await user.click(within(amount).getByRole('button', { name: 'Amount' }))
+    await user.click(within(takenAt).getByRole('button', { name: /^Taken at 09:00 on/ }))
+    expect(within(amount).getByRole('button', { name: /^Amount 2/ })).toBeVisible()
+    expect(takenAt).toHaveTextContent('24 h before scheduled')
+    const save = within(dialog).getByRole('button', { name: 'Save changes' })
+    await user.click(save)
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('Not saved.')
+    expect(alert).toHaveTextContent('time taken')
+    expect(alert.nextElementSibling).toBe(save)
+    expect(within(takenAt).getByRole('button', { name: /^Taken at 09:00 on/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(correction).toMatchObject({
+      outcome: 'Taken',
+      expectedOutcome: 'Taken',
+      expectedRevision: 3,
+      takenAt: '2026-11-13T06:00:00.000Z',
+      quantity: 2,
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(takenAt).toHaveTextContent('08:50 today10 min before scheduled')
+    expect(amount).toHaveTextContent('1 tablet')
+    reject = false
+    await user.click(trigger)
+    await user.click(within(dialog).getByRole('button', { name: 'At 09:00' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(correction).toMatchObject({ takenAt: record.dueAt, quantity: 1 })
   })
 
   test('a Skipped dose shows one status and scheduled time before opening the record flow', async () => {

@@ -59,7 +59,6 @@ export function DoseActions({
   const draft = useDoseDrawerDraft(dose.id)
   const [editor, setEditor] = useState<Outcome | null>(draft.initial?.editor ?? null)
   const [correcting, setCorrecting] = useState(false)
-  const [editingDose, setEditingDose] = useState<DoseOccurrence | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(draft.initial !== undefined)
   const rowTrigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -77,12 +76,10 @@ export function DoseActions({
     attempt,
     amountRetry,
     clearFeedback,
-    clearError,
     cancelCorrection,
     dismissReview,
     reviewCurrent,
     pinCorrection,
-    resetRetry,
   } = useDoseOutcomeMutation({
     dose,
     medicine,
@@ -110,7 +107,6 @@ export function DoseActions({
       setCorrecting(false)
       amount.reset()
       pinCorrection(null)
-      setEditingDose(null)
       setEditor(null)
       setDrawerOpen(false)
       setOpenedWithoutOutcome(false)
@@ -130,7 +126,7 @@ export function DoseActions({
     saving,
     needsReview,
     problem,
-    retryQuantity: amountRetry?.quantity,
+    retry: amountRetry,
     onPin: pinCorrection,
     onCancel: cancelCorrection,
     onSave: (command, savedAmount, value) =>
@@ -179,7 +175,7 @@ export function DoseActions({
     focusNowOnOpen.current = false
     clearFeedback()
     setDrawerOpen(true)
-    if (dose.status === 'Taken' && amountRetry) amount.restore(amountRetry)
+    if (dose.status === 'Taken' && amountRetry) amount.restore(dose, amountRetry)
     if (!recorded && unconfirmed && attempt) choose(attempt.outcome)
   }
   // A Reminder link for this dose opens its drawer like a row tap (#367).
@@ -214,20 +210,7 @@ export function DoseActions({
       snooze.attempt?.uncertain ||
       (clock.now().getTime() >= Date.parse(dose.dueAt) &&
         clock.now().getTime() <= Date.parse(dose.dueAt) + 80 * 60_000))
-  // Taken at opens the existing editor on the saved values, pinned to the reviewed revision.
-  function editTaken(open: boolean) {
-    clearError()
-    // Only a Taken dose's facts open the editor.
-    const editing = open && dose.status === 'Taken' ? dose : null
-    if (!editing) amount.reset()
-    setEditingDose(editing)
-    pinCorrection(editing && { outcome: 'Taken', revision: editing.record.revision ?? 0 })
-    if (editing) return
-    resetRetry()
-    setDrawerOpen(false)
-  }
-
-  const amountFooter = dose.status === 'Taken' && !correcting && !editingDose && amount.footer
+  const amountFooter = dose.status === 'Taken' && !correcting && amount.footer
   const reviewAlert = needsReview && drawerOpen && (
     <DoseReviewAlert error={error} onReview={reviewCurrent} />
   )
@@ -265,27 +248,22 @@ export function DoseActions({
           {verb} dose
         </Button>
       )}
-      {!drawerOpen &&
-        error &&
-        !unconfirmed &&
-        editor === null &&
-        !correcting &&
-        editingDose === null && (
-          <DoseReviewAlert
-            className="relative z-10 mt-1 basis-full [overflow-wrap:anywhere]"
-            error={error}
-            onReview={
-              needsReview
-                ? () => {
-                    void refresh()
-                    // A closed unconfirmed attempt ends here; a conflict only hides its button.
-                    if (attempt) reviewCurrent()
-                    else dismissReview()
-                  }
-                : undefined
-            }
-          />
-        )}
+      {!drawerOpen && error && !unconfirmed && editor === null && !correcting && (
+        <DoseReviewAlert
+          className="relative z-10 mt-1 basis-full [overflow-wrap:anywhere]"
+          error={error}
+          onReview={
+            needsReview
+              ? () => {
+                  void refresh()
+                  // A closed unconfirmed attempt ends here; a conflict only hides its button.
+                  if (attempt) reviewCurrent()
+                  else dismissReview()
+                }
+              : undefined
+          }
+        />
+      )}
       <DoseDrawer
         open={drawerOpen}
         saving={saving || snoozeSaving}
@@ -311,7 +289,6 @@ export function DoseActions({
           setCorrecting(false)
           amount.reset()
           pinCorrection(null)
-          setEditingDose(null)
           setOpenedWithoutOutcome(false)
         }}
       >
@@ -330,15 +307,11 @@ export function DoseActions({
         {recorded && (!correcting || needsReview) && (
           <RecordedDoseReview
             dose={dose}
-            editing={editingDose}
             medicine={medicine}
             today={reference}
             saving={saving}
             reviewRequired={needsReview}
-            problem={problem}
             amount={amount}
-            onEditing={editTaken}
-            onSubmit={(details) => save({ outcome: 'Taken', ...details })}
             onSwitch={(pin) => {
               amount.reset()
               pinCorrection(pin)

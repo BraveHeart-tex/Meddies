@@ -5,7 +5,7 @@ import { magnesium, morningTaken, routine, TODAY } from '../lab-fixtures'
 /**
  * #515 Review and change a recorded dose: Magnesium's 08:00 dose today, taken at 08:05, opened
  * at 10:00. Magnesium's strength changed from 250 mg to 400 mg at midnight, so moving the intake
- * to Sun 8 Nov resolves to the earlier period (515·A4).
+ * to Sun 8 Nov resolves to the earlier period (see the production Dose review, 515·A1).
  */
 export const reviewMedicine: Medicine = {
   ...magnesium,
