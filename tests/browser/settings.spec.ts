@@ -29,7 +29,7 @@ test('Settings checks session end before showing the signed-out destination and 
   await page.getByLabel('Name', { exact: true }).fill('Private draft')
   await page.goBack()
   await page.getByRole('link', { name: 'Settings' }).click()
-  await expect(page.getByText('Approved', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
   let release!: () => void
   const gate = new Promise<void>((resolve) => {
     release = resolve
@@ -75,7 +75,6 @@ test('Settings selects its tab and browser Back restores the History date', asyn
 
 test('Settings visual review @visual', async ({ page, context }) => {
   await page.goto('/settings')
-  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
   const button = page.getByRole('button', { name: /^(Sign out|Try signing out again)$/ })
   await button.focus()
   await expect(button).toBeFocused()

@@ -9,6 +9,7 @@ import {
   rootFallback,
   selectedNavigation,
   settingsRouteFallback,
+  settingsSignOutPlaceholder,
   signInCard,
   signInRouteFallback,
 } from './locators'
@@ -42,7 +43,7 @@ const settings: Route = {
   url: '/settings',
   hold: routeRender('settings'),
   fallback: settingsRouteFallback,
-  content: (page) => page.getByText('Approved', { exact: true }),
+  content: (page) => page.getByRole('button', { name: 'Sign out', exact: true }),
   tab: 'Settings',
   shell: true,
 }
@@ -124,18 +125,18 @@ async function expectStableLayout(
     // The fallback holds Off's Notifications row; other device cases change its height by design.
     await freshNotificationPermission(page)
     const layout = await trackLayout(page, viewport)
-    const elements = () => ({
+    const elements = (signOut: Locator) => ({
       ...shellElements(page),
-      account: page.getByRole('heading', { name: 'Account' }),
-      time: page.getByRole('heading', { name: 'Time' }),
+      notifications: page.getByRole('heading', { name: 'Notifications' }),
+      signOut,
     })
     app.worker.hold(settings.hold)
     await page.goto(settings.url, { waitUntil: 'commit' })
     await expectRouteFallback(page, settings)
     await expect(page.getByRole('status')).toHaveCount(1)
-    await layout.snapshot('fallback', elements())
+    await layout.snapshot('fallback', elements(settingsSignOutPlaceholder(page)))
     await expectOrder(page, app.worker, settings)
-    await layout.snapshot('loaded', elements())
+    await layout.snapshot('loaded', elements(settings.content(page)))
     await expectStableLayout(page, viewport, await layout.result())
   })
 

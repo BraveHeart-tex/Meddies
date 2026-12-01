@@ -22,7 +22,6 @@ import {
   morningTaken,
   NOW,
   routine,
-  SESSION_EXPIRES,
   TODAY,
 } from '../lab-fixtures'
 import { LabNotificationsOff } from '../lab-notifications'
@@ -240,7 +239,7 @@ export const builtFrames = [
         medicationNames={{ medicationNames: false }}
       >
         <LabNotificationsOff>
-          <SettingsScreen expires={SESSION_EXPIRES} now={NOW} />
+          <SettingsScreen />
         </LabNotificationsOff>
       </FixtureQuery>
     ),

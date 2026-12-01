@@ -1,27 +1,18 @@
-import { Clock } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AppShell } from '@/components/layout/app-shell'
 import { AppHeader } from '@/components/layout/app-header'
-import { SettingsGroup, SettingsRow } from './settings-list'
+import { SettingsGroup } from './settings-list'
 
-/**
- * Settings without its session facts, shared by the page and its route fallback so the shell,
- * headings and Time group cannot drift. The Notifications group comes first (#384 Direction D):
- * `device` is this device's row with its steps, then the account-wide `quietHours` and
- * `medicationNames` rows, with the note that those two reach every device. `account` is the
- * Account group's rows and `children` is the sign-out area below the list.
- */
+/** Shared by Settings and its route fallback to keep Notifications and sign-out in place. */
 export function SettingsFrame({
   device,
   quietHours,
   medicationNames,
-  account,
   children,
 }: {
   device: ReactNode
   quietHours: ReactNode
   medicationNames: ReactNode
-  account: ReactNode
   children: ReactNode
 }) {
   return (
@@ -37,13 +28,7 @@ export function SettingsFrame({
           {quietHours}
           {medicationNames}
         </SettingsGroup>
-        <SettingsGroup title="Account">{account}</SettingsGroup>
-        <SettingsGroup title="Time" note="Uses Istanbul time on every device.">
-          <SettingsRow icon={Clock} label="Times">
-            Istanbul, 24-hour
-          </SettingsRow>
-        </SettingsGroup>
-        <div className="space-y-1">{children}</div>
+        {children}
       </section>
     </AppShell>
   )

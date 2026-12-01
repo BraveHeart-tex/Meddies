@@ -74,7 +74,7 @@ const routes: CaptureRoute[] = [
     path: '/settings',
     hold: routeRender('settings'),
     fallback: settingsRouteFallback,
-    content: (page) => page.getByText('Approved', { exact: true }),
+    content: (page) => page.getByRole('button', { name: 'Sign out', exact: true }),
   },
   {
     name: 'sign-in-error',
