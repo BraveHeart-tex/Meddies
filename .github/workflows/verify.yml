@@ -2,6 +2,7 @@ name: Verify
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_call:
     outputs:
       eligible:
@@ -136,11 +137,23 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  pr-metadata:
+    name: PR metadata
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-dependencies
+      - run: node scripts/pr-metadata.mjs < "$GITHUB_EVENT_PATH"
+
   # The required check for main. GitHub passes a skipped required check, so this job always runs
   # on pull requests and fails unless every job above succeeded. Release gates on `needs` instead.
   merge-check:
     name: Merge check
-    needs: [eligibility, vitest, journeys]
+    needs: [eligibility, vitest, journeys, pr-metadata]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -153,4 +166,4 @@ jobs:
       - name: Require every Verify job to succeed
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: node scripts/merge-check.mjs eligibility vitest journeys
+        run: node scripts/merge-check.mjs eligibility vitest journeys pr-metadata
