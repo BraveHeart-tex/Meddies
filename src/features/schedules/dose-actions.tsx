@@ -28,6 +28,7 @@ import {
   snoozeNeedsReview,
 } from '@/features/snoozes/dose-snooze'
 import { useSnooze } from '@/features/snoozes/use-snooze'
+import { pressHandlers } from '@/components/ui/press-feedback'
 import { useReminderLinkOpen } from './reminder-link-provider'
 
 type Outcome = DoseOutcomeRecord['outcome']
@@ -224,7 +225,7 @@ export function DoseActions({
           ref={rowTrigger}
           id={`dose-actions-${dose.id}`}
           type="button"
-          data-row-trigger
+          {...pressHandlers}
           aria-describedby={describedBy}
           className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-haspopup="dialog"

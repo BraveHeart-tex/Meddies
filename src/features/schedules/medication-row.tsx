@@ -3,6 +3,8 @@
 import type { Ref } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
+import { rowPressClassName, pressHandlers } from '@/components/ui/press-feedback'
+import { cn } from '@/lib/utils'
 import type { Medicine } from '@/features/medicines/contract'
 import { TypeTile } from '@/features/medicines/type-tile'
 import { MedicationsLink } from '@/features/medicines/medications-nav'
@@ -30,11 +32,7 @@ export function MedicationRow({
   linkRef?: Ref<HTMLAnchorElement>
 }) {
   return (
-    <Item
-      render={<li />}
-      variant="card"
-      className="p-3.5 [&>svg]:size-5 has-[[data-row-link]:active]:scale-[0.98] has-[[data-row-link]:active]:bg-muted motion-reduce:has-[[data-row-link]:active]:scale-100"
-    >
+    <Item render={<li />} variant="card" className={cn('p-3.5 [&>svg]:size-5', rowPressClassName)}>
       <TypeTile type={medicine.unit} size="md" />
       <ItemContent className="control-link gap-0.75">
         <ItemTitle>
@@ -63,7 +61,7 @@ export function MedicationRow({
       <ChevronRightIcon aria-hidden="true" className="text-muted-foreground" />
       <MedicationsLink
         ref={linkRef}
-        data-row-link
+        {...pressHandlers}
         className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         href={medicationsHref({ mode: 'detail', medicineId: medicine.id })}
         aria-label={`View details for ${medicine.label}${paused ? ', Paused' : ''}`}

@@ -270,6 +270,18 @@ describe('with a cached snapshot', () => {
   })
 })
 
+test('a dose row shows pressed until a scroll takes the touch', async () => {
+  schedulesApi(initialNow)
+  renderToday()
+  const trigger = within(await doses()).getByRole('button', {
+    name: 'Record dose for Morning Tablet scheduled at 09:00',
+  })
+  fireEvent.pointerDown(trigger)
+  expect(trigger).toHaveAttribute('data-pressing')
+  fireEvent.pointerCancel(trigger)
+  expect(trigger).not.toHaveAttribute('data-pressing')
+})
+
 describe('recording a dose', () => {
   test.each(['Taken', 'Skipped'] as const)(
     'a pending %s keeps row order, Up next and logged count until confirmation',

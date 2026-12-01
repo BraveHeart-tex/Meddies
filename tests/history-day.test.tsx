@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { Medicine } from '../src/features/medicines/contract'
@@ -130,6 +130,17 @@ test('a populated day lists doses in time order; every row opens the dose drawer
   expect(taken).toHaveTextContent('Taken 00:10')
   expect(taken).toHaveTextContent('took 1½ tablets')
   expect(taken).toHaveTextContent('Taken on Fri 6 Nov')
+})
+
+test('a History row shows pressed until a scroll takes the touch', () => {
+  renderDay({ result: { status: 'loaded', doses: [occurrence('08:00')], medicines: [medicine] } })
+  const trigger = screen.getByRole('button', {
+    name: 'Record dose for Melatonin scheduled at 08:00 on Thu 5 Nov',
+  })
+  fireEvent.pointerDown(trigger)
+  expect(trigger).toHaveAttribute('data-pressing')
+  fireEvent.pointerCancel(trigger)
+  expect(trigger).not.toHaveAttribute('data-pressing')
 })
 
 test('a past Not logged row opens the record drawer on its own day and returns focus (#278)', async () => {
