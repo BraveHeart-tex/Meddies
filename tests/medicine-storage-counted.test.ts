@@ -14,6 +14,7 @@ const types = [
   ['drops', '0.5%'],
   ['suppository', '200 mg'],
   ['ovule', '500 mg'],
+  ['spray', '5%'],
 ] as const
 // Fractional, zero, negative and unsafe amounts.
 const invalid = [0.5, 1.5, 0, -1, Number.MAX_SAFE_INTEGER]

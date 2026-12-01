@@ -41,7 +41,8 @@ test('Types: the menu lists the selectable Types in order, with Strength help pe
     'On the inhaler, e.g. 100 mcg per puff. Not your dose amount.',
   )
   assert.equal(strengthHelp('drops'), 'On the bottle, e.g. 0.5%. Not your dose amount.')
-  const types = ['tablet', 'capsule', 'liquid', 'inhaler', 'drops', 'suppository', 'ovule']
+  assert.equal(strengthHelp('spray'), 'On the bottle, e.g. 5% or 1 mg/ml. Not your dose amount.')
+  const types = ['tablet', 'capsule', 'liquid', 'inhaler', 'drops', 'suppository', 'ovule', 'spray']
   assert.deepEqual(writableMedicineTypes, types)
   for (const type of types) {
     assert.equal(isMedicineType(type), true)
@@ -172,6 +173,7 @@ test.each([
   ['drops', 'drop', 'drops'],
   ['suppository', 'suppository', 'suppositories'],
   ['ovule', 'ovule', 'ovules'],
+  ['spray', 'spray', 'sprays'],
 ] as const)(
   '%s: whole %s amounts from 1 with unit-specific wording and errors',
   (type, unit, plural) => {

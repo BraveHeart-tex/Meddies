@@ -32,6 +32,7 @@ between dose amounts and container counts.
 | Drops         | drop          | Positive whole numbers    | 1                | 1               |
 | Suppository   | suppository   | Positive whole numbers    | 1                | 1               |
 | Ovule         | ovule         | Positive whole numbers    | 1                | 1               |
+| Spray         | spray         | Positive whole numbers    | 1                | 1               |
 
 Suppository refers to the rectal form and Ovule to the vaginal form.
 
@@ -50,7 +51,7 @@ Inhaler, Drops, Suppository and Ovule in that order. Strength help follows the s
 Medicine type and describes the pack's strength without recommending how much to take.
 
 Future stock counts, refills, count corrections and low-stock thresholds use the Medicine's
-Quantity unit, such as ml, puffs, drops, suppositories or ovules, rather than containers.
+Quantity unit, such as ml, puffs, drops, suppositories, ovules or sprays, rather than containers.
 Stock remains optional and follows its existing non-negative display and truthful-intake rules.
 
 Injection is unsupported until its forms and Quantity units have been separately approved.
@@ -192,9 +193,9 @@ See **Stock** and **Quantity unit** (GLOSSARY.md).
   with the optional count in Add medicine. Left empty in Add, stock stays off.
 - The starting count is required to turn tracking on. It counts in the Medicine's Quantity unit
   and follows that unit's step: halves of a tablet, tenths of a ml, whole capsules, puffs, drops,
-  suppositories and ovules. Zero is allowed and negative counts are rejected. Numeric bounds
-  keep arithmetic safe; there is no medical maximum. Strength never enters the count: 30 tablets
-  of 500 mg is 30 tablets.
+  suppositories, ovules and sprays. Zero is allowed and negative counts are rejected. Numeric
+  bounds keep arithmetic safe; there is no medical maximum. Strength never enters the count: 30
+  tablets of 500 mg is 30 tablets.
 - The starting count is a reconciliation point, like a count correction: a Taken dose whose
   Taken time is before it never changes stock, and turning tracking on never deducts earlier
   doses.
@@ -220,6 +221,7 @@ See **Stock** and **Quantity unit** (GLOSSARY.md).
 | Half capsule      | Starting count 7.5 capsules                              | Rejected with a field error.                         |
 | Suppository       | Starting count 0 suppositories                           | Accepted; shows "0 suppositories left".              |
 | Ovule             | Starting count 7.5 ovules                                | Rejected with a field error.                         |
+| Spray             | Starting count 0 sprays; refill 0 sprays                 | Count accepted as "0 sprays left"; refill rejected.  |
 | Liquid            | Starting count 150 ml                                    | Accepted; shows "150 ml left".                       |
 | Zero              | Starting count 0 tablets                                 | Accepted; shows "0 tablets left".                    |
 | Add with count    | Add a Capsule medication with count 28                   | Saved with stock on at 28 capsules.                  |

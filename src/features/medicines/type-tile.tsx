@@ -7,6 +7,13 @@ import type { MedicineType } from '@/lib/quantity-policy'
 // color. Drawn on a 24px grid with rounded joins so they sit beside the Two capsules mark.
 // Decorative only. Adding a Type adds its glyph and tint here.
 const soft = { opacity: 0.45 }
+// A neutral placeholder until #549 ships the approved Spray tile.
+const fallbackGlyph = (
+  <>
+    <rect x="6" y="8" width="12" height="13.5" rx="3" style={soft} />
+    <rect x="8.5" y="2.5" width="7" height="4.5" rx="1.5" />
+  </>
+)
 
 /** Glyph per Medicine type. */
 export const typeGlyphs: Record<MedicineType, ReactNode> = {
@@ -111,6 +118,7 @@ export const typeGlyphs: Record<MedicineType, ReactNode> = {
       />
     </g>
   ),
+  spray: fallbackGlyph,
 }
 
 /** Tile tint and glyph color per Medicine type. */
@@ -122,6 +130,7 @@ export const typeTints: Record<MedicineType, string> = {
   drops: 'bg-medication-butter text-medication-butter-glyph',
   suppository: 'bg-medication-seafoam text-medication-seafoam-glyph',
   ovule: 'bg-medication-periwinkle text-medication-periwinkle-glyph',
+  spray: 'bg-muted text-muted-foreground',
 }
 
 export type TypeTileSize = 'sm' | 'md' | 'lg'
@@ -171,6 +180,7 @@ const glyphColors: Record<MedicineType, string> = {
   drops: 'text-medication-butter-glyph',
   suppository: 'text-medication-seafoam-glyph',
   ovule: 'text-medication-periwinkle-glyph',
+  spray: 'text-muted-foreground',
 }
 
 /**

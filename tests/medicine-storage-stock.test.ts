@@ -171,7 +171,7 @@ test('stock retries apply once, preserve receipts after later writes, and reject
   assert.deepEqual(movements, { n: 1 })
 })
 
-test.each(['suppository', 'ovule'])(
+test.each(['suppository', 'ovule', 'spray'])(
   '%s Stock counts whole units and allows zero counts',
   async (unit) => {
     const f = await fixture(unit)
