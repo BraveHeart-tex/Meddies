@@ -20,7 +20,7 @@ const date = '2026-11-05'
 const dueAt = date + 'T06:00:00.000Z'
 const earlier = date + 'T05:00:00.000Z'
 
-async function fixture(startingCount?: number, target = 'capsule') {
+async function fixture(startingCount?: number, target = 'capsule', source = 'tablet') {
   let now = new Date('2026-11-05T04:00:00.000Z')
   const handler = createWorker(() => now)
   const db = await runtime.getD1Database('DB')
@@ -55,7 +55,7 @@ async function fixture(startingCount?: number, target = 'capsule') {
       id: medicineId,
       label: 'Example',
       strength: '200 mg',
-      unit: 'tablet',
+      unit: source,
       startingCount,
     },
   })
@@ -170,6 +170,75 @@ async function reviewedCorrection(f: Fixture, stockCount: number | null = null) 
     stockCount,
   }
 }
+
+test('Liquid to Spray keeps whole ml amounts, requires repairs for decimal ml amounts and saves atomically', async () => {
+  const f = await fixture(10.5, 'spray', 'liquid')
+  await f.medicines({
+    operation: 'stockThreshold',
+    stock: {
+      actionId: randomUUID(),
+      medicineId: f.medicineId,
+      expectedRevision: (await f.list()).revision,
+      unit: 'liquid',
+      threshold: 2.5,
+    },
+  })
+  const next = randomUUID()
+  await f.schedules({
+    operation: 'edit',
+    edit: {
+      id: next,
+      basedOnId: f.scheduleId,
+      times: [
+        { time: '10:00', quantity: 2 },
+        { time: '20:00', quantity: 1.5 },
+      ],
+      endDate: null,
+    },
+  })
+  const [whole, decimal] = [randomUUID(), randomUUID()]
+  for (const [actionId, quantity] of [
+    [whole, 3],
+    [decimal, 0.5],
+  ] as const)
+    await f.schedules({
+      operation: 'saveUnscheduled',
+      dose: { actionId, medicineId: f.medicineId, takenAt: earlier, quantity },
+    })
+  const review = await f.preflight()
+  assert.deepEqual(
+    review.conflicts.map(({ key }: { key: string }) => key).sort(),
+    ['schedule:' + f.scheduleId + ':0', 'schedule:' + next + ':1', 'unscheduled:' + decimal].sort(),
+  )
+  assert.equal(review.compatibleAmounts, 2)
+  const correction = await reviewedCorrection(f, 0)
+  const before = { medicine: await f.list(), snapshot: await f.read() }
+  for (const patch of [
+    { repairs: correction.repairs.slice(1) },
+    { repairs: correction.repairs.map((repair) => ({ ...repair, quantity: 1.5 })) },
+    { stockCount: 0.5 },
+  ])
+    await assert.rejects(
+      () => f.medicines({ operation: 'correctType', correction: { ...correction, ...patch } }),
+      { status: 400 },
+    )
+  assert.deepEqual({ medicine: await f.list(), snapshot: await f.read() }, before)
+
+  const receipt = await f.medicines({ operation: 'correctType', correction })
+  assert.equal(receipt.medicines[0].unit, 'spray')
+  assert.deepEqual(receipt.medicines[0].stock, { tracked: true, count: 0 })
+  const snapshot = await f.read()
+  const times = (id: string) =>
+    snapshot.schedules
+      .find((s: { id: string }) => s.id === id)
+      .times.map(({ quantity }: { quantity: number }) => quantity)
+  assert.deepEqual(times(f.scheduleId), [2])
+  assert.deepEqual(times(next), [2, 2])
+  assert.deepEqual(
+    snapshot.unscheduledDoses.map(({ quantity }: { quantity: number }) => quantity).sort(),
+    [2, 3],
+  )
+})
 
 test('threshold, tracking and Type changes open, preserve or end a low-stock episode', async () => {
   const f = await fixture(4)

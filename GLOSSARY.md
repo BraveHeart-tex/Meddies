@@ -10,12 +10,13 @@ Something the user takes and tracks in Meddies, with a label, quantity unit and 
 _Avoid_: medicine, in UI copy; write medication there
 
 **Medicine type**:
-The form of a Medicine, such as Tablet, Capsule, Liquid, Inhaler, Drops, Suppository or Ovule.
+The form of a Medicine, such as Tablet, Capsule, Liquid, Inhaler, Drops, Suppository, Ovule
+or Spray.
 _Avoid_: unit, when naming the Medicine type; write Type in UI copy
 
 **Quantity unit**:
 What a Medicine's dose amount counts or measures, such as tablets, capsules, ml, puffs, drops,
-suppositories or ovules.
+suppositories, ovules or sprays.
 It is separate from the Medicine's strength and the container it comes in.
 _Avoid_: type, when naming the Quantity unit; strength unit
 

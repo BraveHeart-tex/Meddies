@@ -20,6 +20,7 @@ export const catalogTypes = [
   'drops',
   'suppository',
   'ovule',
+  'spray',
 ]
 export const catalogStatuses = ['classified', 'unresolved', 'unsupported']
 // D1 rejects a statement over 100 KB; each INSERT stays well under it.

@@ -49,6 +49,30 @@ test('migrations preserve populated Stock history and enforce counted quantities
             ).results,
         ),
       )
+    let beforeSprayMigration: unknown
+    // A Type migration keeps the unit lock and the quantity grid guards.
+    const assertGuards = async (unit: string) => {
+      await assert.rejects(
+        () =>
+          db
+            .prepare('UPDATE user_medications SET unit=? WHERE owner_id=? AND id=?')
+            .bind(unit, ownerId, medicineId)
+            .run(),
+        /medicine_unit_locked/,
+      )
+      await assert.rejects(
+        () =>
+          db
+            .prepare(
+              `INSERT INTO unscheduled_doses
+              (owner_id,id,revision,action_id,medicine_id,taken_at,quantity,request)
+              VALUES(?,?,0,?,?,'2026-11-21T10:00:00.000Z',1.25,'{}')`,
+            )
+            .bind(ownerId, randomUUID(), randomUUID(), medicineId)
+            .run(),
+        /medicine_quantity_changed/,
+      )
+    }
     await applyD1Migrations(db, {
       async afterMigration(file) {
         if (file === '0028_refill.sql') {
@@ -140,25 +164,20 @@ test('migrations preserve populated Stock history and enforce counted quantities
         if (file === '0039_suppository_ovule.sql') {
           assert.ok(beforeTypeMigration)
           assert.deepEqual(await readMedicineRows(), beforeTypeMigration)
+          await assertGuards('ovule')
+          beforeSprayMigration = await readMedicineRows()
+        }
+        if (file === '0041_spray.sql') {
+          assert.ok(beforeSprayMigration)
+          assert.deepEqual(await readMedicineRows(), beforeSprayMigration)
+          await assertGuards('spray')
           await assert.rejects(
             () =>
               db
-                .prepare('UPDATE user_medications SET unit=? WHERE owner_id=? AND id=?')
-                .bind('ovule', ownerId, medicineId)
+                .prepare('UPDATE user_medications SET unit=NULL WHERE owner_id=? AND id=?')
+                .bind(ownerId, medicineId)
                 .run(),
-            /medicine_unit_locked/,
-          )
-          await assert.rejects(
-            () =>
-              db
-                .prepare(
-                  `INSERT INTO unscheduled_doses
-                  (owner_id,id,revision,action_id,medicine_id,taken_at,quantity,request)
-                  VALUES(?,?,0,?,?,'2026-11-21T10:00:00.000Z',1.25,'{}')`,
-                )
-                .bind(ownerId, randomUUID(), randomUUID(), medicineId)
-                .run(),
-            /medicine_quantity_changed/,
+            /medicine_unit_required/,
           )
         }
         if (!seeded) return
@@ -192,7 +211,7 @@ test('migrations preserve populated Stock history and enforce counted quantities
         if (file !== '0028_refill.sql') checked++
       },
     })
-    for (const unit of ['suppository', 'ovule']) {
+    for (const unit of ['suppository', 'ovule', 'spray']) {
       const id = randomUUID()
       const owner = `google:${unit}-migration`
       const insertMedicine = (startingCount: number) =>

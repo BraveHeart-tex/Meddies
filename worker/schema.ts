@@ -41,7 +41,7 @@ export const userMedications = sqliteTable(
     // The migration enforces presence with insert and update guards on the replacement column.
     check(
       'user_medications_unit',
-      sql`${table.unit} IN ('tablet', 'capsule', 'liquid', 'inhaler', 'drops', 'suppository', 'ovule')`,
+      sql`${table.unit} IN ('tablet', 'capsule', 'liquid', 'inhaler', 'drops', 'suppository', 'ovule', 'spray')`,
     ),
   ],
 )
@@ -578,7 +578,7 @@ export const stockMovements = sqliteTable(
         AND ${table.count} * 2 = CAST(${table.count} * 2 AS INTEGER))
         OR (${table.unit} = 'liquid' AND ${table.count} BETWEEN 0 AND 900719925474099
         AND ROUND(${table.count} * 10) / 10 = ${table.count})
-        OR (${table.unit} IN ('capsule', 'inhaler', 'drops', 'suppository', 'ovule')
+        OR (${table.unit} IN ('capsule', 'inhaler', 'drops', 'suppository', 'ovule', 'spray')
         AND ${table.count} BETWEEN 0 AND 4503599627370495.5
         AND ${table.count} = CAST(${table.count} AS INTEGER))`,
     ),
