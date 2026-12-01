@@ -39,10 +39,11 @@ Work **lean** throughout:
 
 ## Steps
 
-1. **Load the issue.** Run `node scripts/start-issue.mjs <n|url>`
+1. **Load the issue.** Set `issue_file=$(mktemp)` and run
+   `node scripts/start-issue.mjs <n|url> > "$issue_file"`
    ([tickets](../../../docs/tickets.md#selecting-work)): it prints the issue, its relations
-   and the review baseline, and sets Project Status to In progress. Record
-   `base=<its base>`. State the issue title.
+   and the review baseline, and sets Project Status to In progress. Read the saved JSON,
+   record `base=<its base>`, and state the issue title. Keep `issue_file` for step 8.
    _Done when_ the script exits 0, the title is stated and `base` is recorded. A refusal
    (closed issue or open blocker) stops the run: report it and ask. A design ticket
    (`design: true`) leaves this skill here and runs the `design-ticket` skill instead; its
@@ -121,10 +122,11 @@ Work **lean** throughout:
 
 8. **Open the PR.** Work on a branch from current `origin/main` (`git switch -c
 <n>-<slug> origin/main` before the first commit). Commit per
-   [commits](../../../docs/commits.md), push the branch, then write the description per
-   [PR descriptions](../../../docs/commits.md#pr-descriptions) to a file:
-   `Complete Meddies issue: #<n>` and an `## Evidence` section per
-   [evidence](../../../docs/verification.md#evidence) naming the head commit. Run
+   [commits](../../../docs/commits.md) and push the branch. Set `body_file=$(mktemp)` and run
+   `node scripts/generate-pr-evidence.mjs "$issue_file" "$body_file"` to generate the
+   [PR description](../../../docs/commits.md#pr-descriptions). Replace every `TODO` in
+   the Result column and add the other required [evidence](../../../docs/verification.md#evidence)
+   to the same file. Run
    `scripts/gh.sh pr create --base main --title "<type(#n): subject>" --body-file "$body_file"`,
    adding `--attach <png>` per reviewed screenshot when visual checks are evidence. Read
    the saved body back.

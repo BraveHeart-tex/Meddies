@@ -15,6 +15,7 @@ export const toolingTests = [
   'tests/dev-server.test.ts',
   'tests/dev-stack.test.ts',
   'tests/finish-issue.test.ts',
+  'tests/generate-pr-evidence.test.ts',
   'tests/journey-build.test.ts',
   'tests/journey-server.test.ts',
   'tests/journey-worker.test.ts',
