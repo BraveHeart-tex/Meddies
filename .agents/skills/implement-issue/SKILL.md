@@ -82,8 +82,8 @@ Work **lean** throughout:
 5. **Build.** For UI work, first follow [UI build routing](#ui-build-routing).
    Test-first only for the new tests step 4 requires (use the `tdd` skill).
    While iterating, run `pnpm test:related <changed files>`, `pnpm typecheck` and
-   `pnpm exec eslint <changed JS/TS files>` as relevant; check changed-file lint before
-   broad verification. Work that touches a design-critical screen follows
+   `pnpm lint:changed <base>` as relevant, using the base recorded in step 1. Check changed-file
+   lint before broad verification. Work that touches a design-critical screen follows
    [built frames](../../../docs/design/README.md#built-frames): a design's build ticket
    moves its frames for design-critical screens to `built/` and deletes the rest, and a
    screen change updates its [outline](../../../docs/design/README.md#outlines).
