@@ -1,5 +1,8 @@
+import { execFileSync } from 'node:child_process'
+
 const config = {
   extends: ['@commitlint/config-conventional'],
+  defaultIgnores: false,
   plugins: [
     {
       rules: {
@@ -8,6 +11,18 @@ const config = {
           const valid = /^(#[1-9]\d*|FE-[1-9]\d*)$/.test(scope ?? '')
 
           return [valid, 'Commit scope must be a GitHub issue number (e.g. #123)']
+        },
+        'no-trailers': ({ raw }) => {
+          const attribution = /\n[ \t]*(?:🤖[ \t]+)?Generated with[ \t]+\S/i.test(raw)
+          const trailers = execFileSync('git', ['interpret-trailers', '--parse', '--no-divider'], {
+            input: raw,
+            encoding: 'utf8',
+          })
+
+          return [
+            !attribution && trailers.length === 0,
+            'Remove Git trailers and standalone attribution lines from the commit message',
+          ]
         },
       },
     },
@@ -33,6 +48,7 @@ const config = {
     'scope-empty': [2, 'never'],
     'scope-case': [0],
     'issue-scope': [2, 'always'],
+    'no-trailers': [2, 'always'],
   },
 }
 

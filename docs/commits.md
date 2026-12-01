@@ -11,7 +11,9 @@ Inherited conventional rules limit header, body and footer lines to 100 characte
 Use a nonempty subject without a trailing period; avoid sentence, start, Pascal
 and upper case. Separate the body from the header with a blank line.
 
-Write commits without trailers. Before committing, validate the exact message:
+Write commits without Git trailers or standalone attribution lines such as `Generated with …`.
+The local commit hook enforces this through the `no-trailers` rule in
+[commitlint.config.mjs](../commitlint.config.mjs). Before committing, validate the exact message:
 
 ```sh
 printf '%s\n' "$msg" | pnpm exec commitlint
