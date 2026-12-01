@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { quantityLabel } from '@/lib/quantity-policy'
 import { cn } from '@/lib/utils'
+import { rowPressClassName } from '@/components/ui/press-feedback'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -30,8 +31,10 @@ import type { UnscheduledDose } from '../unscheduled-doses/contract'
 import { useUnscheduledDoses } from '../unscheduled-doses/queries'
 import { UnscheduledDoseRow } from '../unscheduled-doses/unscheduled-dose-row'
 
-const rowClassName =
-  'grid grid-cols-[2.875rem_minmax(0,1fr)_auto] max-[360px]:grid-cols-[2.875rem_minmax(0,1fr)] has-[[data-row-trigger]:active]:scale-[0.98] has-[[data-row-trigger]:active]:bg-muted motion-reduce:has-[[data-row-trigger]:active]:scale-100 [&_[data-slot=alert]]:col-span-full'
+const rowClassName = cn(
+  'grid grid-cols-[2.875rem_minmax(0,1fr)_auto] max-[360px]:grid-cols-[2.875rem_minmax(0,1fr)] [&_[data-slot=alert]]:col-span-full',
+  rowPressClassName,
+)
 
 type Row =
   | { kind: 'scheduled'; at: string; dose: DoseOccurrence }

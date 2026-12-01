@@ -3,9 +3,13 @@
 import { Toggle as TogglePrimitive } from '@base-ui/react/toggle'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
+import { pressScaleClassName, withPressHandlers } from '@/components/ui/press-feedback'
 
 const toggleVariants = cva(
-  'group/toggle inline-flex items-center justify-center gap-1.5 rounded-md text-body-sm font-extrabold transition-[background-color,border-color,color,transform] duration-140 ease-calm select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  [
+    pressScaleClassName,
+    'group/toggle inline-flex items-center justify-center gap-1.5 rounded-md text-body-sm font-extrabold transition-[background-color,border-color,color,transform] duration-140 ease-calm select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  ],
   {
     variants: {
       variant: {
@@ -39,7 +43,7 @@ function Toggle({
     <TogglePrimitive
       data-slot="toggle"
       className={cn(toggleVariants({ variant, size, className }))}
-      {...props}
+      {...withPressHandlers(props)}
     />
   )
 }

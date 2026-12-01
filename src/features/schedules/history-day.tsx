@@ -25,6 +25,7 @@ import { doseSaveKey } from './dose-saves'
 import { DoseStatusBadge } from './dose-status-badge'
 import { dayHeadingId, historyHref, useHistoryDayFocus } from './history-date-nav'
 import { useDoseSaves } from './use-dose-outcome-mutation'
+import { rowPressClassName } from '@/components/ui/press-feedback'
 import type { UnscheduledDose } from '../unscheduled-doses/contract'
 import { useUnscheduledDoses } from '../unscheduled-doses/queries'
 import { UnscheduledDoseRow } from '../unscheduled-doses/unscheduled-dose-row'
@@ -32,9 +33,6 @@ import { UnscheduledDoseRow } from '../unscheduled-doses/unscheduled-dose-row'
 export type HistoryDayResult =
   | { status: 'loaded'; doses: DoseOccurrence[]; medicines: Medicine[] }
   | { status: 'unavailable'; retry: () => void }
-
-const historyRowClassName =
-  'has-[[data-row-trigger]:active]:scale-[0.98] has-[[data-row-trigger]:active]:bg-muted motion-reduce:has-[[data-row-trigger]:active]:scale-100'
 
 const recorded = (dose: DoseOccurrence) => dose.status === 'Taken' || dose.status === 'Skipped'
 
@@ -207,7 +205,7 @@ function LoadedDay({
               medicine={medicines.find((item) => item.id === row.dose.medicineId)}
               today={today}
               heading="h3"
-              className={historyRowClassName}
+              className={rowPressClassName}
               focusAfterRemove={dayHeadingId}
             />
           ),
@@ -247,7 +245,7 @@ function HistoryDoseRow({
     <Item
       render={<li data-dose-id={dose.id} />}
       variant={done ? 'card' : 'dashed'}
-      className={historyRowClassName}
+      className={rowPressClassName}
     >
       <span
         aria-hidden="true"

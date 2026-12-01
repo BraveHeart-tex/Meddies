@@ -128,6 +128,17 @@ describe('with a cached list', () => {
     expect(screen.getByRole('link', { name: 'Add a medication' })).toBeVisible()
   })
 
+  test('a Medications row shows pressed until a scroll takes the touch', async () => {
+    medicinesApi(listOf(1))
+    cache(listOf(1))
+    renderList()
+    const link = await screen.findByRole('link', { name: 'View details for Medicine 1' })
+    fireEvent.pointerDown(link)
+    expect(link).toHaveAttribute('data-pressing')
+    fireEvent.pointerCancel(link)
+    expect(link).not.toHaveAttribute('data-pressing')
+  })
+
   test('a fresh cache shows at once with no read', async () => {
     const api = medicinesApi(listOf(2))
     cache(listOf(1))

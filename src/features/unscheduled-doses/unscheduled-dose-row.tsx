@@ -22,6 +22,7 @@ import { NotOnScheduleChip } from './not-on-schedule-chip'
 import { UnscheduledDoseForm } from './unscheduled-dose-form'
 import { changeDraftKey, conflictMessage, doseSaveKey } from './unscheduled-saves'
 import { useUnscheduledSave } from './use-unscheduled-save'
+import { pressHandlers } from '@/components/ui/press-feedback'
 
 const labels = { save: 'Save changes', retry: 'Try saving changes again' }
 
@@ -112,7 +113,7 @@ export function UnscheduledDoseRow({
             ref={trigger}
             id={triggerId}
             type="button"
-            data-row-trigger
+            {...pressHandlers}
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-describedby={statusId}
