@@ -27,6 +27,7 @@ export const toolingTests = [
   'tests/merge-check.test.ts',
   'tests/next-output-lock.test.ts',
   'tests/pre-commit.test.ts',
+  'tests/refresh-pr-evidence-head.test.ts',
   'tests/release-guard.test.ts',
   'tests/release.test.ts',
   'tests/start-issue.test.ts',
