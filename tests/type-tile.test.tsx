@@ -30,7 +30,7 @@ test('each Type draws a different icon', () => {
   const drawings = medicineTypeOptions.map(
     ({ value }) => render(<TypeTile type={value} />).container.querySelector('svg')?.innerHTML,
   )
-  expect(new Set(drawings).size).toBe(7)
+  expect(new Set(drawings).size).toBe(8)
 })
 
 // Ids ending 1, 2 and 3 each picked a different tint and shape when tiles came from the id.
@@ -95,11 +95,18 @@ test.each(tiles)('the %s tile shows the Type icon, whatever the id', (_, ui, tin
 })
 
 test.each([
-  ['suppository', 'bg-medication-seafoam', 'text-medication-seafoam-glyph', -35],
-  ['ovule', 'bg-medication-periwinkle', 'text-medication-periwinkle-glyph', -20],
+  ['suppository', 'bg-medication-seafoam', 'text-medication-seafoam-glyph', 'rotate(-35 12 12)', 1],
+  ['ovule', 'bg-medication-periwinkle', 'text-medication-periwinkle-glyph', 'rotate(-20 12 12)', 1],
+  [
+    'spray',
+    'bg-medication-lilac',
+    'text-medication-lilac-glyph',
+    'translate(24 0) scale(-1 1) translate(-0.9 0)',
+    0,
+  ],
 ] as const)(
   'the %s tile keeps its two-tone glyph at every size and on accent',
-  (type, tint, glyph, angle) => {
+  (type, tint, glyph, transform, softIndex) => {
     for (const [size, dimensions] of [
       ['sm', 'size-7.5'],
       ['md', 'size-11.5'],
@@ -114,10 +121,10 @@ test.each([
         expect(tile).toHaveClass(dimensions, onAccent ? 'bg-card' : tint, glyph)
         expect(tile?.querySelector('svg')).toHaveAttribute('viewBox', '0 0 24 24')
         const drawing = tile?.querySelector('svg > g')
-        expect(drawing).toHaveAttribute('transform', `rotate(${angle} 12 12)`)
-        expect(drawing?.children[1]).toHaveStyle({ opacity: '0.45' })
+        expect(drawing).toHaveAttribute('transform', transform)
+        expect(drawing?.children[softIndex]).toHaveStyle({ opacity: '0.45' })
         // eslint-disable-next-line meddies/no-cosmetic-class-assertions -- highlights use the card token through this class
-        expect(drawing?.children[2]).toHaveClass('stroke-card')
+        expect(drawing?.lastElementChild).toHaveClass('stroke-card')
         unmount()
       }
     }

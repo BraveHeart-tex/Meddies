@@ -310,6 +310,7 @@ test('Type sits between Name and Strength, opens above, and Liquid saves', async
     'Drops',
     'Suppository',
     'Ovule',
+    'Spray',
   ])
   for (const option of options) {
     expect(option).toHaveAttribute('aria-selected', 'false')

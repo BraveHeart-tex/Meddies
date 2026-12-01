@@ -162,7 +162,7 @@ test.each([
   expect(within(region).getByText(amount)).toBeVisible()
 })
 
-test('Add medicine offers the new Types after Drops with counted Stock and pack Strength help', async () => {
+test('Add medicine offers Spray last with counted Stock and Type-specific Strength help', async () => {
   const user = userEvent.setup()
   render(
     <QueryClientProvider client={fixtureQueryClient({ now: LATER })}>
@@ -170,9 +170,11 @@ test('Add medicine offers the new Types after Drops with counted Stock and pack 
     </QueryClientProvider>,
   )
 
-  for (const [type, plural] of [
-    ['Suppository', 'suppositories'],
-    ['Ovule', 'ovules'],
+  const packHelp = 'On the pack, e.g. 200 mg. Not your dose amount.'
+  for (const [type, plural, help] of [
+    ['Suppository', 'suppositories', packHelp],
+    ['Ovule', 'ovules', packHelp],
+    ['Spray', 'sprays', 'On the bottle, e.g. 5% or 1 mg/ml. Not your dose amount.'],
   ]) {
     await user.click(screen.getByRole('combobox', { name: 'Type' }))
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
@@ -183,11 +185,10 @@ test('Add medicine offers the new Types after Drops with counted Stock and pack 
       'Drops',
       'Suppository',
       'Ovule',
+      'Spray',
     ])
     await user.click(screen.getByRole('option', { name: type }))
     expect(screen.getByText(plural, { exact: true })).toBeVisible()
-    expect(screen.getByRole('textbox', { name: 'Strength' })).toHaveAccessibleDescription(
-      'On the pack, e.g. 200 mg. Not your dose amount.',
-    )
+    expect(screen.getByRole('textbox', { name: 'Strength' })).toHaveAccessibleDescription(help)
   }
 })

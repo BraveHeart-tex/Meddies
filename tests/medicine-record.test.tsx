@@ -1406,6 +1406,7 @@ test('Type correction keeps rejected entries editable and restarts stale review 
 test.each([
   ['suppository', 'Suppository', 'suppositories'],
   ['ovule', 'Ovule', 'ovules'],
+  ['spray', 'Spray', 'sprays'],
 ] as const)(
   'Detail correction requires a whole replacement when changing to %s',
   async (unit, label, plural) => {

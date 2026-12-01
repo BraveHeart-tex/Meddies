@@ -31,6 +31,7 @@ test('Types: the menu lists the selectable Types in order, with Strength help pe
     { value: 'drops', label: 'Drops' },
     { value: 'suppository', label: 'Suppository' },
     { value: 'ovule', label: 'Ovule' },
+    { value: 'spray', label: 'Spray' },
   ])
   const pack = 'On the pack, e.g. 200 mg. Not your dose amount.'
   for (const type of [null, 'tablet', 'capsule', 'suppository', 'ovule'] as const)
