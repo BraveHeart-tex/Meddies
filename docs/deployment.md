@@ -137,13 +137,15 @@ after the explicit typecheck;
 Vercel and local journey builds keep the check. ESLint and Prettier caches stay local in
 `.cache`.
 
-On pull requests a last job, `Merge check`, runs after the others whatever their outcome and
+On pull requests, `PR metadata` validates the title and description
+([PR descriptions](commits.md#pr-descriptions)). Editing either field reruns Verify for the
+same head. A last job, `Merge check`, runs after the others whatever their outcome and
 passes only when every one succeeded (`scripts/merge-check.mjs`): GitHub counts a skipped
 required check as passing, so a failed, skipped or cancelled job must turn it red. It is
 main's only required status check, from the GitHub Actions app. Main's branch protection also
 requires a PR with zero approvals, a head up to date with main, linear history and enforcement
 for admins; the repository allows only squash merges, titled by the PR. Release skips
-`Merge check` and gates on Verify's jobs directly. Read the protection back with:
+`PR metadata` and `Merge check` and gates on Verify's release jobs directly. Read the protection back with:
 
 ```sh
 gh api repos/BraveHeart-tex/Meddies/branches/main/protection \

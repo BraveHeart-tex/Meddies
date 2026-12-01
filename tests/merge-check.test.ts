@@ -4,14 +4,14 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { mergeCheck } from '../scripts/merge-check.mjs'
 
-const jobs = ['eligibility', 'vitest', 'journeys']
+const jobs = ['eligibility', 'vitest', 'journeys', 'pr-metadata']
 const needs = (results: Record<string, string>) =>
   JSON.stringify(
     Object.fromEntries(
       Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }]),
     ),
   )
-const allSuccess = { eligibility: 'success', vitest: 'success', journeys: 'success' }
+const allSuccess = Object.fromEntries(jobs.map((job) => [job, 'success']))
 
 test('passes only when every required Verify job succeeded', () => {
   expect(mergeCheck(needs(allSuccess), jobs).ok).toBe(true)
@@ -52,6 +52,10 @@ test('Verify gates the merge check on every job and Release on Verify', () => {
   const verify = readFileSync('.github/workflows/verify.yml', 'utf8')
   const declared = [...verify.matchAll(/^ {2}([a-z-]+):$/gm)].map((match) => match[1])
   expect(declared).toEqual([...jobs, 'merge-check'])
+  expect(verify).toContain('types: [opened, synchronize, reopened, edited]')
+  expect(verify).toMatch(
+    /pr-metadata:\n\s+name: PR metadata\n\s+if: github.event_name == 'pull_request'/,
+  )
   const job = verify.slice(verify.indexOf('\n  merge-check:'))
   expect(job).toContain(`needs: [${jobs.join(', ')}]`)
   expect(job).toContain("if: always() && github.event_name == 'pull_request'")

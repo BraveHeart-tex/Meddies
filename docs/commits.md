@@ -23,8 +23,10 @@ printf '%s\n' "$msg" | pnpm exec commitlint
 
 Main takes squash merges only: the PR title becomes the commit header, so it follows the same
 `type(#n): subject` rule within 92 characters (GitHub appends ` (#<pr>)`), and the squash
-commit has no body. Validate the title like a commit
-message.
+commit has no body. Verify checks the title against commitlint and enforces the 92-character limit.
+Keep standalone `Co-Authored-By:` and `Generated with` attribution lines out of PR descriptions,
+including `Generated with` footers prefixed by emoji. Verify checks both fields when a PR opens,
+reopens, updates its commits, or edits its metadata.
 
 A PR that completes one whole issue carries one line `Complete Meddies issue: #<n>` and an
 `## Evidence` section holding the [evidence](verification.md#evidence); merging it closes the
