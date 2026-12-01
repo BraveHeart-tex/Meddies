@@ -219,6 +219,3 @@ export const routine = {
     [TODAY]: scheduleHistoryDay(schedules, TODAY, new Date(NOW), todayTaken),
   },
 } satisfies QueryFixtures
-
-/** The session end Settings shows: Mon 16 Nov at 10:00, a week after NOW. */
-export const SESSION_EXPIRES = '2026-11-16T07:00:00.000Z'

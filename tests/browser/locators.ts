@@ -106,6 +106,13 @@ export const historyRouteFallback = (page: Page) =>
 export const settingsRouteFallback = (page: Page) =>
   page.getByRole('status').filter({ hasText: 'Opening Settings' })
 
+/** The sign-out placeholder in the Settings route fallback. */
+export const settingsSignOutPlaceholder = (page: Page) =>
+  page
+    .locator('[data-slot="loading-section"]')
+    .filter({ has: settingsRouteFallback(page) })
+    .locator('[data-slot="skeleton"]')
+
 /** The sign-in error page's route fallback, before the error is read. */
 export const signInRouteFallback = (page: Page) =>
   page.getByRole('status').filter({ hasText: 'Opening sign-in' })

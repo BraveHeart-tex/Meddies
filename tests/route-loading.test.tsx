@@ -29,6 +29,8 @@ test('Settings fallback selects the Settings tab and makes no claim about the ac
     'page',
   )
   expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(1)
+  expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: /^(Account|Time)$/ })).not.toBeInTheDocument()
   expect(container).not.toHaveTextContent(/signed in|session ends|sign out/i)
 })
 

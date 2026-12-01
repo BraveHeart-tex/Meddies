@@ -47,7 +47,7 @@ function renderSettings(support: NotificationSupport = 'browser') {
   render(
     <QueryClientProvider client={client}>
       <NotificationDeviceProvider value={device(support)}>
-        <SettingsScreen expires="2026-11-16T07:00:00.000Z" now="2026-11-15T07:00:00.000Z" />
+        <SettingsScreen />
       </NotificationDeviceProvider>
     </QueryClientProvider>,
   )
