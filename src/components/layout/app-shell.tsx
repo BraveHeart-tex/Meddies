@@ -40,7 +40,9 @@ export function AppShell({
       <main className="min-w-0 flex-1">{children}</main>
       {showNavigation && (
         <MotionConfig reducedMotion="user">
-          <nav
+          <motion.nav
+            // Measure the pill relative to the fixed bar during route scroll resets.
+            layoutScroll
             aria-label="Primary"
             // Display none so a full-screen modal also takes the tabs out of the focus order.
             className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom,0px))] z-10 mx-auto max-w-2xl [body:has([data-covers-tab-bar])_&]:hidden rounded-[2.125rem] border bg-card p-1.5 shadow-nav"
@@ -88,7 +90,7 @@ export function AppShell({
                 )
               })}
             </ul>
-          </nav>
+          </motion.nav>
         </MotionConfig>
       )}
     </div>
