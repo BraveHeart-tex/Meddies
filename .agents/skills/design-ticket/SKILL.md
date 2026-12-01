@@ -88,28 +88,27 @@ Write `<n>` for the design ticket's issue number; examples below show `215`.
    _Done when_ every criterion maps to an approved frame, native link and button roles are
    preserved, and every finding is fixed or rejected with a one-line reason.
 
-9. **Open the PR and get it merged.** With every change made, run `pnpm lab:check`,
+9. **Open the PR.** With every change made, run `pnpm lab:check`,
    `pnpm typecheck` and changed-file lint. On a branch from current `origin/main`, commit per
-   [docs/commits.md](../../../docs/commits.md), push, and open a PR per
-   [handoff](../../../docs/verification.md#handoff). Its description omits the issue
-   declaration (step 14 closes the ticket) and its `## Evidence` lists the frames, captures and
-   checks run. Fix Verify failures until `Merge check` is green, then send Bora the PR link to
-   review and squash-merge. Steps 10-13 may proceed while it waits.
-   _Done when_ the PR is merged and its squash commit is on `origin/main`.
+   [docs/commits.md](../../../docs/commits.md), push, and open a PR to main. Per
+   [PR descriptions](../../../docs/commits.md#pr-descriptions), include exactly one
+   `Complete Meddies issue: #<n>` line for the design ticket and an `## Evidence` section
+   with the head commit, frames, captures and checks that prove each criterion.
+   _Done when_ the PR description contains the declaration and evidence for every criterion.
 
 10. **Post the approval comment** on the design ticket from
     [templates/approval-comment.md](templates/approval-comment.md). Reference each 402x874 PNG
     as `![frame](./<png>)` in the body and pass `--attach ./<png>` per file to
     `gh issue comment <n> --body-file <file>`; gh uploads them and rewrites the references.
-    Record the printed comment URL; step 14 closes with it.
-    _Done when_ the read-back comment shows every approved frame.
+    Record the printed comment URL for the PR evidence and build tickets.
+    _Done when_ the read-back comment identifies the PR and shows every approved frame.
 
 11. **Add the frame table** to the design ticket's description as its "Approved design"
-    section, from [templates/frame-table.md](templates/frame-table.md), and tick each
-    criterion box. A criterion the frames do not meet moves to a follow-up ticket per
-    [closing](../../../docs/tickets.md#closing).
+    section, from [templates/frame-table.md](templates/frame-table.md). Move any criterion
+    the frames do not meet to a follow-up ticket per [closing](../../../docs/tickets.md#closing).
+    Leave the remaining Acceptance criteria boxes for Closeout to tick on merge.
     _Done when_ the read-back description lists every approved frame with its slug and every
-    remaining box is ticked.
+    remaining box is unchecked.
 
 12. **List backend needs.** For every frame rule and every decision made after approval,
     write what the API must accept or return, such as "Clock edit: optional start date
@@ -142,11 +141,11 @@ Write `<n>` for the design ticket's issue number; examples below show `215`.
     reference-capture links, has no criterion without a frame ID and no reference to "the
     approved frames" without IDs, and every rewritten ticket has its scope comment.
 
-14. **Close the design ticket.** The approval comment is its evidence and keeps the
-    capture links the build tickets cite; build work is tracked in the build tickets. Close
-    it without waiting for Release:
-    `node scripts/finish-issue.mjs <n> --existing-evidence <approval comment URL>`
-    ([closing](../../../docs/tickets.md#closing)).
-    _Done when_ the command exits 0 with the issue closed and Project Status Done.
+14. **Hand off the PR.** After steps 10-13 are complete, link the approval comment in the
+    PR evidence and follow [handoff](../../../docs/verification.md#handoff). Once
+    `Merge check` is green on the head cited in Evidence, send Bora the PR link to review
+    and squash-merge. Closeout ticks the remaining criteria and closes the design ticket
+    after the merge ([closing](../../../docs/tickets.md#closing)).
+    _Done when_ Bora has the green PR with evidence for every criterion.
 
 Report: what changed, what failed, what's next.

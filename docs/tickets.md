@@ -206,8 +206,8 @@ declaration, a missing Evidence section or an issue closed another way fails the
 writing. A failed run is replayed with `gh workflow run closeout.yml -f pr=<n>` or by hand with
 `node scripts/closeout-pr.mjs <n>`; replays resume without duplicating the comment.
 
-A ticket no single PR completes, such as a design ticket or one finished across several PRs,
-closes by hand once its work is merged:
+Use PR closeout and [PR evidence](verification.md#evidence) for design tickets completed
+by one PR. A ticket that takes several PRs to complete closes by hand once its work is merged:
 
 ```sh
 node scripts/finish-issue.mjs <n> --evidence <file> [--attach <png>...]
@@ -216,8 +216,8 @@ node scripts/finish-issue.mjs <n> --existing-evidence <comment-url>
 
 `--evidence` posts the [evidence](verification.md#evidence) file as a new comment; reference
 each attached PNG as `![frame](./<png>)` in it. `--existing-evidence` reuses a comment
-already on the issue, such as a design approval comment, without posting a duplicate. The
-evidence must cite a commit on `origin/main`. The command checks everything before writing,
+already on the issue without posting a duplicate. The evidence must cite a commit on
+`origin/main`. The command checks everything before writing,
 then ticks the Acceptance criteria boxes, closes the issue as completed and sets Project
 Status to Done, reading each write back. A failed step stops it and prints the writes done
 and the steps remaining; finish those by hand.

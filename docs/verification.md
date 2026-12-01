@@ -245,8 +245,10 @@ manual checks performed with their screenshots attached (`gh pr create --attach 
 device checks. The assertions are the evidence: link them and existing evidence rather than
 copying measurements, results or another issue's evidence. After a push that changes
 behavior or proof, refresh the head commit and every affected line. Record a failed or
-blocked check explicitly; it keeps the work open. Work closed without a PR, such as a design
-ticket, records the same evidence in an issue comment ([closing](tickets.md#closing)).
+blocked check explicitly; it keeps the work open. For a design ticket completed by one PR,
+record the evidence in that PR and link the approval comment with its captures. For tickets
+completed across several PRs, record the same evidence in an issue comment
+([closing](tickets.md#closing)).
 
 ## Handoff
 

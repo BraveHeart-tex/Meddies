@@ -12,7 +12,7 @@ Bora approved **Direction {{A}}, {{name}}** after comparing three directions ({{
 
 **Evidence**
 
-- Commit {{sha}} on main from PR #{{pr}}: Verify passed.
+- Design PR #{{pr}}.
 - `pnpm lab:capture {{n}}-`: all {{count}} frames at normal-text 402x874 with no horizontal
   overflow and no console errors.
 - {{Tests added for any non-lab logic, such as a preview helper.}}
