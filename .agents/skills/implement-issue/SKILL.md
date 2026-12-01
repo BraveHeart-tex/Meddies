@@ -123,10 +123,11 @@ Work **lean** throughout:
    _Done when_ the PR exists with the declaration and evidence for every criterion.
 
 9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): wait for
-   Verify with its background check command; on a failure read the failed job log
-   (`scripts/gh.sh run view <run> --log-failed`), fix, push and refresh the evidence. When
-   main has moved, rebase, push and refresh the head commit in the evidence. Do not merge,
-   do not run `finish-issue.mjs`.
+   Verify with its background check command. On a failure read the failed job log
+   (`scripts/gh.sh run view <run> --log-failed`), fix and push. If main moved, rebase and push.
+   After each push to the open PR, run `node scripts/refresh-pr-evidence-head.mjs <pr-number>`
+   and update every affected evidence line before handoff. Do not merge or run
+   `finish-issue.mjs`.
    _Done when_ `Merge check` is green on the current head and the evidence names that head.
 
 ## UI build routing
