@@ -123,12 +123,11 @@ const medicineTypes = {
     writable: true,
     selectable: true,
   },
-  // #549 makes Spray selectable.
   spray: {
     ...countedEntry('Spray', 'spray', 'sprays'),
     strengthHelp: 'On the bottle, e.g. 5% or 1 mg/ml. Not your dose amount.',
     writable: true,
-    selectable: false,
+    selectable: true,
   },
 } as const satisfies Record<
   string,

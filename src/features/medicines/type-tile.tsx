@@ -7,13 +7,6 @@ import type { MedicineType } from '@/lib/quantity-policy'
 // color. Drawn on a 24px grid with rounded joins so they sit beside the Two capsules mark.
 // Decorative only. Adding a Type adds its glyph and tint here.
 const soft = { opacity: 0.45 }
-// A neutral placeholder until #549 ships the approved Spray tile.
-const fallbackGlyph = (
-  <>
-    <rect x="6" y="8" width="12" height="13.5" rx="3" style={soft} />
-    <rect x="8.5" y="2.5" width="7" height="4.5" rx="1.5" />
-  </>
-)
 
 /** Glyph per Medicine type. */
 export const typeGlyphs: Record<MedicineType, ReactNode> = {
@@ -118,7 +111,27 @@ export const typeGlyphs: Record<MedicineType, ReactNode> = {
       />
     </g>
   ),
-  spray: fallbackGlyph,
+  // A pump bottle with its soft plume pointing left (546·B1-B3).
+  spray: (
+    // Mirrored so the plume points left, toward the user; centered by its outer bounds.
+    <g transform="translate(24 0) scale(-1 1) translate(-0.9 0)">
+      {/* Solid pump bottle, its plume in the soft tone. */}
+      <path
+        d="M13.6 5.6 20.6 2.7a.9.9 0 0 1 1.2.7 13 13 0 0 1 0 4.4.9.9 0 0 1-1.2.7z"
+        style={soft}
+      />
+      <path d="M6.7 3.5h4.6a1.2 1.2 0 0 1 1.2 1.2v.3h1a.8.8 0 0 1 0 1.6h-1v.2a1.2 1.2 0 0 1-1.2 1.2H6.7a1.2 1.2 0 0 1-1.2-1.2V4.7a1.2 1.2 0 0 1 1.2-1.2z" />
+      <rect x="7" y="8" width="4" height="2.4" rx="0.6" />
+      <rect x="4" y="10.4" width="10" height="11.6" rx="2.6" />
+      <path
+        d="M11.4 13.6v5"
+        className="stroke-card"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.85"
+      />
+    </g>
+  ),
 }
 
 /** Tile tint and glyph color per Medicine type. */
@@ -130,13 +143,13 @@ export const typeTints: Record<MedicineType, string> = {
   drops: 'bg-medication-butter text-medication-butter-glyph',
   suppository: 'bg-medication-seafoam text-medication-seafoam-glyph',
   ovule: 'bg-medication-periwinkle text-medication-periwinkle-glyph',
-  spray: 'bg-muted text-muted-foreground',
+  spray: 'bg-medication-lilac text-medication-lilac-glyph',
 }
 
 export type TypeTileSize = 'sm' | 'md' | 'lg'
 
 /** A tile shell with any glyph; `TypeTile` is the production entry point. */
-export function GlyphTile({
+function GlyphTile({
   glyph,
   tint,
   size = 'sm',
@@ -180,7 +193,7 @@ const glyphColors: Record<MedicineType, string> = {
   drops: 'text-medication-butter-glyph',
   suppository: 'text-medication-seafoam-glyph',
   ovule: 'text-medication-periwinkle-glyph',
-  spray: 'text-muted-foreground',
+  spray: 'text-medication-lilac-glyph',
 }
 
 /**
