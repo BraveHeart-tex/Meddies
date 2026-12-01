@@ -255,8 +255,21 @@ An agent works on its own branch from current main, never on main, and hands off
 1. Commit per [commits](commits.md), push the branch and open the PR to main with
    `gh pr create`. Its title is the squash commit header; its description follows
    [PR descriptions](commits.md#pr-descriptions).
-2. Wait for Verify (`gh pr checks <n> --watch`). Fix each failure and push again. When main
-   moves, rebase on it and push, so the PR head contains current main and Verify reruns.
+2. Wait for Verify with one background command (Claude Code's `run_in_background`, or a
+   Codex exec session waited on with its longest yield):
+
+   ```sh
+   run=$(scripts/gh.sh run list --workflow Verify --commit "$(git rev-parse HEAD)" \
+     --limit 1 --json databaseId --jq '.[0].databaseId')
+   scripts/gh.sh run watch "$run" --exit-status >/dev/null
+   scripts/gh.sh pr checks <n>
+   ```
+
+   It watches the whole Verify run, `Merge check` included, then prints the checks once. Right
+   after a push the run can be missing (`run` is empty); start the command once more. Fix each failure and push
+   again. When main moves, rebase on it and push, so the PR head contains current main and
+   Verify reruns.
+
 3. Hand off once `Merge check` is green on the current head and the evidence names that head.
    Report the PR link, each criterion's evidence and anything unverified. If required proof
    is blocked, say so instead of handing off.

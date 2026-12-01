@@ -28,20 +28,12 @@ Work **lean** throughout:
   if supported. Otherwise record the blocker and stop the affected verification. Never
   retry an unchanged blocked command or modify application code to work around the
   execution environment. Never ship or close with required verification blocked.
-- For long-running commands, use a reasonable initial wait and subsequent waits of
-  10-30 seconds instead of polling every second. Do independent work while a command
-  runs when safe; do not poll until its result is needed.
-- For PR reads in Codex, use this recipe. The subshell clears GitHub CLI's Codex detection
-  only for this read, which suppresses the event-listen hint and omits the agent marker
-  from its HTTP user agent. Keep stderr visible. Choose JSON fields for the task and use
-  GitHub CLI's built-in `--jq` when further filtering helps.
-
-  ```sh
-  (
-    unset AI_AGENT CODEX_SANDBOX CODEX_CI CODEX_THREAD_ID
-    gh pr view "$pr" --json number,state,title,url
-  )
-  ```
+- Run long-running commands in the background and act once on their exit: Claude Code's
+  `run_in_background`, or a Codex exec session waited on with its longest yield. Do
+  independent work meanwhile when safe.
+- Run GitHub CLI as `scripts/gh.sh`, with `gh`'s arguments. It clears Codex and Claude
+  Code detection, so `gh` prints no event-listen hint. Keep stderr visible; choose JSON
+  fields for the task and filter with `--jq`.
 
 - One review, done by you. Spawn parallel reviewers or subagents only when the user asks.
 
@@ -133,16 +125,16 @@ Work **lean** throughout:
    [PR descriptions](../../../docs/commits.md#pr-descriptions) to a file:
    `Complete Meddies issue: #<n>` and an `## Evidence` section per
    [evidence](../../../docs/verification.md#evidence) naming the head commit. Run
-   `gh pr create --base main --title "<type(#n): subject>" --body-file "$body_file"`, adding
-   `--attach <png>` per reviewed screenshot when visual checks are evidence. Read the saved
-   body back.
+   `scripts/gh.sh pr create --base main --title "<type(#n): subject>" --body-file "$body_file"`,
+   adding `--attach <png>` per reviewed screenshot when visual checks are evidence. Read
+   the saved body back.
    _Done when_ the PR exists with the declaration and evidence for every criterion.
 
-9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): wait with
-   `gh pr checks <n> --watch`; on a failure read the failed job log
-   (`gh run view <run> --log-failed`), fix, push and refresh the evidence. When main has
-   moved, rebase, push and refresh the head commit in the evidence. Do not merge, do not
-   run `finish-issue.mjs`.
+9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): wait for
+   Verify with its background check command; on a failure read the failed job log
+   (`scripts/gh.sh run view <run> --log-failed`), fix, push and refresh the evidence. When
+   main has moved, rebase, push and refresh the head commit in the evidence. Do not merge,
+   do not run `finish-issue.mjs`.
    _Done when_ `Merge check` is green on the current head and the evidence names that head.
 
 ## UI build routing
