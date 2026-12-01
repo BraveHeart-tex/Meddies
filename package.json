@@ -24,6 +24,7 @@
     "test:browser:visual": "node scripts/test-browser-build.mjs --visual",
     "lint": "node scripts/check-architecture.mjs && eslint .",
     "lint:line-budget": "node scripts/line-budget.mjs",
+    "lint:changed": "node scripts/lint-changed.mjs",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",

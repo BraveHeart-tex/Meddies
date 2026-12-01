@@ -23,6 +23,7 @@ export const toolingTests = [
   'tests/lab-check.test.ts',
   'tests/lab-compare.test.ts',
   'tests/line-budget.test.ts',
+  'tests/lint-changed.test.ts',
   'tests/merge-check.test.ts',
   'tests/next-output-lock.test.ts',
   'tests/pre-commit.test.ts',
