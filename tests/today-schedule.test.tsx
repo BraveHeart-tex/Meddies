@@ -683,12 +683,14 @@ describe('recording a dose', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
     expect(within(dialog).getByText('What happened?')).toBeVisible()
     expect(within(dialog).getByRole('button', { name: 'Choose what happened' })).toBeDisabled()
+    expect(within(dialog).queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'I skipped it' }))
-    expect(within(dialog).getByRole('group', { name: 'Skip this dose' })).toBeVisible()
+    expect(within(dialog).queryByText('What happened?')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Morning Tablet' })).toHaveFocus()
     expect(within(dialog).getByRole('group', { name: 'Skip Morning Tablet' })).toHaveTextContent(
       'Skip this dose?',
     )
-    await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
+    await user.click(within(dialog).getByRole('button', { name: 'I took it instead' }))
     expect(
       within(dialog).getByRole('group', { name: 'What you took: Morning Tablet' }),
     ).toBeVisible()
@@ -1336,16 +1338,16 @@ describe('next actions', () => {
           ],
         },
       ])
-    const choice = (name: 'I took it' | 'I skipped it') =>
+    const button = (name: string) =>
       within(screen.getByRole('dialog', { name: 'Morning Tablet' })).getByRole('button', { name })
 
-    // Catches the hero saving on tap, or opening with no choice or a locked one.
+    // Catches the hero saving on tap, asking again, or opening with a locked answer.
     test.each([
-      ['I took it', 'I skipped it'],
-      ['I skipped it', 'I took it'],
-    ] as const)(
-      '%s opens the drawer with that choice selected and changeable, saving nothing',
-      async (tapped, other) => {
+      ['I took it', 'Save as taken', 'I skipped it instead', 'Save as skipped'],
+      ['I skipped it', 'Save as skipped', 'I took it instead', 'Save as taken'],
+    ])(
+      '%s opens the drawer without asking again, and the answer can change, saving nothing',
+      async (tapped, save, instead, otherSave) => {
         twoDoses()
         const writes: string[] = []
         server.events.on('request:start', ({ request }) => {
@@ -1354,12 +1356,12 @@ describe('next actions', () => {
         const user = renderToday('2026-11-14T06:05:00.000Z')
         await doses()
         await user.click(screen.getByRole('button', { name: `${tapped}, Morning Tablet at 09:00` }))
-        await waitFor(() => expect(choice(tapped)).toHaveAttribute('aria-pressed', 'true'))
-        expect(choice(other)).toHaveAttribute('aria-pressed', 'false')
-        expect(screen.getByText('What happened?')).toBeVisible()
-        await user.click(choice(other))
-        expect(choice(other)).toHaveAttribute('aria-pressed', 'true')
-        expect(choice(tapped)).toHaveAttribute('aria-pressed', 'false')
+        await screen.findByRole('dialog', { name: 'Morning Tablet' })
+        expect(button(save)).toBeEnabled()
+        expect(screen.queryByText('What happened?')).not.toBeInTheDocument()
+        await user.click(button(instead))
+        expect(button(otherSave)).toBeEnabled()
+        expect(screen.queryByRole('button', { name: save })).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Close dose details' }))
         await waitFor(() =>
           expect(screen.queryByRole('dialog', { name: 'Morning Tablet' })).not.toBeInTheDocument(),

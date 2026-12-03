@@ -6,7 +6,7 @@ import { DoseStatusBadge } from '../schedules/dose-status-badge'
 import { takenDate, type UnscheduledDose } from './contract'
 
 /**
- * The dose drawer's muted line in place of the Scheduled chip (241·A3, A8): "Not on a schedule",
+ * The dose drawer's muted line in place of the scheduled time (241·A3, A8): "Not on a schedule",
  * with the saved dose's day and "Taken HH:MM" badge, or the save's live badge (241·S4, S5).
  */
 export function NotOnScheduleChip({

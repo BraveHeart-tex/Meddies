@@ -12,7 +12,6 @@ import { TakenForm } from './taken-form'
 import { DoseDrawer } from './dose-drawer'
 import { OutcomeChoice } from './outcome-choice'
 import { outcomeConfirmation } from './dose-confirmation'
-import { ScheduledChip } from './scheduled-chip'
 import { DoseStatusLine } from './dose-status-line'
 import { DoseReviewAlert, RecordedDoseReview } from './taken-review'
 import { useTakenAmount } from './use-taken-amount'
@@ -63,6 +62,8 @@ export function DoseActions({
   const [drawerOpen, setDrawerOpen] = useState(draft.initial !== undefined)
   const rowTrigger = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const nowChoice = useRef<HTMLButtonElement>(null)
   const focusNowOnOpen = useRef(false)
   const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(!!draft.initial?.editor)
@@ -211,12 +212,46 @@ export function DoseActions({
       snooze.attempt?.uncertain ||
       (clock.now().getTime() >= Date.parse(dose.dueAt) &&
         clock.now().getTime() <= Date.parse(dose.dueAt) + 80 * 60_000))
-  const amountFooter = dose.status === 'Taken' && !correcting && amount.footer
   const reviewAlert = needsReview && drawerOpen && (
     <DoseReviewAlert error={error} onReview={reviewCurrent} />
   )
-  const StatusLine = recorded ? DoseStatusLine : ScheduledChip
-  const choosing = !recorded || correcting || (openedWithoutOutcome && editor !== null)
+  // Once answered, only a saved answer being changed keeps the question.
+  const asking = correcting || (!recorded && editor === null)
+  const other: Outcome = editor === 'Taken' ? 'Skipped' : 'Taken'
+  const amountFooter = dose.status === 'Taken' && !correcting && amount.footer
+  const actions =
+    amountFooter ||
+    (editor !== null ? (
+      <>
+        <div ref={setActionsSlot} className="contents" />
+        {!recorded && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            disabled={outcomeBlocked(other)}
+            onClick={() => choose(other)}
+          >
+            {other === 'Taken' ? 'I took it instead' : 'I skipped it instead'}
+          </Button>
+        )}
+      </>
+    ) : (
+      asking && (
+        <>
+          {(canSnooze || snooze.attempt?.reason) && <SnoozeFeedback state={snooze} />}
+          <Button type="button" size="drawer" className="w-full" disabled>
+            Choose what happened
+          </Button>
+          {canSnooze && (
+            <SnoozeButton
+              state={snooze}
+              context={`${medicine.label} scheduled at ${formatTime(dose.dueAt)}${dueDay}`}
+            />
+          )}
+        </>
+      )
+    ))
 
   return (
     <div className={appearance === 'row' ? 'contents' : undefined}>
@@ -272,12 +307,13 @@ export function DoseActions({
         type={medicine.unit}
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
-        layout={recorded ? 'review' : 'record'}
+        layout="review"
+        titleRef={title}
         footer={
-          amountFooter && (
+          actions && (
             <>
               {reviewAlert}
-              {amountFooter}
+              {actions}
             </>
           )
         }
@@ -294,8 +330,7 @@ export function DoseActions({
         }}
       >
         <div className="flex flex-col gap-1.5">
-          {/* A recorded dose's review shows its status line; a record shows the Scheduled chip. */}
-          <StatusLine
+          <DoseStatusLine
             dose={dose}
             today={reference}
             savingOutcome={saving ? savingOutcome : null}
@@ -303,7 +338,7 @@ export function DoseActions({
           />
           {!recorded && snoozeResult && <SnoozeResultLine snooze={snoozeResult} />}
         </div>
-        {!amountFooter && reviewAlert}
+        {!actions && reviewAlert}
         {openedWithoutOutcome && recorded && editor !== null && <RecordedElsewhere dose={dose} />}
         {recorded && (!correcting || needsReview) && (
           <RecordedDoseReview
@@ -320,12 +355,16 @@ export function DoseActions({
             }}
           />
         )}
-        {choosing && (
+        {asking && (
           <OutcomeChoice
             doseId={dose.id}
             value={editor}
             disabled={outcomeBlocked}
-            onChoose={choose}
+            onChoose={(outcome) => {
+              // The question goes away with the answer, so focus can't stay on it.
+              if (!recorded) title.current?.focus()
+              choose(outcome)
+            }}
           />
         )}
         {(!recorded || correcting || editor === 'Taken') && (
@@ -336,6 +375,7 @@ export function DoseActions({
             open={editor === 'Taken'}
             saving={saving}
             reviewRequired={needsReview}
+            actionsSlot={actionsSlot}
             problem={editor === 'Taken' && attemptMatches('Taken') ? problem : null}
             mode={correcting && recorded ? 'correct' : 'record'}
             restore={attempt?.outcome === 'Taken' ? attempt.form : undefined}
@@ -347,43 +387,15 @@ export function DoseActions({
         )}
         {(!recorded || correcting || editor === 'Skipped') && (
           <SkippedForm
-            dose={dose}
             medicine={medicine}
             open={editor === 'Skipped'}
             saving={saving}
             reviewRequired={needsReview}
+            actionsSlot={actionsSlot}
             problem={editor === 'Skipped' && attemptMatches('Skipped') ? problem : null}
-            onOpen={closeEditor}
             onSubmit={() => void save({ outcome: 'Skipped' })}
             refresh={refresh}
           />
-        )}
-        {choosing && editor === null && (
-          <div className="flex flex-col gap-4.5">
-            <div className="flex flex-col gap-2.5">
-              {(canSnooze || snooze.attempt?.reason) && <SnoozeFeedback state={snooze} />}
-              <Button type="button" size="drawer" className="w-full" disabled>
-                Choose what happened
-              </Button>
-              <div className={canSnooze ? 'grid grid-cols-2 gap-2.5' : 'contents'}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="w-full"
-                  disabled={snoozeSaving}
-                  onClick={() => closeEditor(false)}
-                >
-                  Cancel
-                </Button>
-                {canSnooze && (
-                  <SnoozeButton
-                    state={snooze}
-                    context={`${medicine.label} scheduled at ${formatTime(dose.dueAt)}${dueDay}`}
-                  />
-                )}
-              </div>
-            </div>
-          </div>
         )}
       </DoseDrawer>
     </div>

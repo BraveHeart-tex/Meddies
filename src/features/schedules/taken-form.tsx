@@ -26,6 +26,7 @@ import { saveMessages } from '@/lib/save-messages'
 import type { DoseOccurrence } from './contract'
 import { DoseSaveProblem } from './dose-save-problem'
 import { TakenOtherFields } from './taken-other-fields'
+import { PinnedActions, type ActionsSlot } from './pinned-actions'
 import { useCurrentMinute } from './use-current-minute'
 import type { AttemptForm, SaveProblem } from './dose-saves'
 import {
@@ -83,6 +84,7 @@ export function TakenForm({
   restore,
   draftKey = null,
   nowRef,
+  actionsSlot,
 }: {
   dose: DoseOccurrence
   medicine: Medicine
@@ -100,6 +102,7 @@ export function TakenForm({
   draftKey?: string | null
   /** The Now choice, the form's first control, for the drawer's open focus. */
   nowRef?: RefObject<HTMLButtonElement | null>
+  actionsSlot?: ActionsSlot
 }) {
   const id = useId()
   // A pending or unconfirmed Now save keeps its minute, so a retry has the same details.
@@ -306,35 +309,35 @@ export function TakenForm({
             takenAt={takenAt}
             original={mode === 'edit' && dose.status === 'Taken' ? dose.record : undefined}
           />
-          {!saving && (
-            <DoseSaveProblem
-              id={`${id}-problem`}
-              outcome="Taken"
-              problem={problem}
-              offline={offline}
-              changed={changedSinceSave}
-            />
+          {open && (
+            <PinnedActions slot={actionsSlot}>
+              {!saving && (
+                <DoseSaveProblem
+                  id={`${id}-problem`}
+                  outcome="Taken"
+                  problem={problem}
+                  offline={offline}
+                  changed={changedSinceSave}
+                />
+              )}
+              <Button
+                type="submit"
+                form={id}
+                size="drawer"
+                className="w-full whitespace-normal"
+                disabled={saving || offline || reviewRequired}
+                aria-describedby={!saving && (problem || offline) ? `${id}-problem` : undefined}
+              >
+                {saving
+                  ? 'Saving...'
+                  : offline
+                    ? saveMessages.connectToSave
+                    : uncertain && !changedSinceSave
+                      ? labels.retry
+                      : labels.save}
+              </Button>
+            </PinnedActions>
           )}
-          <div className="flex flex-col gap-1.5">
-            <Button
-              type="submit"
-              size="drawer"
-              className="w-full whitespace-normal"
-              disabled={saving || offline || reviewRequired}
-              aria-describedby={!saving && (problem || offline) ? `${id}-problem` : undefined}
-            >
-              {saving
-                ? 'Saving...'
-                : offline
-                  ? saveMessages.connectToSave
-                  : uncertain && !changedSinceSave
-                    ? labels.retry
-                    : labels.save}
-            </Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={() => onOpen(false)}>
-              Cancel
-            </Button>
-          </div>
         </FieldSet>
       </form>
     </>
