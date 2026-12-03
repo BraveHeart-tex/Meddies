@@ -1,10 +1,10 @@
 'use client'
 
 import { useId, useState, type KeyboardEvent, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { DoseStrength } from '@/features/medicines/dose-strength'
-import { QuantityStepper } from '@/components/quantity-stepper'
 import { InfoIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -12,19 +12,21 @@ import {
   Field,
   FieldError,
   FieldGroup,
-  FieldLabel,
   FieldLegend,
   FieldSet,
   FieldTitle,
 } from '@/components/ui/field'
+import { Card } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatTime } from '@/lib/calendar-date'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { useSessionFormDraft } from '@/lib/use-session-form-draft'
 import type { Medicine } from '@/features/medicines/contract'
 import { saveMessages } from '@/lib/save-messages'
-import type { DoseOccurrence } from './contract'
+import { isTakenDateAllowed, type DoseOccurrence } from './contract'
 import { DoseSaveProblem } from './dose-save-problem'
+import { TakenAmountField } from './taken-amount-field'
+import { TakenTimeRow } from './taken-time-row'
 import { TakenOtherFields } from './taken-other-fields'
 import { PinnedActions, type ActionsSlot } from './pinned-actions'
 import { useCurrentMinute } from './use-current-minute'
@@ -83,7 +85,7 @@ export function TakenForm({
   mode = 'record',
   restore,
   draftKey = null,
-  nowRef,
+  takenAtRef,
   actionsSlot,
 }: {
   dose: DoseOccurrence
@@ -100,8 +102,8 @@ export function TakenForm({
   restore?: AttemptForm
   /** Keeps unsaved values for the session across navigation (#120 store). */
   draftKey?: string | null
-  /** The Now choice, the form's first control, for the drawer's open focus. */
-  nowRef?: RefObject<HTMLButtonElement | null>
+  /** The Taken at row, the form's first control, for the drawer's open focus. */
+  takenAtRef?: RefObject<HTMLButtonElement | null>
   actionsSlot?: ActionsSlot
 }) {
   const id = useId()
@@ -148,6 +150,16 @@ export function TakenForm({
   const scheduledHasPassed = scheduled < now
   const takenAt = takenAtLocal(values, now, scheduled)
   const today = now.slice(0, 10)
+  const offset = takenAt ? offsetLabel(takenAt, dose.dueAt) : ''
+  const days = takenDayOptions({
+    today,
+    dueAt: dose.dueAt,
+    saved: mode === 'edit' ? original?.local.slice(0, 10) : undefined,
+  })
+  // An older dose keeps the buttons until #599.
+  const hasRows = isTakenDateAllowed(today, dose.dueAt)
+  const [timeOpen, setTimeOpen] = useState(false)
+  const amountProps = { id, control: form.control, unit: medicine.unit, saving }
   const labels = primaryLabels[mode]
 
   async function save(details: TakenFormOutput) {
@@ -157,7 +169,10 @@ export function TakenForm({
 
   function focusFirstInvalid(errors: FieldErrors<TakenFormValues>) {
     const first = screenOrder.find((name) => errors[name])
-    if (first) form.setFocus(first)
+    if (!first) return
+    // A closed Taken at row has no control to focus, and would hide its error.
+    if (first !== 'quantity') flushSync(() => setTimeOpen(true))
+    form.setFocus(first)
   }
 
   // Other starts with the time of the last choice and no day: the user picks the day (#277).
@@ -199,110 +214,100 @@ export function TakenForm({
             </Alert>
           )}
           <FieldGroup className="gap-4.5">
-            <Controller
-              name="when"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid} className="gap-2.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <FieldTitle id={`${id}-when`} className="font-extrabold">
-                      Taken at
-                    </FieldTitle>
-                    <span className="text-label font-semibold text-muted-foreground">
-                      {takenAt && offsetLabel(takenAt, dose.dueAt)}
-                    </span>
-                  </div>
-                  <ToggleGroup
-                    {...swipeIgnore}
-                    aria-labelledby={`${id}-when`}
-                    aria-describedby={fieldState.invalid ? `${id}-when-error` : undefined}
-                    variant="outline"
-                    className="w-full flex-wrap"
-                    value={[field.value]}
-                    onValueChange={(value) => {
-                      const next = value[0] as TakenAtChoice | undefined
-                      if (!next) return
-                      choose(next)
-                      field.onChange(next)
-                    }}
-                    onBlur={field.onBlur}
-                  >
-                    {/* RHF focuses the chosen item when the choice is invalid. */}
-                    <ToggleGroupItem
-                      ref={(node) => {
-                        if (nowRef) nowRef.current = node
-                        if (field.value === 'now') field.ref(node)
-                      }}
-                      value="now"
-                      className="flex-1"
-                    >
-                      Now · {now.slice(11)}
-                    </ToggleGroupItem>
-                    {(scheduledHasPassed || field.value === 'scheduled') && (
-                      <ToggleGroupItem
-                        ref={field.value === 'scheduled' ? field.ref : undefined}
-                        value="scheduled"
-                        className="flex-1"
-                        aria-invalid={fieldState.invalid || undefined}
-                      >
-                        At {formatTime(dose.dueAt)}
-                      </ToggleGroupItem>
-                    )}
-                    <ToggleGroupItem
-                      ref={field.value === 'other' ? field.ref : undefined}
-                      value="other"
-                    >
-                      Other
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <FieldError id={`${id}-when-error`} errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            {values.when === 'other' && (
-              <TakenOtherFields
-                id={id}
-                control={form.control}
-                days={takenDayOptions({
-                  today,
-                  dueAt: dose.dueAt,
-                  saved: mode === 'edit' ? original?.local.slice(0, 10) : undefined,
-                })}
-                today={today}
-                saving={saving}
-              />
-            )}
-            <Controller
-              name="quantity"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field
-                  data-invalid={fieldState.invalid}
-                  className="gap-2 rounded-lg border bg-card py-2 pr-2 pl-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <FieldLabel htmlFor={`${id}-quantity`} className="font-extrabold">
-                      Amount
-                    </FieldLabel>
-                    <div {...swipeIgnore}>
-                      <QuantityStepper
-                        ref={field.ref}
-                        id={`${id}-quantity`}
-                        label="Amount"
-                        unit={medicine.unit}
-                        value={field.value}
-                        onValueChange={field.onChange}
+            {hasRows ? (
+              <Card className="gap-0 py-0">
+                <TakenTimeRow
+                  form={form}
+                  values={values}
+                  open={timeOpen}
+                  onOpenChange={setTimeOpen}
+                  triggerRef={takenAtRef}
+                  now={now}
+                  scheduled={scheduled}
+                  dueAt={dose.dueAt}
+                  days={days}
+                  offset={offset}
+                  saving={saving}
+                />
+                <TakenAmountField
+                  {...amountProps}
+                  className="min-h-15 justify-center py-1.5 pr-3.5 pl-4"
+                />
+              </Card>
+            ) : (
+              <>
+                <Controller
+                  name="when"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid} className="gap-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <FieldTitle id={`${id}-when`} className="font-extrabold">
+                          Taken at
+                        </FieldTitle>
+                        <span className="text-label font-semibold text-muted-foreground">
+                          {offset}
+                        </span>
+                      </div>
+                      <ToggleGroup
+                        {...swipeIgnore}
+                        aria-labelledby={`${id}-when`}
+                        aria-describedby={fieldState.invalid ? `${id}-when-error` : undefined}
+                        variant="outline"
+                        className="w-full flex-wrap"
+                        value={[field.value]}
+                        onValueChange={(value) => {
+                          const next = value[0] as TakenAtChoice | undefined
+                          if (!next) return
+                          choose(next)
+                          field.onChange(next)
+                        }}
                         onBlur={field.onBlur}
-                        disabled={saving}
-                        aria-invalid={fieldState.invalid}
-                        aria-describedby={fieldState.invalid ? `${id}-quantity-error` : undefined}
-                      />
-                    </div>
-                  </div>
-                  <FieldError id={`${id}-quantity-error`} errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
+                      >
+                        {/* RHF focuses the chosen item when the choice is invalid. */}
+                        <ToggleGroupItem
+                          ref={field.value === 'now' ? field.ref : undefined}
+                          value="now"
+                          className="flex-1"
+                        >
+                          Now · {now.slice(11)}
+                        </ToggleGroupItem>
+                        {(scheduledHasPassed || field.value === 'scheduled') && (
+                          <ToggleGroupItem
+                            ref={field.value === 'scheduled' ? field.ref : undefined}
+                            value="scheduled"
+                            className="flex-1"
+                            aria-invalid={fieldState.invalid || undefined}
+                          >
+                            At {formatTime(dose.dueAt)}
+                          </ToggleGroupItem>
+                        )}
+                        <ToggleGroupItem
+                          ref={field.value === 'other' ? field.ref : undefined}
+                          value="other"
+                        >
+                          Other
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                      <FieldError id={`${id}-when-error`} errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                {values.when === 'other' && (
+                  <TakenOtherFields
+                    id={id}
+                    control={form.control}
+                    days={days}
+                    today={today}
+                    saving={saving}
+                  />
+                )}
+                <TakenAmountField
+                  {...amountProps}
+                  className="rounded-lg border bg-card py-2 pr-2 pl-4"
+                />
+              </>
+            )}
           </FieldGroup>
           <DoseStrength
             medicine={medicine}

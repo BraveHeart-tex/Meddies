@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { parseTakenDose } from '../src/features/schedules/contract'
 import {
+  quickTakenTimes,
   takenDayOptions,
   takenFormDefaults,
   takenFormSchema,
@@ -122,6 +123,31 @@ test('Taken date choices: the due day and the days either side, never after toda
   assert.deepEqual(
     takenDayOptions({ today, dueAt: '2035-06-10T05:00:00.000Z', saved: '2035-06-15' }),
     ['2035-06-09', '2035-06-10', '2035-06-11', '2035-06-15'],
+  )
+})
+
+// Regression: a quick time that kept today's date past midnight, or fell outside the allowed days.
+test('quick Taken times cross the hour and midnight, only on allowed days', () => {
+  const times = (now: string, dueAt: string) =>
+    quickTakenTimes(now, dueAt).map(({ label, local }) => [label, local])
+  // Due 09:40 Istanbul the same day, five past the hour.
+  assert.deepEqual(times('2035-06-15T10:05', '2035-06-15T06:40:00.000Z'), [
+    ['Now · 10:05', '2035-06-15T10:05'],
+    ['10 min ago', '2035-06-15T09:55'],
+    ['30 min ago', '2035-06-15T09:35'],
+    ['1 hour ago', '2035-06-15T09:05'],
+  ])
+  // Due 23:30 yesterday, just after midnight.
+  assert.deepEqual(times('2035-06-15T00:20', '2035-06-14T20:30:00.000Z'), [
+    ['Now · 00:20', '2035-06-15T00:20'],
+    ['10 min ago', '2035-06-15T00:10'],
+    ['30 min ago', '2035-06-14T23:50'],
+    ['1 hour ago', '2035-06-14T23:20'],
+  ])
+  // Due tomorrow: yesterday is two days before the dose.
+  assert.deepEqual(
+    times('2035-06-15T00:20', '2035-06-16T05:00:00.000Z').map(([label]) => label),
+    ['Now · 00:20', '10 min ago'],
   )
 })
 

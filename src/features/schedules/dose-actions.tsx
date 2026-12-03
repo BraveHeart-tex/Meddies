@@ -64,8 +64,8 @@ export function DoseActions({
   const returnFocus = useRef<HTMLElement | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
-  const nowChoice = useRef<HTMLButtonElement>(null)
-  const focusNowOnOpen = useRef(false)
+  const takenAtRow = useRef<HTMLButtonElement>(null)
+  const focusTakenAtOnOpen = useRef(false)
   const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(!!draft.initial?.editor)
   const [savingOutcome, setSavingOutcome] = useState<Outcome>('Taken')
   const {
@@ -174,7 +174,7 @@ export function DoseActions({
   const unconfirmed = problem?.kind === 'uncertain' && attempt !== null && !needsReview
   function openDrawer() {
     returnFocus.current = rowTrigger.current
-    focusNowOnOpen.current = false
+    focusTakenAtOnOpen.current = false
     clearFeedback()
     setDrawerOpen(true)
     if (dose.status === 'Taken' && amountRetry) amount.restore(dose, amountRetry)
@@ -188,7 +188,7 @@ export function DoseActions({
       returnFocus.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null
       // Taken on Up next starts at its form's first control (#108 Open rule).
-      focusNowOnOpen.current = outcome === 'Taken'
+      focusTakenAtOnOpen.current = outcome === 'Taken'
       clearFeedback()
       setDrawerOpen(true)
       choose(outcome)
@@ -317,7 +317,7 @@ export function DoseActions({
             </>
           )
         }
-        initialFocus={() => (focusNowOnOpen.current ? nowChoice.current : null)}
+        initialFocus={() => (focusTakenAtOnOpen.current ? takenAtRow.current : null)}
         finalFocus={returnFocus}
         onClose={() => {
           draft.discard()
@@ -371,7 +371,7 @@ export function DoseActions({
           <TakenForm
             dose={dose}
             medicine={medicine}
-            nowRef={nowChoice}
+            takenAtRef={takenAtRow}
             open={editor === 'Taken'}
             saving={saving}
             reviewRequired={needsReview}

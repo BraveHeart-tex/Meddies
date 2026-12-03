@@ -41,6 +41,21 @@ export function takenAtLocal(
 }
 
 /**
+ * The one-tap Taken times at the `now` minute, only those on a scheduled dose's allowed days.
+ * Minutes, so "10 min ago" keeps the time it stood for when tapped.
+ */
+export function quickTakenTimes(now: string, dueAt: string) {
+  const ago = (minutes: number) =>
+    localMinute(new Date(instantOf(now).getTime() - minutes * 60_000).toISOString())
+  return [
+    { key: 'now', label: `Now · ${now.slice(11)}`, local: now },
+    { key: 'ago10', label: '10 min ago', local: ago(10) },
+    { key: 'ago30', label: '30 min ago', local: ago(30) },
+    { key: 'ago60', label: '1 hour ago', local: ago(60) },
+  ].filter(({ local }) => isTakenDateAllowed(local.slice(0, 10), dueAt))
+}
+
+/**
  * The Taken date choices, oldest first, never after `today`: a scheduled dose's due date and the
  * days either side, or today and yesterday for an Unscheduled dose. A saved date outside them
  * stays offered, so a correction can keep its saved time.
