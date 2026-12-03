@@ -47,20 +47,6 @@ export type MedicineInput = Medicine & { unit: WritableMedicineType; startingCou
 /** An Archived medicine: kept out of Medications and every view that offers it for new doses. */
 export const isArchived = (medicine: Medicine) => Boolean(medicine.archivedAt)
 
-export type MedicineResponses = {
-  list: { medicines: Medicine[] }
-  save: { medicines: Medicine[] }
-  correctDetails: { medicines: MedicineRecord[] }
-  changeStrength: { medicines: MedicineRecord[] }
-  archive: { medicines: MedicineRecord[] }
-  restore: { medicines: MedicineRecord[] }
-  stockOn: { medicines: MedicineRecord[] }
-  stockOff: { medicines: MedicineRecord[] }
-  stockCorrection: { medicines: MedicineRecord[] }
-  stockRefill: { medicines: MedicineRecord[] }
-  stockThreshold: { medicines: MedicineRecord[] }
-  delete: { deletion: MedicineDeleteReceipt }
-}
 export type MedicineCommand =
   | { operation: 'stockOn'; ownerId: string; stock: StockOn }
   | { operation: 'stockOff'; ownerId: string; stock: StockOff }
@@ -74,9 +60,6 @@ export type MedicineCommand =
   | { operation: 'archive'; ownerId: string; archive: MedicineArchive }
   | { operation: 'restore'; ownerId: string; restore: MedicineRestore }
   | { operation: 'delete'; ownerId: string; deletion: MedicineDelete }
-
-export type MedicineResponse<C extends MedicineCommand = MedicineCommand> =
-  MedicineResponses[C['operation']]
 
 /** A save's Medicine: only writable Types (quantity policy). */
 export function parseMedicine(value: unknown): MedicineInput {

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "entry": [
+    // The browser registers it by URL.
+    "public/sw.js",
+    // Run by the Claude Code and Codex hooks.
+    "scripts/agent-format-hook.mjs",
+    // Run by hand, as the agent skills and docs/verification.md direct.
+    "scripts/generate-pr-evidence.mjs",
+    "scripts/lab-compare.mjs",
+    "scripts/refresh-pr-evidence-head.mjs",
+    "scripts/wait-pr.mjs",
+  ],
+  // TypeScript pairs each declaration file with its .mjs module; nothing imports it by name.
+  "ignoreFiles": ["**/*.d.mts"],
+  // scripts/release.sh runs the Vercel CLI, and Knip doesn't read shell scripts.
+  "ignoreDependencies": ["vercel"],
+  // Tables mirror the applied migrations, so they stay even when no code imports them.
+  "ignoreIssues": { "worker/schema.ts": ["exports"] },
+  // An export used inside its own file isn't unused code.
+  "ignoreExportsUsedInFile": true,
+  // Two names for one function, such as parseSkippedDose, are both in use.
+  "exclude": ["duplicates"],
+}

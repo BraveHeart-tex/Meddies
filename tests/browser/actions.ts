@@ -32,17 +32,6 @@ export async function waitForClientLink(link: Locator) {
 }
 
 /**
- * A client navigation to a page no `<Link>` reaches. Reads Next.js's router handle, since no
- * user-facing control exists for this route.
- */
-export async function routerPush(page: Page, url: string) {
-  await page.evaluate((href) => {
-    const { next } = window as unknown as { next: { router: { push(href: string): void } } }
-    next.router.push(href)
-  }, url)
-}
-
-/**
  * Today, the session boundary and stale Query reads refresh on window focus. A headless
  * page never gains or loses OS focus, so dispatch the event the app listens for. A FocusEvent,
  * like the browser's, carries the `relatedTarget` the Toast viewport reads.
@@ -56,17 +45,6 @@ export async function scrollsHorizontally(page: Page) {
   return page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   )
-}
-
-/**
- * Two clicks in one task, before React can re-render and disable the button, so only a
- * synchronous duplicate-submit lock can stop the second save.
- */
-export async function clickTwiceSynchronously(button: Locator) {
-  await button.evaluate((element: HTMLElement) => {
-    element.click()
-    element.click()
-  })
 }
 
 /** One `layout-shift` performance entry, as the Layout Instability API reports it. */

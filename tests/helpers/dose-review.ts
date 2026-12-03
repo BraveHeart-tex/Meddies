@@ -1,11 +1,9 @@
 import { waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 
-// Dose review correction entries, by intent, through #517's rollout. Each helper picks the
-// first enabled control in priority order:
-// - Amount: the inline Amount row (#523), else Taken at (#522, which opens the existing editor
-//   with Amount), else the legacy "Change time or amount" button.
-// - Time: the Taken at row (#522, later the inline time panel of #518), else the legacy button.
+// Dose review's Amount correction entry, by intent, through #517's rollout. Picks the first
+// enabled control in priority order: the inline Amount row (#523), else Taken at (#522, which
+// opens the existing editor with Amount), else the legacy "Change time or amount" button.
 // Drop the legacy fallback once the rollout ships.
 
 const amountRow = /^Amount\b/
@@ -26,7 +24,3 @@ async function openFirst(user: UserEvent, scope: HTMLElement, names: RegExp[]) {
 /** Opens the review's Amount correction: the inline row when present, else the editor. */
 export const openAmountCorrection = (user: UserEvent, scope: HTMLElement = document.body) =>
   openFirst(user, scope, [amountRow, takenAtRow, legacyEditor])
-
-/** Opens the review's Taken at correction: the Taken at row when present, else the editor. */
-export const openTimeCorrection = (user: UserEvent, scope: HTMLElement = document.body) =>
-  openFirst(user, scope, [takenAtRow, legacyEditor])
