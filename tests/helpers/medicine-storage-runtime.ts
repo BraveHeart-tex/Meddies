@@ -3,10 +3,12 @@
 // the full migration chain without fixture rows or catalog data. Migration suites opt in to
 // historical inputs, inserted by afterMigration against the schema at their original
 // boundaries; the catalog data suite opts in to catalog data migrations.
-import type {
-  ScheduleCommand,
-  ScheduleResponse,
-  SendSchedule,
+import {
+  istanbulDate,
+  type DoseOccurrence,
+  type ScheduleCommand,
+  type ScheduleResponse,
+  type SendSchedule,
 } from '../../src/features/schedules/contract'
 import type { Medicine } from '../../src/features/medicines/contract'
 import { randomUUID } from 'node:crypto'
@@ -340,3 +342,7 @@ export function strengthSnapshot(medicine: Medicine) {
     unit: medicine.unit,
   }
 }
+
+/** Today's own doses; yesterday's unresolved backlog in To log (#275) is covered elsewhere. */
+export const todays = (snapshot: { today: { date: string; doses: DoseOccurrence[] } }) =>
+  snapshot.today.doses.filter((dose) => istanbulDate(new Date(dose.dueAt)) === snapshot.today.date)
