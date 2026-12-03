@@ -4,6 +4,7 @@ import { scrollsHorizontally } from './actions'
 import { calendarDay, doseRow, doseTrigger, drawer, instant, takenDay } from './locators'
 import { datePicker, expectTime, pickDate, pickTime, timePicker } from './pickers'
 import { insertScheduledMedicine } from './seed'
+import { openAnotherTime } from './taken-at'
 
 // Istanbul is at 23:30 on 15 June while the device, at UTC+14, is already on 16 June.
 const initialScheduleTime = '2035-06-15T23:30:00+03:00'
@@ -85,7 +86,7 @@ test('pick schedule dates, dose times and intake in Istanbul time from another t
     await page.goto('/')
     await doseTrigger(page, 'Late Medicine').press('Enter')
     await dialog.getByRole('button', { name: 'I took it' }).click()
-    await dialog.getByRole('button', { name: 'Other', exact: true }).click()
+    await openAnotherTime(dialog)
     await expectTime(dialog, 'Taken time in Istanbul', '23:30')
     await takenDay(dialog, today).click()
     await pickTime(page, 'Taken time in Istanbul', '23:10')

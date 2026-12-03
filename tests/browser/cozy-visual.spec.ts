@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, test } from './fixtures'
 import { doseTrigger, drawer } from './locators'
 import { timePicker } from './pickers'
+import { openAnotherTime } from './taken-at'
 
 // Captures Today, Medications and the Record dose drawer with the Cozy Care UI kit sample
 // data (Thursday 14:38) for visual comparison with the design export. Screenshots are review
@@ -86,7 +87,7 @@ test(
       await dialog.getByRole('button', { name: 'I took it' }).click()
       await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeVisible()
       await shot('prod-drawer-taken')
-      await dialog.getByRole('button', { name: 'Other', exact: true }).click()
+      await openAnotherTime(dialog)
       await shot('prod-drawer-other')
       await timePicker(dialog, 'Taken time in Istanbul').minute.click()
       await expect(page.getByRole('listbox')).toBeVisible()
