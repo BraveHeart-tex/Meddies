@@ -25,6 +25,10 @@ export const captureCases = {
   },
 } satisfies Record<string, CaptureCase>
 
+// The dev overlay and indicator live in this element. Hidden from screenshots only: errors it
+// would show are collected from the console and page errors instead.
+export const hideDevOverlay = 'nextjs-portal { display: none !important; }'
+
 export type CaptureRoute = {
   /** File name prefix, such as `today`. */
   name: string

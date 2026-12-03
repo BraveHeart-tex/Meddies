@@ -33,6 +33,7 @@ test(
     expect(result.stdout.trim().split('\n')).toEqual([
       `${sourceFiles[1]}: 380`,
       `${sourceFiles[2]}: 400`,
+      `${testFile}: 380`,
     ])
   },
 )

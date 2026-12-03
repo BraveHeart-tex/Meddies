@@ -8,7 +8,7 @@ import { installSyntheticWorker } from './helpers/synthetic-worker'
 
 // Shared guards of every private API route, proven once per route and method. A route
 // file or method missing from `routes` fails the table check. Per-operation request
-// bodies, invalid input and decoding stay in gateway.test.ts.
+// bodies and invalid input stay in gateway-routes.test.ts, decoding in gateway.test.ts.
 vi.mock('server-only', () => ({}))
 vi.mock('@/features/auth/server', () => import('./helpers/server-wiring'))
 installSyntheticWorker()

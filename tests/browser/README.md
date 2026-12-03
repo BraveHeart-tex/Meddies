@@ -170,6 +170,7 @@ the fallback.
 
 ## Screen captures
 
+The `screen-capture*.spec.ts` files share one journey ([`screen-capture.ts`](screen-capture.ts)).
 `screen-capture.spec.ts` signs in, seeds one medicine (`…0d0001`) with a daily 08:00
 schedule (`…0d0002`) at 09:00 on 15 June 2035, and screenshots each path in
 `MEDDIES_SCREENS` once loading fallbacks are gone. All captures use 402x874 with normal text.

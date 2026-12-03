@@ -82,9 +82,9 @@ const eslintConfig = defineConfig([
     files: ['src/**/*.ts'],
     rules: { 'no-restricted-syntax': ['error', ...wallClockSyntax] },
   },
-  // Module size budget. Exemptions need an inline disable with a reason.
+  // Module size budget. Exemptions need an inline disable with a reason; test files get none.
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['{src,tests}/**/*.{ts,tsx}'],
     rules: { 'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }] },
   },
   {

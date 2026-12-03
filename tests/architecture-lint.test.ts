@@ -72,6 +72,7 @@ test('legitimate neutral, injected, auth, session and prefetch dependencies stay
     ],
     ['tests/gateway.test.ts', "import { send } from '../src/features/medicines/server'"],
     ['tests/gateway.test.ts', "import { send } from '../src/features/schedules/server'"],
+    ['tests/gateway-routes.test.ts', "import { send } from '../src/features/schedules/server'"],
     ['src/app/page.tsx', "import { medicines } from '@/features/medicines/server'"],
     ['src/app/api/medicines/route.ts', "import { medicines } from '@/features/medicines/server'"],
   ]
