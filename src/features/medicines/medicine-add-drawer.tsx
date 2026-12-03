@@ -2,7 +2,8 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { DiscardDrawer } from '@/components/discard-drawer'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
@@ -11,7 +12,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import { discardSessionFormDraft } from '@/lib/session-drafts'
+import { discardSessionFormDraft, readSessionDraft } from '@/lib/session-drafts'
 import { sessionSaves } from '@/lib/session-saves'
 import { useSessionSavePending } from '@/lib/use-session-save'
 import type { Medicine } from './contract'
@@ -21,9 +22,10 @@ import { showMedicationsView } from './medications-nav'
 import { medicationsHref } from './routes'
 
 /**
- * Add medicine over the Medications list (`B·Drawer`). Swipe, Close, backdrop and Escape are its
- * Clear form: they discard the draft and any failed save, and are refused while saving; a refused
- * swipe snaps back. Back and other navigation close it through `open` and keep the draft.
+ * Add medicine over the Medications list (`B·Drawer`). Swipe, Close, backdrop and Escape ask
+ * before discarding an entry and any failed save, close at once with nothing entered, and are
+ * refused while saving; a refused swipe snaps back. Back and other navigation close it through
+ * `open` and keep the draft without asking.
  */
 export function MedicineAddDrawer({
   open,
@@ -38,19 +40,30 @@ export function MedicineAddDrawer({
   const client = useQueryClient()
   const saving = useSessionSavePending(medicineAddKey)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const [asking, setAsking] = useState(false)
+  // Discard and navigation both close the question with the drawer, so the next Add starts unasked.
+  if (!open && asking) setAsking(false)
+
+  function discard() {
+    sessionSaves(client).clear(medicineAddKey)
+    discardSessionFormDraft(client, medicineAddKey)
+    showMedicationsView(medicationsHref({ mode: 'list' }), 'replace', { keepScroll: true })
+  }
+
   return (
     <Drawer
       open={open}
       disablePointerDismissal={saving}
       onOpenChange={(next, eventDetails) => {
         if (next) return
-        if (saving) {
+        // The session draft exists only while a field differs from the empty form.
+        const entered = readSessionDraft(client, medicineAddKey) !== undefined
+        if (saving || entered) {
           eventDetails.cancel()
+          if (!saving) setAsking(true)
           return
         }
-        sessionSaves(client).clear(medicineAddKey)
-        discardSessionFormDraft(client, medicineAddKey)
-        showMedicationsView(medicationsHref({ mode: 'list' }), 'replace', { keepScroll: true })
+        discard()
       }}
     >
       {/* The title takes focus on open, so the keyboard stays down until she picks a row. */}
@@ -70,6 +83,12 @@ export function MedicineAddDrawer({
           </DrawerHeader>
           <MedicineForm onSaved={onSaved} />
         </div>
+        <DiscardDrawer
+          open={asking}
+          title="Discard this medication?"
+          onKeepEditing={() => setAsking(false)}
+          onDiscard={discard}
+        />
       </DrawerContent>
     </Drawer>
   )

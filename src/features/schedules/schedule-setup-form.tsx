@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { MedicationsLink, returnToMedicationPage } from '@/features/medicines/medications-nav'
 import { medicationsHref } from '@/features/medicines/routes'
 import { InfoIcon } from 'lucide-react'
+import { DiscardDrawer } from '@/components/discard-drawer'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
 import { isArchived, type Medicine } from '@/features/medicines/contract'
@@ -24,7 +25,7 @@ import {
 import { useMedicines } from '@/features/medicines/queries'
 import { cn } from '@/lib/utils'
 import type { DailySchedule } from './contract'
-import { ScheduleDiscardDrawer, ScheduleSetupHeader } from './interval-setup-parts'
+import { ScheduleSetupHeader } from './interval-setup-parts'
 import { confirmScheduleSaved } from './medication-confirmations'
 import { scheduleKeys, type SchedulesRead } from './queries'
 import { ScheduleKindForms } from './schedule-kind-forms'
@@ -188,9 +189,10 @@ export function ScheduleSetupForm({
         <MedicinesRefreshAlert medicinesRead={medicinesRead} />
         {body}
       </div>
-      <ScheduleDiscardDrawer
+      <DiscardDrawer
         open={discarding}
-        change={Boolean(current)}
+        title={current ? 'Discard these changes?' : 'Discard this schedule?'}
+        description={current && 'Your schedule stays as it is.'}
         onKeepEditing={() => setDiscarding(false)}
         onDiscard={discard}
       />
