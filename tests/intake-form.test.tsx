@@ -13,6 +13,7 @@ import { createQueryClient } from '../src/lib/session-query-client'
 import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { listedOption } from './helpers/select'
+import { earlierTime, openTakenTimes, pickTakenTime, queryTakenTime } from './helpers/taken-time'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -112,7 +113,7 @@ async function recordTaken(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'I took it' }))
 }
 
-// Other keeps the last choice's minutes, so one hour pick sets the time.
+// Another time keeps the last choice's minutes, so one hour pick sets the time.
 async function pickHour(user: ReturnType<typeof userEvent.setup>, hour: string) {
   await user.click(screen.getByRole('combobox', { name: 'Taken time in Istanbul hour' }))
   await user.click(await listedOption(hour))
@@ -133,13 +134,11 @@ test('inline errors focus the first invalid control, keep values and accept half
   expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent(
     /Scheduled 09:00 today/,
   )
-  expect(screen.getByRole('button', { name: 'Now · 09:05' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await openTakenTimes(user)
+  expect(queryTakenTime('Now · 09:05')).toHaveAttribute('aria-pressed', 'true')
   const amount = screen.getByLabelText(/^Amount/)
   await user.clear(amount)
-  await user.click(screen.getByRole('button', { name: 'Other' }))
+  await pickTakenTime(user, earlierTime)
   await user.click(screen.getByRole('button', { name: 'Saturday, 14 November' }))
   await pickHour(user, '10')
   await user.click(screen.getByRole('button', { name: 'Save as taken' }))
