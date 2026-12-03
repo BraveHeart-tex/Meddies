@@ -23,7 +23,10 @@ export function intervalStartsAnswer(date: string, time: string, today: string) 
   return `${date === today ? 'Today' : formatShortDay(date, today)}, ${time}`
 }
 
-/** Full-screen setup header (212·C0): Cancel, then the medication and "Set schedule" centered. */
+/**
+ * Full-screen setup header (212·C0): Cancel, then the medication and "Set schedule" centered. It
+ * takes in the screen's top padding, so it rests where it sticks and never moves with the scroll.
+ */
 export function ScheduleSetupHeader({
   label,
   subtitle = 'Set schedule',
@@ -34,7 +37,7 @@ export function ScheduleSetupHeader({
   onCancel: () => void
 }) {
   return (
-    <header className="sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-5 grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center bg-background px-3 py-2">
+    <header className="sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-5 -mt-3.5 grid grid-cols-[5.5rem_minmax(0,1fr)_5.5rem] items-center bg-background px-3 pt-5.5 pb-2">
       <Button
         type="button"
         variant="ghost"
@@ -44,10 +47,11 @@ export function ScheduleSetupHeader({
         Cancel
       </Button>
       <div className="text-center">
+        {/* The margin keeps the page at the top when a link scrolls to this heading. */}
         <h1
           id="schedule-heading"
           tabIndex={-1}
-          className="text-heading font-extrabold outline-none"
+          className="scroll-mt-32 text-heading font-extrabold outline-none"
         >
           {label}
         </h1>

@@ -205,7 +205,7 @@ For Strength, keep the pack example short: “On the pack, e.g. 200 mg. Not your
 
 ## Scheduling examples
 
-- Clock times use Istanbul time. Only doses after saving are added.
+- Only doses after saving are added.
 - An Interval preview needs an interval and start time. Its first dose counts forward from that
   time, including across midnight.
 - A Last day includes its doses: “Includes doses on Tue 10 Nov.” No Last day needs no helper.
