@@ -22,7 +22,8 @@ node scripts/start-issue.mjs <n|url>
 
 It refuses a closed issue or one with an open blocker, naming the reason. Otherwise it sets
 the issue's Project `Status` to In progress (adding the issue to the Project first) and
-prints JSON: the issue with its body and comments, `parent`, `subIssues`, `blockedBy`, the
+prints JSON: the issue with its body and comments, `images` (the body's PNG attachments saved
+locally, with `path` null for anything else), `parent`, `subIssues`, `blockedBy`, the
 review baseline commit `base`, and `design` (title starts `Design:`). Ticket commands need the
 `project` scope (`gh auth refresh -s project`).
 

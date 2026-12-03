@@ -17,7 +17,8 @@ Work **lean** throughout:
   when necessary to
   understand or modify them; never reread unchanged content already in context, this
   skill included.
-- Batch independent read-only inspections when useful, but cap their combined output.
+- Batch independent read-only inspections when useful, but keep each command's output
+  under 30 KB: longer output is cut off and has to be read again.
 - Scope large diffs by file or hunk so each read stays bounded.
 - Send verbose command output to a temp file (`log=$(mktemp)`); read only failures and
   the final summary.
@@ -45,7 +46,7 @@ Work **lean** throughout:
    and the review baseline, and sets Project Status to In progress. Read the issue text
    with `jq -r .issue.body "$issue_file"` and everything else with
    `jq 'del(.issue.body)' "$issue_file"`. Record `base=<its base>` and state the issue
-   title. Keep `issue_file` for step 8.
+   title. Open reference frames at their `images` paths. Keep `issue_file` for step 8.
    _Done when_ the script exits 0, the title is stated and `base` is recorded. A refusal
    (closed issue or open blocker) stops the run: report it and ask. A design ticket
    (`design: true`) leaves this skill here and runs the `design-ticket` skill instead; its
@@ -70,15 +71,15 @@ Work **lean** throughout:
    _Done when_ the owner is read, applicable line budgets are checked, and each
    acceptance criterion maps to the rule or frame that governs it.
 
-4. **Name the proof.** Each acceptance criterion names its evidence: an existing test, a
-   new test where [one is required](../../../docs/verification.md#when-a-test-is-required),
+4. **Name the proof.** Each acceptance criterion and each Rules bullet names its evidence: an
+   existing test, a new test where [one is required](../../../docs/verification.md#when-a-test-is-required),
    or a visual or manual check. A required test goes at the
    [cheapest level](../../../docs/verification.md#cheapest-proof) and names the regression it
    catches. Note any required preflight, test-first test or `before` capture. Ask the user
    only when an ambiguity changes scope; otherwise pick the reading that matches the cited
    spec and name it in the evidence.
-   _Done when_ every criterion names its evidence. Start building now. A further read
-   answers a named implementation or verification question; open the rest of verification,
+   _Done when_ every criterion and Rules bullet names its evidence. Start building now. A
+   further read answers a named implementation or verification question; open the rest of verification,
    commit rules and closing steps at the step that runs them.
 
 5. **Build.** For UI work, first follow [UI build routing](#ui-build-routing).
@@ -100,9 +101,10 @@ Work **lean** throughout:
 
 6. **Review.** Run `git add -N .` so the diff includes new files, then read `git diff $base`
    against two axes: the standards in AGENTS.md and the docs from step 3, and each acceptance
-   criterion. Fix what you accept.
-   _Done when_ every changed file has been read in the diff, every criterion points to code
-   plus its named evidence, and every finding is fixed or rejected with a one-line reason.
+   criterion and Rules bullet. Fix what you accept.
+   _Done when_ every changed file has been read in the diff, every criterion and Rules bullet
+   points to code plus its named evidence, and every finding is fixed or rejected with a
+   one-line reason.
 
 7. **Verify locally.** Start only after implementation, tests, captures, outlines, review
    fixes and targeted checks are complete, with no changes ongoing. Run the final local

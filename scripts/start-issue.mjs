@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertRepositoryIssue, ensureProjectIssue, readProject, repo } from './meddies-project.mjs'
 
 // Starts work on an issue (docs/tickets.md "Selecting work"): reads the issue and its
 // relations, refuses a closed issue or an open blocker, then sets the issue's Meddies Project
 // Status to In progress, adding it to the Project first. Field and option IDs are
-// looked up by name. Prints { issue, parent, subIssues, blockedBy, base, design } as JSON.
+// looked up by name. Saves the body's PNG attachments, such as reference frames, to a temporary
+// folder. Prints { issue, images, parent, subIssues, blockedBy, base, design } as JSON.
 const SCOPE_HINT = 'Run `gh auth refresh -s project` to grant the project scope.'
 
 function run(execute, command, args) {
@@ -20,6 +24,29 @@ function run(execute, command, args) {
     const scope = /scope/i.test(stderr) ? `\n${SCOPE_HINT}` : ''
     throw new Error(`${command} ${args.slice(0, 2).join(' ')} failed: ${stderr}${scope}`)
   }
+}
+
+const ATTACHMENT = /https:\/\/github\.com\/user-attachments\/assets\/[\w-]+/g
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+
+/** Each attachment with its saved path, or null for a failed download or another file type. */
+function saveImages(body, execute) {
+  const urls = [...new Set(body.match(ATTACHMENT))]
+  const folder = urls.length ? mkdtempSync(join(tmpdir(), 'meddies-issue-')) : ''
+  return urls.map((url) => {
+    try {
+      const data = execute('gh', ['api', url], {
+        maxBuffer: 64 << 20,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      if (!data.subarray(0, 4).equals(PNG)) return { url, path: null }
+      const path = join(folder, `${url.split('/').at(-1)}.png`)
+      writeFileSync(path, data)
+      return { url, path }
+    } catch {
+      return { url, path: null }
+    }
+  })
 }
 
 function refusal(issue) {
@@ -82,6 +109,7 @@ export function startIssue(ref, execute = execFileSync) {
       stdout: JSON.stringify(
         {
           issue: { number, title, url, body, comments },
+          images: saveImages(body, execute),
           parent: issue.parent,
           subIssues: issue.subIssues,
           blockedBy: issue.blockedBy,

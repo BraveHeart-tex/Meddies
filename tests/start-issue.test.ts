@@ -1,16 +1,26 @@
-import { spawnSync } from 'node:child_process'
+import { spawnSync, type execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { startIssue } from '../scripts/start-issue.mjs'
 
 const script = resolve('scripts/start-issue.mjs')
 const url = 'https://github.com/BraveHeart-tex/Meddies/issues/42'
+const attachment = 'https://github.com/user-attachments/assets/'
+const image = attachment + '1330c4ea-a111'
+const video = attachment + '9bbdeafa-ace1'
+const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff])
 const head = 'edf75b516437360fa6fabb208b88107c0a7c5f22'
 
-type Issue = { state?: string; title?: string; blockedBy?: { number: number; state: string }[] }
+type Issue = {
+  body?: string
+  state?: string
+  title?: string
+  blockedBy?: { number: number; state: string }[]
+}
 
 function start(
-  { state = 'OPEN', title = 'Add a dose', blockedBy = [] }: Issue = {},
+  { body = 'What to build', state = 'OPEN', title = 'Add a dose', blockedBy = [] }: Issue = {},
   { inProject = true, missingScope = false } = {},
 ) {
   const responses = {
@@ -18,7 +28,7 @@ function start(
       number: 42,
       title,
       url,
-      body: 'What to build',
+      body,
       state,
       comments: [{ author: { login: 'ana' }, createdAt: '2026-11-14T00:00:00Z', body: 'Brief' }],
       parent: { number: 7, state: 'OPEN', title: 'Parent' },
@@ -34,6 +44,8 @@ function start(
     if (command === 'git' && args.join(' ') === 'rev-parse HEAD') return head + '\n'
     if (command === 'gh') {
       calls.push(args)
+      if (args[1] === image) return png
+      if (args[1] === video) return Buffer.from('video')
       if (key === 'api graphql' && missingScope) {
         throw Object.assign(new Error('gh exited with code 1'), {
           stderr: 'error: your authentication token is missing required scopes [read:project]',
@@ -85,7 +97,7 @@ function start(
     }
     throw new Error(`Unexpected command: ${command} ${args.join(' ')}`)
   }
-  return { ...startIssue('42', execute), calls }
+  return { ...startIssue('42', execute as typeof execFileSync), calls }
 }
 
 const projectCalls = (calls: string[][]) =>
@@ -140,6 +152,7 @@ test('prints the issue, its relations, the base commit and the design flag', () 
       body: 'What to build',
       comments: [{ author: 'ana', createdAt: '2026-11-14T00:00:00Z', body: 'Brief' }],
     },
+    images: [],
     parent: { number: 7, state: 'OPEN' },
     subIssues: [{ number: 43, state: 'CLOSED' }],
     blockedBy: [],
@@ -159,4 +172,20 @@ test('the CLI prints usage and exits with status 1 when the issue reference is m
   const { status, stderr } = spawnSync(process.execPath, [script], { encoding: 'utf8' })
   expect(status).toBe(1)
   expect(stderr).toBe('Usage: node scripts/start-issue.mjs <issue number or URL>\n')
+})
+
+// Regression: a binary download decoded as text, or one failed attachment blocking the issue.
+test('saves PNG attachments once and lists the others without a path', () => {
+  const missing = attachment + 'missing'
+  const { status, stdout } = start({
+    body: `[A5](${image}) ![A5](${image}) ${video} ${missing}`,
+  })
+  expect(status).toBe(0)
+  const [saved, ...others] = JSON.parse(stdout).images
+  expect(saved.url).toBe(image)
+  expect(readFileSync(saved.path).equals(png)).toBe(true)
+  expect(others).toEqual([
+    { url: video, path: null },
+    { url: missing, path: null },
+  ])
 })
