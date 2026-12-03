@@ -28,7 +28,7 @@ implementation: copy its streaming source. Saves, drafts and session end follow
 - Query keys and options: [`schedules/queries.ts`](../src/features/schedules/queries.ts),
   [`medicines/queries.ts`](../src/features/medicines/queries.ts).
 - Specs: [`today-streaming.spec.ts`](../tests/browser/today-streaming.spec.ts),
-  [`today-schedule.test.tsx`](../tests/today-schedule.test.tsx).
+  [`today-schedule-loading.test.tsx`](../tests/today-schedule-loading.test.tsx).
 
 Lessons from Today:
 

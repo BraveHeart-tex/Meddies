@@ -25,7 +25,7 @@ const neutral = new Set([
 // Narrow, centrally owned exceptions. Never use inline disables for this rule.
 
 // Exercises raw senders with synthetic authentication and transport.
-const gatewayTest = 'tests/gateway.test'
+const gatewayTests = ['tests/gateway.test', 'tests/gateway-routes.test']
 // Auth.js protocol handler, not a domain operation.
 const authProtocol = 'src/app/api/auth/[...nextauth]/route'
 // Session probe calls requireUser directly and preserves its errors.
@@ -136,7 +136,7 @@ const architecture = {
           'src/features/snoozes/server',
           'src/features/dose-history/server',
           'src/features/catalog-products/server',
-          gatewayTest,
+          ...gatewayTests,
         ].includes(file)
       )
         report(node, 'Only feature server wiring owns the private Worker transport.')
@@ -148,7 +148,7 @@ const architecture = {
       if (
         wiring(target) &&
         names.some((name) => ['send', '*'].includes(name)) &&
-        file !== gatewayTest
+        !gatewayTests.includes(file)
       )
         report(
           node,

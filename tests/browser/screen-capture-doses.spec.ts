@@ -1,0 +1,187 @@
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { hydrated, scrollsHorizontally, stylesheetsLoaded } from './actions'
+import { drawerAtRest } from './drawers'
+import { captureCases } from './capture'
+import { captureSettled } from './settled-capture'
+import { expect, test } from './fixtures'
+import { drawer, loadingStatus, toastMessage } from './locators'
+import { pickTime } from './pickers'
+import { initialScheduleTime, medicineId, out, screenJourney, today } from './screen-capture'
+import { addDays, insertScheduledMedicine } from './seed'
+
+// Opt-in schedule and dose evidence.
+test.use({ journey: screenJourney })
+
+// Opt-in copy review for empty, grouped and scheduled states at 402x874 with normal text.
+for (const state of ['empty', 'no-schedule', 'future-schedule'] as const) {
+  test.describe(state, () => {
+    test.use({
+      journey: {
+        auth: true,
+        storage: true,
+        initialScheduleTime,
+        seed: async ({ db, ownerId }) => {
+          if (state === 'future-schedule') {
+            await insertScheduledMedicine(db, ownerId, {
+              label: 'Capture Fixture Medicine',
+              startDate: addDays(today, 1),
+              times: [{ time: '08:00', quantity: 1 }],
+            })
+          } else if (state === 'no-schedule') {
+            await db
+              .prepare(
+                'INSERT INTO user_medications(owner_id,id,label,strength,unit) VALUES(?,?,?,?,?)',
+              )
+              .bind(ownerId, medicineId, 'Capture Fixture Medicine', '10 mg', 'tablet')
+              .run()
+          }
+        },
+      },
+    })
+
+    /* eslint-disable playwright/no-conditional-in-test, playwright/no-conditional-expect -- opt-in checks vary by captured state. */
+    test('capture schedule copy at normal text', { tag: '@visual' }, async ({ page, app }) => {
+      // eslint-disable-next-line playwright/no-skipped-test -- opt-in visual evidence
+      test.skip(!out || process.env.MEDDIES_COPY_CAPTURE !== '1', 'Set MEDDIES_COPY_CAPTURE=1')
+      test.setTimeout(120_000)
+      await mkdir(resolve(out!), { recursive: true })
+      const cases: { path: string; heading: string | RegExp; action?: string }[] = {
+        empty: [
+          { path: '/', heading: 'No medications yet', action: 'Add medication' },
+          { path: '/medications', heading: 'No medications yet', action: 'Add medication' },
+          { path: '/history', heading: 'No dose history yet', action: 'Add medication' },
+        ],
+        'no-schedule': [
+          { path: '/', heading: 'No scheduled doses', action: 'Set schedule' },
+          {
+            path: '/medications',
+            heading: 'No schedule',
+            action: 'View details for Capture Fixture Medicine',
+          },
+          { path: '/history', heading: 'Nothing due yet today' },
+          { path: '/history?date=2035-06-14', heading: /^Nothing was scheduled on/ },
+        ],
+        'future-schedule': [{ path: '/', heading: 'No doses scheduled today' }],
+      }[state]
+      for (const { path, heading, action } of cases) {
+        await page.setViewportSize(captureCases.phone.viewport)
+        await page.goto(path)
+        await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+        await expect.poll(() => hydrated(page)).toBe(true)
+        await expect.poll(() => stylesheetsLoaded(page)).toBe(true)
+        await expect(loadingStatus(page)).toHaveCount(0)
+        expect(await scrollsHorizontally(page)).toBe(false)
+        if (action)
+          await page.getByRole('link', { name: action, exact: true }).click({ trial: true })
+        if (path.startsWith('/history')) {
+          await page.getByRole('button', { name: /Choose a date/ }).click({ trial: true })
+        } else if (path === '/') {
+          await page.getByRole('button', { name: 'Refresh Today' }).click({ trial: true })
+        }
+        const screen = path === '/' ? 'today' : path.slice(1).replace('?date=', '-')
+        await page.screenshot({
+          path: resolve(out!, `copy-${state}-${screen}-402.png`),
+          fullPage: true,
+        })
+      }
+      if (state === 'future-schedule') {
+        await app.setScheduleTime('2035-06-16T09:00:00+03:00')
+        await page.setViewportSize(captureCases.phone.viewport)
+        await page.goto('/history')
+        await expect(page.getByText('0 of 1 scheduled doses logged')).toBeVisible()
+        await expect.poll(() => stylesheetsLoaded(page)).toBe(true)
+        expect(await scrollsHorizontally(page)).toBe(false)
+        await page.screenshot({
+          path: resolve(out!, `copy-history-summary-402.png`),
+          fullPage: true,
+        })
+      }
+    })
+    /* eslint-enable playwright/no-conditional-in-test, playwright/no-conditional-expect */
+  })
+}
+
+// Opt-in Amount input review (#265): Clock time rows with singular and plural units, then the
+// Interval Amount sheet, on the seeded tablet's Change schedule.
+test('capture schedule amount inputs', { tag: '@visual' }, async ({ page }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- opt-in visual evidence
+  test.skip(!out || process.env.MEDDIES_AMOUNT_CAPTURE !== '1', 'Set MEDDIES_AMOUNT_CAPTURE=1')
+  test.setTimeout(120_000)
+  await mkdir(resolve(out!), { recursive: true })
+  await page.setViewportSize(captureCases.phone.viewport)
+  await page.emulateMedia({ reducedMotion: captureCases.phone.reducedMotion })
+  await page.goto(`/medications?schedule=${medicineId}`)
+  await expect.poll(() => hydrated(page)).toBe(true)
+  await expect.poll(() => stylesheetsLoaded(page)).toBe(true)
+  await page.getByRole('button', { name: 'Add another time' }).click()
+  await pickTime(page, 'Time 2', '20:00')
+  await page.getByLabel('Amount for time 2').fill('2')
+  const [first, second] = await Promise.all(
+    [1, 2].map((row) => page.getByLabel(`Amount for time ${row}`).boundingBox()),
+  )
+  expect(second?.width, 'singular and plural rows share one input width').toBe(first?.width)
+  expect(await scrollsHorizontally(page)).toBe(false)
+  await page.getByLabel('Amount for time 2').blur()
+  await captureSettled(page, { path: resolve(out!, 'amount-clock-rows-402.png'), fullPage: true })
+
+  await page.getByRole('button', { name: 'Every few hours' }).click()
+  await page.getByRole('button', { name: /^Amount:/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Amount' })
+  const amount = sheet.getByRole('textbox', { name: 'Amount' })
+  await amount.fill('2')
+  await amount.blur()
+  await expect(sheet).toBeVisible()
+  expect(await scrollsHorizontally(page)).toBe(false)
+  await captureSettled(page, { path: resolve(out!, 'amount-interval-sheet-402.png') })
+})
+
+// Opt-in dose drawer review (#599): an older dose from History, Log a dose, then a saved
+// Unscheduled dose. Seeded on a Friday, viewed the following Monday at 10:00.
+test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ page, app }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- opt-in visual evidence
+  test.skip(!out || process.env.MEDDIES_DOSE_CAPTURE !== '1', 'Set MEDDIES_DOSE_CAPTURE=1')
+  test.setTimeout(120_000)
+  await mkdir(resolve(out!), { recursive: true })
+  await page.setViewportSize(captureCases.phone.viewport)
+  await page.emulateMedia({ reducedMotion: captureCases.phone.reducedMotion })
+  const id = '00000000-0000-4000-8000-0000000d0599'
+  await app.api('POST', '/api/medicines', {
+    id,
+    label: 'Vitamin D',
+    strength: null,
+    unit: 'tablet',
+  })
+  await app.setScheduleTime(`${addDays(today, 3)}T10:00:00+03:00`)
+  const dialog = drawer(page)
+  const capture = async (name: string) => {
+    await drawerAtRest(page)
+    expect(await scrollsHorizontally(page)).toBe(false)
+    await captureSettled(page, { path: resolve(out!, `dose-${name}-402.png`) })
+  }
+
+  await page.goto(`/history?date=${today}`)
+  await page.getByRole('button', { name: /^Record dose for Capture Fixture Medicine/ }).click()
+  await dialog.getByRole('button', { name: 'I took it', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Choose when you took it' })).toBeDisabled()
+  await capture('older')
+  await dialog.getByRole('button', { name: 'At 08:00' }).click()
+  await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: /^Taken at 08:00/ })).toBeFocused()
+  await capture('older-chosen')
+
+  await page.goto(`/medications?medicine=${id}`)
+  await page.getByRole('button', { name: 'Log a dose', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Taken at Now · 10:00' })).toBeVisible()
+  await capture('unscheduled')
+  await dialog.getByRole('button', { name: 'Taken at Now · 10:00' }).click()
+  await capture('unscheduled-times')
+  await dialog.getByRole('button', { name: '30 min ago' }).click()
+  await dialog.getByRole('button', { name: 'Save as taken' }).click()
+  await expect(toastMessage(page, 'Vitamin D · Taken at 09:30, 1 tablet')).toBeVisible()
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Review dose for Vitamin D/ }).click()
+  await expect(dialog.getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
+  await capture('unscheduled-change')
+})

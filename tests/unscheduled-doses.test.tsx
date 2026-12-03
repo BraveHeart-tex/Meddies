@@ -1,26 +1,31 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { Toaster } from '../src/components/ui/toast'
-import type { Medicine } from '../src/features/medicines/contract'
-import { MedicinePanel } from '../src/features/medicines/medicine-panel'
-import type {
-  DailySchedule,
-  DoseOccurrence,
-  DoseOutcomeRecord,
-} from '../src/features/schedules/contract'
+import { expect, test, vi } from 'vitest'
+import type { DoseOccurrence } from '../src/features/schedules/contract'
 import { HistoryDay } from '../src/features/schedules/history-day'
-import { scheduleHistoryDay, scheduleToday } from '../src/features/schedules/occurrences'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { scheduleHistoryDay } from '../src/features/schedules/occurrences'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
-import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { unscheduledKeys } from '../src/features/unscheduled-doses/queries'
-import { istanbulDate } from '../src/lib/calendar-date'
-import { createQueryClient } from '../src/lib/session-query-client'
 import { server } from './helpers/msw-server'
 import { earlierTime, openTakenTimes, pickTakenTime } from './helpers/taken-time'
+import {
+  setUpUnscheduledDoses,
+  now,
+  TODAY,
+  YESTERDAY,
+  magnesium,
+  ibuprofen,
+  schedule,
+  dose,
+  morningIbuprofen,
+  api,
+  client,
+  renderToday,
+  renderDetail,
+  rows,
+  pickTime,
+} from './helpers/unscheduled-doses'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -28,167 +33,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
-// 10:00 on Saturday 14 November in Istanbul.
-const now = '2026-11-14T07:00:00.000Z'
-const TODAY = '2026-11-14'
-const YESTERDAY = '2026-11-13'
-const magnesium: Medicine = {
-  id: '00000000-0000-4000-8000-000000000001',
-  label: 'Magnesium',
-  strength: null,
-  unit: 'tablet',
-}
-const ibuprofen: Medicine = {
-  id: '00000000-0000-4000-8000-000000000002',
-  label: 'Ibuprofen',
-  strength: '200 mg',
-  unit: 'tablet',
-}
-const schedule: DailySchedule = {
-  id: '00000000-0000-4000-8000-0000000000a1',
-  medicineId: magnesium.id,
-  startDate: '2026-11-01',
-  times: [
-    { time: '08:00', quantity: 1 },
-    { time: '20:00', quantity: 1 },
-  ],
-  weekdays: [0, 1, 2, 3, 4, 5, 6],
-  confirmedAt: '2026-10-31T09:00:00.000Z',
-}
-// 08:00 taken at 08:05.
-const morning: DoseOutcomeRecord = {
-  outcome: 'Taken',
-  scheduleId: schedule.id,
-  dueAt: '2026-11-14T05:00:00.000Z',
-  takenAt: '2026-11-14T05:05:00.000Z',
-  quantity: 1,
-  revision: 0,
-}
-const dose = (n: number, takenAt: string, quantity = 1): UnscheduledDose => ({
-  id: `77777777-7777-4777-8777-${String(n).padStart(12, '0')}`,
-  actionId: `88888888-8888-4888-8888-${String(n).padStart(12, '0')}`,
-  medicineId: ibuprofen.id,
-  takenAt,
-  quantity,
-  outcome: 'Taken',
-  revision: 0,
-  removed: false,
-})
-// 09:30 today.
-const morningIbuprofen = dose(1, '2026-11-14T06:30:00.000Z')
-
-type Reply = 'ok' | 'lost' | 'reject'
-
-/**
- * A fake server keeping each Unscheduled dose's latest revision. An action ID it has seen
- * returns the saved dose, as the Worker does. `replies` answers each write in turn; 'lost'
- * stores the write and loses the response.
- */
-function api({
-  // Starts today, so no unresolved dose from yesterday joins Today's To log (#275).
-  schedules = [{ ...schedule, startDate: '2026-11-14' }],
-  records = [morning],
-  doses = [morningIbuprofen],
-  replies = [] as Reply[],
-} = {}) {
-  const state = { doses: [...doses], writes: [] as Record<string, unknown>[] }
-  const day = (date: string) =>
-    state.doses.filter((item) => !item.removed && istanbulDate(new Date(item.takenAt)) === date)
-  const write = (body: Record<string, unknown>) => {
-    state.writes.push(body)
-    const reply = replies.shift() ?? 'ok'
-    if (reply === 'reject') return HttpResponse.json({ error: 'validation' }, { status: 400 })
-    let saved = state.doses.find((item) => item.actionId === body.actionId)
-    if (!saved) {
-      const current = state.doses.find((item) => item.id === body.doseId)
-      saved = current
-        ? {
-            ...current,
-            actionId: String(body.actionId),
-            revision: current.revision + 1,
-            removed: Boolean(body.removed),
-            ...(body.removed
-              ? {}
-              : { takenAt: String(body.takenAt), quantity: Number(body.quantity) }),
-          }
-        : {
-            id: String(body.actionId),
-            actionId: String(body.actionId),
-            medicineId: String(body.medicineId),
-            takenAt: String(body.takenAt),
-            quantity: Number(body.quantity),
-            outcome: 'Taken',
-            revision: 0,
-            removed: false,
-          }
-      state.doses = [...state.doses.filter((item) => item.id !== saved!.id), saved]
-    }
-    return reply === 'lost' ? HttpResponse.error() : HttpResponse.json({ dose: saved })
-  }
-  server.use(
-    http.get('/api/medicines', () => HttpResponse.json({ medicines: [magnesium, ibuprofen] })),
-    http.get('/api/schedules', () =>
-      HttpResponse.json({
-        schedules,
-        records,
-        unscheduledDoses: day(TODAY),
-        today: scheduleToday(schedules, new Date(now), records),
-      }),
-    ),
-    http.post('/api/schedules/unscheduled', async ({ request }) =>
-      write((await request.json()) as Record<string, unknown>),
-    ),
-    http.patch('/api/schedules/unscheduled', async ({ request }) =>
-      write((await request.json()) as Record<string, unknown>),
-    ),
-  )
-  return state
-}
-
-let client: QueryClient
-beforeEach(() => {
-  client = createQueryClient()
-})
-afterEach(() => client.clear())
-
-function renderToday() {
-  render(
-    <QueryClientProvider client={client}>
-      <Toaster>
-        <SchedulePanel mode="today" initialNow={now} />
-      </Toaster>
-    </QueryClientProvider>,
-  )
-  return userEvent.setup()
-}
-
-function renderDetail(medicine = ibuprofen) {
-  window.history.replaceState(null, '', `/medications?medicine=${medicine.id}`)
-  render(
-    <QueryClientProvider client={client}>
-      <Toaster>
-        <MedicinePanel scheduleMode="detail" detailMedicineId={medicine.id} initialNow={now} />
-      </Toaster>
-    </QueryClientProvider>,
-  )
-  return userEvent.setup()
-}
-
-// The open drawer hides the page from the accessibility tree.
-const rows = async () =>
-  within(await screen.findByRole('list', { name: "Today's doses", hidden: true }))
-    .getAllByRole('listitem', { hidden: true })
-    .map((row) => row.textContent ?? '')
-
-async function pickTime(user: ReturnType<typeof userEvent.setup>, time: string) {
-  for (const [part, value] of [
-    ['hour', time.slice(0, 2)],
-    ['minute', time.slice(3)],
-  ] as const) {
-    await user.click(screen.getByRole('combobox', { name: `Taken time in Istanbul ${part}` }))
-    await user.click(await screen.findByRole('option', { name: value }))
-  }
-}
+setUpUnscheduledDoses()
 
 test('Today lists an Unscheduled dose in Logged by its taken time, marked and never next', async () => {
   api()
@@ -392,113 +237,4 @@ test('a rejected save shows Not saved and keeps the drawer open', async () => {
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   expect(await within(drawer).findByText('Not saved.')).toBeVisible()
   expect(within(drawer).getByRole('button', { name: 'Save as taken' })).toBeEnabled()
-})
-
-test('changing an Unscheduled dose from Today saves the new intake and says so', async () => {
-  const state = api()
-  const user = renderToday()
-  await user.click(
-    await screen.findByRole('button', {
-      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
-    }),
-  )
-  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  expect(drawer).toHaveTextContent(/Not on a schedule · today.*Taken 09:30/)
-  expect(within(drawer).getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
-  await pickTakenTime(user, earlierTime, drawer)
-  // A change starts on its saved day; the other choice is yesterday.
-  expect(within(drawer).getByRole('button', { name: 'Saturday, 14 November' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  expect(within(drawer).getByRole('button', { name: 'Friday, 13 November' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
-  await pickTime(user, '09:15')
-  await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await screen.findByText('Ibuprofen · Taken at 09:15, 1 tablet')).toBeVisible()
-  expect(state.writes[0]).toMatchObject({
-    doseId: morningIbuprofen.id,
-    expectedRevision: 0,
-    removed: false,
-    takenAt: '2026-11-14T06:15:00.000Z',
-    quantity: 1,
-  })
-  await waitFor(async () => expect((await rows())[2]).toMatch(/^09:15.*Ibuprofen/))
-})
-
-// Regression: the closed Taken at row hid why an older Unscheduled dose can't be changed.
-test("changing an Unscheduled dose from before yesterday opens Taken at and says it can't", async () => {
-  const state = api()
-  const date = '2026-11-11'
-  client.setQueryData(unscheduledKeys.day(date), [dose(5, '2026-11-11T06:30:00.000Z')])
-  render(
-    <QueryClientProvider client={client}>
-      <SchedulingClockProvider serverNow={now}>
-        <HistoryDay
-          date={date}
-          today={TODAY}
-          result={{ status: 'loaded', doses: [], medicines: [magnesium, ibuprofen] }}
-        />
-      </SchedulingClockProvider>
-    </QueryClientProvider>,
-  )
-  const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: /^Review dose for Ibuprofen/ }))
-  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  const row = within(drawer).getByRole('button', { name: 'Taken at 09:30 on Wed 11 Nov' })
-  expect(row).toHaveAttribute('aria-expanded', 'false')
-  await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await within(drawer).findByText('Choose today or yesterday.')).toBeVisible()
-  expect(row).toHaveAttribute('aria-expanded', 'true')
-  expect(within(drawer).getByRole('button', { name: 'Remove dose' })).toBeEnabled()
-  expect(state.writes).toHaveLength(0)
-})
-
-// Catches an amount-only change reading as a change of time (#283 F16).
-test('changing only the amount of an Unscheduled dose names the new amount', async () => {
-  api()
-  const user = renderToday()
-  await user.click(
-    await screen.findByRole('button', {
-      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
-    }),
-  )
-  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  const amount = within(drawer).getByLabelText(/^Amount/)
-  await user.clear(amount)
-  await user.type(amount, '2')
-  await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await screen.findByText('Ibuprofen 09:30 · now 2 tablets')).toBeVisible()
-})
-
-test('Remove dose asks first, then the dose leaves Today with its Toast', async () => {
-  const state = api()
-  const user = renderToday()
-  await user.click(
-    await screen.findByRole('button', {
-      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
-    }),
-  )
-  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
-  expect(drawer).toHaveTextContent('Remove this dose?1 tablet at 09:30 leaves Today and History.')
-  await user.click(within(drawer).getByRole('button', { name: 'Keep dose' }))
-  expect(within(drawer).getByRole('button', { name: 'Save changes' })).toBeVisible()
-  expect(state.writes).toHaveLength(0)
-  await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
-  await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
-  expect(await screen.findByText('Ibuprofen 09:30 · dose removed')).toBeVisible()
-  expect(state.writes[0]).toEqual(
-    expect.objectContaining({ doseId: morningIbuprofen.id, expectedRevision: 0, removed: true }),
-  )
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: /^Review dose for Ibuprofen/ }),
-    ).not.toBeInTheDocument(),
-  )
-  expect(screen.getByRole('heading', { name: 'Logged · 1' })).toBeVisible()
-  // The row and its drawer are gone, so focus lands on Today's heading.
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Your doses' })).toHaveFocus())
 })
