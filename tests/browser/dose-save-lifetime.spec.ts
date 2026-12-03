@@ -75,10 +75,7 @@ test('Back and Forward restore the drawer draft; a pending save confirms after l
   await page.goForward()
   await expect(page).toHaveURL(`${app.origin}/`)
   expectSessionDocument('Forward')
-  await expect(drawer(page).getByRole('button', { name: 'I took it' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(drawer(page).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   await expect(drawer(page).getByLabel(/^Amount/)).toHaveValue('2')
   await expect(drawer(page).getByText('Unsaved details restored.')).toBeVisible()
   await app.worker.hold(takenWrite)
