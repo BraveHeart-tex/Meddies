@@ -149,10 +149,7 @@ test('warm client navigation shows cached doses instead of the skeleton', async 
   await expect
     .poll(() => todayReads.every((route) => app.worker.requests(route).every((read) => read.end)))
     .toBe(true)
-  await expect(drawer(page).getByRole('button', { name: 'I took it' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(drawer(page).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   await expect(drawer(page).getByLabel(/^Amount/)).toHaveValue('2')
 })
 

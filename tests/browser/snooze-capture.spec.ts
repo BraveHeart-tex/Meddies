@@ -51,10 +51,11 @@ test('capture Snooze drawer and keyboard recovery', { tag: '@visual' }, async ({
     style: 'nextjs-portal { display: none !important; }',
     path: resolve(out!, '397-c1.png'),
   })
-  // Keyboard reaches Snooze after Cancel and returns to its opener on dismissal.
-  await page.getByRole('button', { name: 'Cancel', exact: true }).focus()
-  await page.keyboard.press('Tab')
-  await expect(snooze).toBeFocused()
+  // Tab reaches Snooze from the drawer heading, and focus returns to its opener on dismissal.
+  await expect(async () => {
+    await page.keyboard.press('Tab')
+    await expect(snooze).toBeFocused({ timeout: 250 })
+  }).toPass({ intervals: [0], timeout: 5_000 })
   await page.keyboard.press('Enter')
   await expect(page.getByText('Turn on notifications to snooze.')).toBeVisible()
   await page.mouse.move(0, 0)

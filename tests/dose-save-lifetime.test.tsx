@@ -246,10 +246,7 @@ test('unsaved drawer details survive navigation; explicit dismissal discards the
   app.leave()
   app.back()
   const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
-  expect(within(dialog).getByRole('button', { name: 'I took it' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue('3')
   await app.user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -335,7 +332,8 @@ test.each(['unchosen', 'restored'] as const)(
     const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
     await act(async () => held.release())
     expect(await screen.findByRole('dialog', { name: 'Morning Tablet' })).toBe(dialog)
-    await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
+    if (state === 'unchosen')
+      await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
     expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue(state === 'restored' ? '3' : '1')
   },
 )

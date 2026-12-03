@@ -91,10 +91,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
 
   await test.step('Taken on Up next opens the drawer without saving', async () => {
     await page.getByRole('button', { name: `I took it, ${omega} at 14:00` }).click()
-    await expect(dialog.getByRole('button', { name: 'I took it' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeVisible()
     await expect(firstTimeControl(dialog)).toBeFocused()
     await expect(dialog.getByLabel(/^Amount/)).toHaveValue('2')
     await expect(doseStatus(omegaRow)).toHaveAccessibleDescription(/Due now/)
