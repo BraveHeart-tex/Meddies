@@ -229,8 +229,6 @@ function Toaster({
   )
 }
 
-const useToastManager = ToastPrimitive.useToastManager
-
 export {
   Toaster,
   Toast,
@@ -245,5 +243,4 @@ export {
   ToastViewport,
   createToastManager,
   toast,
-  useToastManager,
 }

@@ -268,9 +268,12 @@ emergency path. Tests skip data migrations unless they opt in with `catalogData`
 
 ## Automated dependency checks
 
-`pnpm lint` runs ESLint plus `scripts/check-architecture.mjs`, an architecture-only pass that
+`pnpm lint` runs ESLint, Knip and `scripts/check-architecture.mjs`, an architecture-only pass that
 inline `eslint-disable` cannot bypass. `eslint-rules/architecture.mjs` owns the module roles,
 the runtime-neutral surface and the named exceptions, with fixtures in
 `tests/architecture-lint.test.ts`; `tests/architecture-build.test.ts` proves Next.js rejects
 indirect browser-to-server imports. Each violation names the boundary it crosses: move the
 code to the layer that owns it; a new named exception changes the rule and its fixtures.
+
+Knip fails on unused files, exports and dependencies. Remove what it reports. Code that only a
+script, hook or URL reaches gets an entry in `knip.jsonc`, with the reason in a comment.

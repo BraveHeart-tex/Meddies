@@ -23,22 +23,21 @@ const neutral = new Set([
 ])
 
 // Narrow, centrally owned exceptions. Never use inline disables for this rule.
+
+// Exercises raw senders with synthetic authentication and transport.
 const gatewayTest = 'tests/gateway.test'
+// Auth.js protocol handler, not a domain operation.
 const authProtocol = 'src/app/api/auth/[...nextauth]/route'
+// Session probe calls requireUser directly and preserves its errors.
 const sessionProbe = 'src/app/api/session/route'
 
-export const architectureExceptions = {
-  [gatewayTest]: 'Exercises raw senders with synthetic authentication and transport.',
-  'src/features/auth/server': 'Auth.js owns its protocol and signed-session authentication.',
-  [authProtocol]: 'Auth.js protocol handler, not a domain operation.',
-  [sessionProbe]: 'Session probe calls requireUser directly and preserves its errors.',
-  'src/features/schedules/prefetch': 'Server-only composition may import neutral query options.',
-}
 const serverOwners = new Set([
   'src/lib/medicine-storage',
+  // Auth.js owns its protocol and signed-session authentication.
   'src/features/auth/server',
   'src/features/medicines/server',
   'src/features/schedules/server',
+  // Server-only composition may import neutral query options.
   'src/features/schedules/prefetch',
   'src/features/device-registrations/server',
   'src/features/quiet-hours/server',
