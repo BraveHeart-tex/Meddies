@@ -42,8 +42,10 @@ Work **lean** throughout:
 1. **Load the issue.** Set `issue_file=$(mktemp)` and run
    `node scripts/start-issue.mjs <n|url> > "$issue_file"`
    ([tickets](../../../docs/tickets.md#selecting-work)): it prints the issue, its relations
-   and the review baseline, and sets Project Status to In progress. Read the saved JSON,
-   record `base=<its base>`, and state the issue title. Keep `issue_file` for step 8.
+   and the review baseline, and sets Project Status to In progress. Read the issue text
+   with `jq -r .issue.body "$issue_file"` and everything else with
+   `jq 'del(.issue.body)' "$issue_file"`. Record `base=<its base>` and state the issue
+   title. Keep `issue_file` for step 8.
    _Done when_ the script exits 0, the title is stated and `base` is recorded. A refusal
    (closed issue or open blocker) stops the run: report it and ask. A design ticket
    (`design: true`) leaves this skill here and runs the `design-ticket` skill instead; its
@@ -96,10 +98,11 @@ Work **lean** throughout:
    _Done when_ relevant tests and changed-file lint pass, and every changed outline and
    capture is reviewed.
 
-6. **Review.** Read `git diff $base` against two axes: the standards in AGENTS.md and the
-   docs from step 3, and each acceptance criterion. Fix what you accept.
-   _Done when_ every criterion points to code plus its named evidence, and every finding
-   is fixed or rejected with a one-line reason.
+6. **Review.** Run `git add -N .` so the diff includes new files, then read `git diff $base`
+   against two axes: the standards in AGENTS.md and the docs from step 3, and each acceptance
+   criterion. Fix what you accept.
+   _Done when_ every changed file has been read in the diff, every criterion points to code
+   plus its named evidence, and every finding is fixed or rejected with a one-line reason.
 
 7. **Verify locally.** Start only after implementation, tests, captures, outlines, review
    fixes and targeted checks are complete, with no changes ongoing. Run the final local
@@ -139,6 +142,8 @@ Work **lean** throughout:
   and resume from its approved hand-off.
 - **Context once:** name the target file or route, then run each applicable skill's required
   setup once for it (`impeccable`: its `context --target <path>`) before opening UI docs.
+  With approved frames, skip the `impeccable` setup and read only the
+  [DESIGN.md](../../../DESIGN.md) sections that apply to the change.
   Use what it delivers or directs you to read, once; open nothing it covers again, AGENTS.md
   rows included. Read directly what it omits, and the skill's fallback when setup fails. Run
   setup in its own call, apart from source reads, so a truncated result shows what was cut.
@@ -146,8 +151,8 @@ Work **lean** throughout:
   from the affected code and its `src/components/ui` source; load external skill or API
   guidance (`shadcn`, registry, docs) when that skill's mandatory rules cover the change or
   local code leaves the question open.
-- Required skill steps, approval, exact copy, accessibility, security and
-  [visual verification](../../../docs/verification.md#visual-verification) baseline and
-  final evidence still apply.
+- All other required skill steps, approval, exact copy, accessibility and security still apply.
+  [Visual verification](../../../docs/verification.md#visual-verification) sets the baseline,
+  final evidence, and screen and text sizes, over any a skill asks for.
 
 Report: the PR link, what changed, what failed, what's next.
