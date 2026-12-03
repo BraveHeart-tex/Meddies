@@ -20,6 +20,7 @@ import {
 import { sessionSaves } from '../src/lib/session-saves'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import { server } from './helpers/msw-server'
+import { nowTime, pickTakenTime } from './helpers/taken-time'
 import { findConfirmation } from './helpers/toasts'
 
 export const medicine: MedicineRecord = {
@@ -227,7 +228,7 @@ test('scheduled Taken disclosure follows chosen time and keeps a saved equality 
   expect(screen.getByRole('status')).toHaveTextContent(
     'This dose will use 400 mg, based on the time taken.',
   )
-  await user.click(screen.getByRole('button', { name: 'At 08:00' }))
+  await pickTakenTime(user, 'At 08:00')
   expect(screen.getByRole('status')).toHaveTextContent(
     'This dose will use 200 mg, based on the time taken.',
   )
@@ -266,7 +267,7 @@ test('Unscheduled disclosure updates from an earlier period to Now before saving
   expect(screen.getByRole('status')).toHaveTextContent(
     'This dose will use 200 mg, based on the time taken.',
   )
-  await user.click(screen.getByRole('button', { name: /Now/ }))
+  await pickTakenTime(user, nowTime)
   expect(screen.getByRole('status')).toHaveTextContent(
     'This dose will use 400 mg, based on the time taken.',
   )
@@ -510,7 +511,7 @@ test('a scheduled correction retaining its Taken minute keeps the saved strength
   expect(screen.getByRole('status')).toHaveTextContent(
     'This dose will use 200 mg, based on the time taken.',
   )
-  await userEvent.setup().click(screen.getByRole('button', { name: /Now/ }))
+  await pickTakenTime(userEvent.setup(), nowTime)
   expect(screen.getByRole('status')).toHaveTextContent(
     'This dose will use 400 mg, based on the time taken.',
   )

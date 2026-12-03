@@ -7,6 +7,7 @@ import type { DoseOccurrence } from '../src/features/schedules/contract'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import { TakenForm } from '../src/features/schedules/taken-form'
 import { createQueryClient } from '../src/lib/session-query-client'
+import { earlierTime, pickTakenTime } from './helpers/taken-time'
 
 // 14:00 on Saturday 14 November in Istanbul (UTC+3).
 const serverNow = '2026-11-14T11:00:00.000Z'
@@ -49,10 +50,10 @@ const dayChoices = () =>
     .getAllByRole('button')
     .map((day) => [day.textContent, day.getAttribute('aria-label'), day.ariaPressed])
 
-// Regression: Other's date offered a whole calendar, or days outside the dose's window.
+// Regression: another time's date offered a whole calendar, or days outside the dose's window.
 test('a dose due today offers yesterday and today, named as long days', async () => {
   const { user } = renderForm(dueToday)
-  await user.click(screen.getByRole('button', { name: 'Other' }))
+  await pickTakenTime(user, earlierTime)
   expect(dayChoices()).toEqual([
     ['Fri 13 Nov', 'Friday, 13 November', 'false'],
     ['Sat 14 Nov', 'Saturday, 14 November', 'false'],
@@ -61,7 +62,7 @@ test('a dose due today offers yesterday and today, named as long days', async ()
 
 test('a dose due three days ago offers its due day and the days either side', async () => {
   const { user } = renderForm(dueThreeDaysAgo)
-  await user.click(screen.getByRole('button', { name: 'Other' }))
+  await pickTakenTime(user, earlierTime)
   expect(dayChoices().map(([, name]) => name)).toEqual([
     'Tuesday, 10 November',
     'Wednesday, 11 November',
@@ -72,14 +73,14 @@ test('a dose due three days ago offers its due day and the days either side', as
 // Regression: a new record pre-filled a day, so it could save a day the user never chose.
 test('a new record saves only once a day is chosen', async () => {
   const { user, onSubmit } = renderForm(dueThreeDaysAgo)
-  await user.click(screen.getByRole('button', { name: 'Other' }))
+  await pickTakenTime(user, earlierTime)
   await user.click(screen.getByRole('button', { name: 'Save as taken' }))
   expect(await screen.findByText('Choose a date.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Tuesday, 10 November' })).toHaveFocus()
   expect(onSubmit).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Wednesday, 11 November' }))
   await user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  // Other starts at the current time: 14:00 on 11 November in Istanbul.
+  // Another time starts at the current time: 14:00 on 11 November in Istanbul.
   expect(onSubmit).toHaveBeenCalledWith(
     { takenAt: '2026-11-11T11:00:00.000Z', quantity: 1 },
     expect.anything(),

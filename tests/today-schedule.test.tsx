@@ -20,6 +20,7 @@ import { TodayDosesSection } from '../src/features/schedules/today-doses-section
 import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { server } from './helpers/msw-server'
+import { firstTimeControl } from './helpers/taken-time'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -1173,12 +1174,12 @@ describe('wording', () => {
 })
 
 describe('focus when the drawer opens', () => {
-  test('Taken on Up next focuses the Now choice', async () => {
+  test('Taken on Up next focuses the first time control', async () => {
     schedulesApi(initialNow)
     const user = renderToday()
     await doses()
     await user.click(screen.getByRole('button', { name: 'I took it, Morning Tablet at 09:00' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Now · / })).toHaveFocus())
+    await waitFor(() => expect(firstTimeControl()).toHaveFocus())
   })
 
   test('a row with nothing preselected focuses the title', async () => {

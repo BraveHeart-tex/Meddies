@@ -13,6 +13,7 @@ import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract
 import { createQueryClient } from '../src/lib/session-query-client'
 import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
+import { pickTakenTime } from './helpers/taken-time'
 
 // Logging Inhaler and Drops doses (#265): the dose drawers step by whole puffs and drops, word
 // them singular and plural and reject a dose below one. Catches a drawer that saves or words a
@@ -121,7 +122,7 @@ test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#
   )
   const drawer = await screen.findByRole('dialog', { name: 'Salbutamol' })
   await user.click(within(drawer).getByRole('button', { name: 'I took it' }))
-  await user.click(within(drawer).getByRole('button', { name: 'At 08:00' }))
+  await pickTakenTime(user, 'At 08:00', drawer)
   const amount = within(drawer).getByLabelText(/^Amount/)
   expect(amount).toHaveValue('2')
   expect(amount).toHaveAccessibleDescription('puffs')
