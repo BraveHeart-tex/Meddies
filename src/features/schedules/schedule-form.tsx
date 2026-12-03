@@ -110,6 +110,15 @@ export function ScheduleForm({
     if (target === 'add') addButton.current?.focus()
     else form.setFocus(`times.${target}.time`)
   })
+  // Focus alone leaves an added time behind the pinned Save. Centering clears it at any height.
+  // Must stay below `useFieldArray`, whose effect focuses the row first.
+  const lastRow = useRef<HTMLDivElement>(null)
+  const pendingScroll = useRef(false)
+  useEffect(() => {
+    if (!pendingScroll.current) return
+    pendingScroll.current = false
+    lastRow.current?.scrollIntoView?.({ block: 'center' })
+  }, [rows.fields])
 
   useEffect(() => {
     // A change shows its own conflict recovery (215·S2).
@@ -254,6 +263,7 @@ export function ScheduleForm({
           {rows.fields.map((row, index) => (
             <ScheduleTimeRow
               key={row.id}
+              ref={index === rows.fields.length - 1 ? lastRow : undefined}
               control={form.control}
               index={index}
               unit={medicine.unit}
@@ -268,11 +278,12 @@ export function ScheduleForm({
               type="button"
               variant="outline"
               className="self-start"
-              onClick={() =>
+              onClick={() => {
+                pendingScroll.current = true
                 rows.append(newTimeRow(medicine.unit), {
                   focusName: `times.${rows.fields.length}.time`,
                 })
-              }
+              }}
             >
               <Plus aria-hidden="true" data-icon="inline-start" />
               Add another time

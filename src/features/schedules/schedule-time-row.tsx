@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, type Ref } from 'react'
 import { Controller, type Control } from 'react-hook-form'
 import { QuantityStepper } from '@/components/quantity-stepper'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { useSchedulingClock } from './scheduling-clock'
  * row through removals while the parent keys rows by field id; labels use its position.
  */
 export function ScheduleTimeRow({
+  ref,
   control,
   index,
   unit,
@@ -23,6 +24,7 @@ export function ScheduleTimeRow({
   onTimeChange,
   onRemove,
 }: {
+  ref?: Ref<HTMLDivElement>
   control: Control<ScheduleFormValues, unknown, ScheduleFormOutput>
   index: number
   unit: MedicineType
@@ -37,7 +39,10 @@ export function ScheduleTimeRow({
   const timeId = `dose-time-${rowId}`
   const quantityId = `dose-quantity-${rowId}`
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 has-aria-invalid:border-destructive">
+    <div
+      ref={ref}
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4 has-aria-invalid:border-destructive"
+    >
       <Controller
         name={`times.${index}.time`}
         control={control}
