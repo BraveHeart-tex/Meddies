@@ -14,6 +14,7 @@ import {
 import { openTimeCorrection } from './dose-review'
 import { datePicker, expectTime, pickTime } from './pickers'
 import { addDays, insertScheduledMedicine, insertTakenRecord } from './seed'
+import { firstTimeControl } from './taken-at'
 
 // #110 steps 8 to 15 as one routine. Interruptions at each
 // step stay with their route specs.
@@ -94,7 +95,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
       'aria-pressed',
       'true',
     )
-    await expect(dialog.getByRole('button', { name: /^Now · / })).toBeFocused()
+    await expect(firstTimeControl(dialog)).toBeFocused()
     await expect(dialog.getByLabel(/^Amount/)).toHaveValue('2')
     await expect(doseStatus(omegaRow)).toHaveAccessibleDescription(/Due now/)
   })

@@ -3,6 +3,7 @@ import { expectTime, pickTime } from './pickers'
 import { focusWindow } from './actions'
 import { doseRow, doseStatus, doseTrigger, instant, drawer, takenDay } from './locators'
 import { insertScheduledMedicine } from './seed'
+import { openAnotherTime } from './taken-at'
 
 const initialScheduleTime = '2035-06-15T09:00:00+03:00'
 const today = initialScheduleTime.slice(0, 10)
@@ -38,7 +39,7 @@ test('an open Taken draft survives the due-time rollover', async ({ page, app },
     await trigger.press('Enter')
     await dialog.getByRole('button', { name: 'I took it' }).click()
     await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeVisible()
-    await dialog.getByRole('button', { name: 'Other', exact: true }).click()
+    await openAnotherTime(dialog)
     await takenDate.click()
     await pickTime(page, 'Taken time in Istanbul', draftTime.slice(11))
     await amount.fill('2')

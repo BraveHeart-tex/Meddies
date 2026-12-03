@@ -2,6 +2,7 @@ import { expect, test } from './fixtures'
 import { dragHandle, pressBackdrop, touchSwipeFrom } from './drawers'
 import { doseRow, doseStatus, doseTrigger, drawer, takenDays } from './locators'
 import { insertScheduledMedicine } from './seed'
+import { openAnotherTime } from './taken-at'
 
 const initialScheduleTime = '2035-06-15T09:00:00+03:00'
 const today = initialScheduleTime.slice(0, 10)
@@ -50,7 +51,7 @@ test('swipe, backdrop and Escape discard drafts, and never dismiss while saving'
   })
 
   await test.step('a swipe that starts on the date choice keeps the drawer open', async () => {
-    await dialog.getByRole('button', { name: 'Other', exact: true }).click()
+    await openAnotherTime(dialog)
     await touchSwipeFrom(page, takenDays(dialog), 400)
     await expect(dialog).toBeVisible()
     await expect(dialog).not.toHaveAttribute('data-ending-style')
