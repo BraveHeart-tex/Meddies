@@ -258,19 +258,20 @@ An agent works on its own branch from current main, never on main, and hands off
    `gh pr create`. Its title is the squash commit header; its description follows
    [PR descriptions](commits.md#pr-descriptions).
 2. Wait for Verify with one background command (Claude Code's `run_in_background`, or a
-   Codex exec session waited on with its longest yield):
+   Codex exec session waited on with its longest yield), run from the PR's branch:
 
    ```sh
-   run=$(scripts/gh.sh run list --workflow Verify --commit "$(git rev-parse HEAD)" \
-     --limit 1 --json databaseId --jq '.[0].databaseId')
-   scripts/gh.sh run watch "$run" --exit-status >/dev/null
-   scripts/gh.sh pr checks <n>
+   node scripts/wait-pr.mjs <n>
    ```
 
-   It watches the whole Verify run, `Merge check` included, then prints the checks once. Right
-   after a push the run can be missing (`run` is empty); start the command once more. Fix each failure and push
-   again. When main moves, rebase on it and push, so the PR head contains current main and
-   Verify reruns.
+   It waits on GitHub events and prints one JSON line when every workflow run on the pushed
+   HEAD has finished; never watch or re-read the checks yourself. Act on `result`:
+   - `passed`: hand off, unless `mergeState` is `BEHIND`.
+   - `failed`: fix each check in `failed` and push again.
+   - `conflict`, or `mergeState` `BEHIND`: main moved. Rebase on it and push, so the PR head
+     contains current main and Verify reruns.
+   - `head-changed`: the PR head is not your HEAD. Push or pull, then wait again.
+   - `timeout`: after an hour. Read the checks once before waiting again.
 
 3. Hand off once `Merge check` is green on the current head and the evidence names that head.
    Report the PR link, each criterion's evidence and anything unverified. If required proof
