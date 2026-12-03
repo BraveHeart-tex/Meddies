@@ -44,20 +44,39 @@ function renderForm(dose: DoseOccurrence, mode: 'record' | 'edit' = 'record') {
   return { user: userEvent.setup(), onSubmit }
 }
 
-/** The Taken date choices as [visible text, accessible name, pressed]. */
+/** The day choices as [visible text, accessible name, pressed]. */
 const dayChoices = () =>
-  within(screen.getByRole('group', { name: 'Taken date' }))
+  within(screen.getByRole('group', { name: /^(Day|Taken date)$/ }))
     .getAllByRole('button')
     .map((day) => [day.textContent, day.getAttribute('aria-label'), day.ariaPressed])
 
-// Regression: another time's date offered a whole calendar, or days outside the dose's window.
-test('a dose due today offers yesterday and today, named as long days', async () => {
+// Regression: another time's date offered a whole calendar, or started with no day chosen.
+test('Earlier after Now starts on today and names today beside Day', async () => {
   const { user } = renderForm(dueToday)
   await pickTakenTime(user, earlierTime)
   expect(dayChoices()).toEqual([
     ['Fri 13 Nov', 'Friday, 13 November', 'false'],
-    ['Sat 14 Nov', 'Saturday, 14 November', 'false'],
+    ['Sat 14 Nov', 'Saturday, 14 November', 'true'],
   ])
+  expect(screen.getByRole('group', { name: 'Day' })).toHaveAccessibleDescription(
+    'Today is Sat 14 Nov',
+  )
+})
+
+// Regression: a quick time that left the row open, or saved the current minute.
+test('10 min ago closes the row and saves that time with the changed amount', async () => {
+  const { user, onSubmit } = renderForm(dueToday)
+  await pickTakenTime(user, '10 min ago')
+  const row = screen.getByRole('button', { name: /^Taken at 13:50 today, / })
+  expect(row).toHaveAttribute('aria-expanded', 'false')
+  expect(row).toHaveFocus()
+  await user.click(screen.getByRole('button', { name: 'More: Amount' }))
+  await user.click(screen.getByRole('button', { name: 'More: Amount' }))
+  await user.click(screen.getByRole('button', { name: 'Save as taken' }))
+  expect(onSubmit).toHaveBeenCalledWith(
+    { takenAt: '2026-11-14T10:50:00.000Z', quantity: 2 },
+    expect.anything(),
+  )
 })
 
 test('a dose due three days ago offers its due day and the days either side', async () => {

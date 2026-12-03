@@ -141,6 +141,9 @@ test('inline errors focus the first invalid control, keep values and accept half
   await pickTakenTime(user, earlierTime)
   await user.click(screen.getByRole('button', { name: 'Saturday, 14 November' }))
   await pickHour(user, '10')
+  // Regression: a closed Taken at row hid its error.
+  await user.click(screen.getByRole('button', { name: /^Taken at 10:05 today/ }))
+  expect(screen.queryByRole('combobox', { name: /hour$/ })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save as taken' }))
   expect(await screen.findByText('Choose a time that has passed.')).toBeVisible()
   expect(screen.getByText('Enter a quantity.')).toBeVisible()

@@ -10,11 +10,13 @@ import { useSchedulingClock } from './scheduling-clock'
 
 // A swipe that starts on a control never closes the drawer.
 const swipeIgnore = { 'data-base-ui-swipe-ignore': 'y' }
+const sublabel = 'text-body-sm font-bold text-muted-foreground'
 
 /**
  * Taken at _Other_: the Taken date as a ToggleGroup of `days` (takenDayOptions) shown as short
  * days and named as long days, then the time on its own row so its digits stay on one line
- * (#277). Shared by the record drawer and the Unscheduled dose drawers.
+ * (#277). Shared by the record drawer and the Unscheduled dose drawers. `inRow` is the Taken at
+ * row's Earlier (595·A4), which names today beside Day.
  */
 export function TakenOtherFields({
   id,
@@ -22,12 +24,14 @@ export function TakenOtherFields({
   days,
   today,
   saving,
+  inRow = false,
 }: {
   id: string
   control: Control<TakenFormValues, unknown, unknown>
   days: string[]
   today: string
   saving: boolean
+  inRow?: boolean
 }) {
   const clock = useSchedulingClock()
   return (
@@ -36,12 +40,25 @@ export function TakenOtherFields({
         name="date"
         control={control}
         render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid} className="gap-2.5">
-            <FieldTitle id={`${id}-date`}>Taken date</FieldTitle>
+          <Field data-invalid={fieldState.invalid} className={inRow ? 'gap-2' : 'gap-2.5'}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <FieldTitle id={`${id}-date`} className={inRow ? sublabel : undefined}>
+                {inRow ? 'Day' : 'Taken date'}
+              </FieldTitle>
+              {inRow && (
+                <span id={`${id}-today`} className="text-label font-semibold text-muted-foreground">
+                  Today is {formatShortDay(today, today)}
+                </span>
+              )}
+            </div>
             <ToggleGroup
               {...swipeIgnore}
               aria-labelledby={`${id}-date`}
-              aria-describedby={fieldState.invalid ? `${id}-date-error` : undefined}
+              aria-describedby={
+                [inRow && `${id}-today`, fieldState.invalid && `${id}-date-error`]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               variant="outline"
               className="w-full flex-wrap"
               value={field.value ? [field.value] : []}
@@ -76,8 +93,14 @@ export function TakenOtherFields({
         name="time"
         control={control}
         render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid} {...swipeIgnore}>
-            <FieldLabel htmlFor={`${id}-time`}>Taken time</FieldLabel>
+          <Field
+            data-invalid={fieldState.invalid}
+            {...swipeIgnore}
+            className={inRow ? 'gap-2' : undefined}
+          >
+            <FieldLabel htmlFor={`${id}-time`} className={inRow ? sublabel : undefined}>
+              {inRow ? 'Time' : 'Taken time'}
+            </FieldLabel>
             <TimePicker
               now={clock.now}
               ref={field.ref}
