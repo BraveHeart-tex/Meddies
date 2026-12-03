@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic'
 import { type ComponentProps, type RefObject, useEffect, useRef, useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { StatusBarBand } from '@/components/ui/status-bar-band'
 import { cn } from '@/lib/utils'
 import { normalizeGtin } from '../catalog-products/contract'
 import { barcodeFormats, barcodeValue } from './barcode-value'
@@ -180,8 +181,10 @@ export function BarcodeScanner({
         <Dialog.Popup
           initialFocus={titleRef}
           finalFocus={finalFocus}
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background px-5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] outline-none"
+          className="fixed inset-0 z-60 flex flex-col overflow-y-auto bg-background px-5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] outline-none"
         >
+          {/* The scanner opens over a Drawer, whose band is dimmed. */}
+          <StatusBarBand className="-z-10" />
           <div className="mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col gap-4">
             <div className="-mx-2 grid min-h-12 shrink-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center text-center">
               <Dialog.Close

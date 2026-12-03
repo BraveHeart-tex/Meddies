@@ -49,6 +49,7 @@
   --color-dose-skipped: #f3eae1;
   --color-dose-skipped-foreground: #7a6266;
   --color-drawer-scrim: rgb(48 28 34 / 48%);
+  --color-drawer-scrim-on-background: color-mix(in srgb, rgb(48 28 34) 48%, var(--background));
   --color-camera-ground: #2a2023;
   --color-camera-scrim: rgb(24 14 17 / 46%);
   --color-camera-frame-stopped: #f7cf9a;
