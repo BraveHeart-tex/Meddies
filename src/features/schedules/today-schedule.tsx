@@ -1,26 +1,20 @@
 'use client'
 
-import { medicineForDose } from '@/features/medicines/dose-strength'
-
 import { Calendar, Clock, Pill } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef } from 'react'
-import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { quantityLabel } from '@/lib/quantity-policy'
-import { cn } from '@/lib/utils'
-import { rowPressClassName } from '@/components/ui/press-feedback'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
 import type { Medicine } from '@/features/medicines/contract'
 import { useMedicines } from '@/features/medicines/queries'
 import { medicationSetupHref, medicationsHref } from '@/features/medicines/routes'
 import { istanbulDate, type DoseOccurrence, type Today } from './contract'
-import { DoseStatusBadge } from './dose-status-badge'
-import { DoseActions, type DoseDrawerOpener } from './dose-actions'
+import type { DoseDrawerOpener } from './dose-actions'
 import { DoneTodayLine, nextDoseSentence } from './done-today-line'
 import { NextDose } from './next-dose'
+import { TodayDoseRow, todayRowClassName, UpNextBottom, UpNextTop } from './today-dose-row'
 import { TodayDosesLoading } from './today-skeleton'
 import { scheduleToday } from './occurrences'
 import type { SchedulesRead } from './queries'
@@ -30,11 +24,6 @@ import { useDoseSaves } from './use-dose-outcome-mutation'
 import type { UnscheduledDose } from '../unscheduled-doses/contract'
 import { useUnscheduledDoses } from '../unscheduled-doses/queries'
 import { UnscheduledDoseRow } from '../unscheduled-doses/unscheduled-dose-row'
-
-const rowClassName = cn(
-  'grid grid-cols-[2.875rem_minmax(0,1fr)_auto] max-[360px]:grid-cols-[2.875rem_minmax(0,1fr)] [&_[data-slot=alert]]:col-span-full',
-  rowPressClassName,
-)
 
 type Row =
   | { kind: 'scheduled'; at: string; dose: DoseOccurrence }
@@ -83,26 +72,6 @@ export function TodaySchedule({
   const heroOpener = useRef<DoseDrawerOpener>(null)
   // Saves belong to the session, so their badges survive leaving Today (#127).
   const saves = useDoseSaves()
-  const pendingDose = (dose: DoseOccurrence) => saves.pendingDose(doseSaveKey(dose))
-  /** F6: what an unconfirmed attempt tried to save, on its row. */
-  function retryNote(dose: DoseOccurrence) {
-    const attempt = saves.retryDetails(doseSaveKey(dose))
-    if (!attempt) return ''
-    const unit = medicines.find((item) => item.id === dose.medicineId)?.unit ?? 'tablet'
-    return attempt.takenAt
-      ? `Taken at ${formatTime(attempt.takenAt)}, ${quantityLabel(attempt.quantity, unit)} · might not have saved · open to try again`
-      : 'Skipped · might not have saved · open to try again'
-  }
-  const doseText = (dose: DoseOccurrence, quantity = dose.quantity) => {
-    const currentMedicine = medicines.find((item) => item.id === dose.medicineId)
-    const medicine = currentMedicine
-      ? medicineForDose(
-          currentMedicine,
-          dose.status === 'Taken' || dose.status === 'Skipped' ? dose.record : {},
-        )
-      : undefined
-    return quantityLabel(quantity, medicine?.unit ?? 'tablet')
-  }
   // A confirmed save announces itself with a Toast from DoseActions, and a reconciled one with the
   // already-saved Toast from the dose saves (371·A3); Today only returns focus to the row.
   function focusRow(dose: DoseOccurrence) {
@@ -110,6 +79,35 @@ export function TodaySchedule({
     const active = document.activeElement
     if (active === document.body || heading?.parentElement?.contains(active)) heading?.focus()
   }
+
+  const medicineOf = ({ medicineId }: { medicineId: string }) =>
+    medicines.find((medicine) => medicine.id === medicineId)
+  const featured = today?.upNext
+  // Doses due together leave their group for the Up next card; a single one stays in both.
+  const together = today && today.upNextDoses.length > 1 ? today.upNextDoses : []
+  const listed = today?.doses.filter((dose) => !together.includes(dose)) ?? []
+  const groups = [
+    { label: 'To log', rows: rowsOf(listed.filter(unresolved)) },
+    { label: 'Later today', rows: rowsOf(listed.filter((dose) => dose.status === 'Upcoming')) },
+    {
+      label: 'Logged',
+      rows: rowsOf(
+        listed.filter((dose) => dose.status === 'Taken' || dose.status === 'Skipped'),
+        unscheduled,
+      ),
+    },
+  ]
+  const doseRow = (dose: DoseOccurrence, { date }: Today, upNext = false) => (
+    <TodayDoseRow
+      key={dose.id}
+      dose={dose}
+      medicine={medicineOf(dose)}
+      date={date}
+      upNext={upNext}
+      opener={!upNext && dose.id === featured?.id ? heroOpener : undefined}
+      onRecorded={() => focusRow(dose)}
+    />
+  )
 
   return (
     <section aria-labelledby="today-heading" className="flex flex-col gap-5">
@@ -149,19 +147,16 @@ export function TodaySchedule({
         (!medicinesError || medicines.length > 0) &&
         (!medicinesLoading || medicines.length > 0) && (
           <>
-            {today.upNext && today.doses.length > 0 && (
+            {featured && !together.length && (
               <NextDose
-                dose={today.upNext}
-                pending={pendingDose(today.upNext)}
+                dose={featured}
+                pending={saves.pendingDose(doseSaveKey(featured))}
                 date={today.date}
-                medicine={medicines.find((item) => item.id === today.upNext?.medicineId)}
-                name={name(today.upNext.medicineId)}
-                doseText={doseText(today.upNext)}
+                medicine={medicineOf(featured)}
+                name={name(featured.medicineId)}
+                doseText={quantityLabel(featured.quantity, medicineOf(featured)?.unit ?? 'tablet')}
                 onRecord={
-                  today.doses.some((dose) => dose.id === today.upNext?.id) &&
-                  medicines.some((item) => item.id === today.upNext?.medicineId)
-                    ? (outcome) => heroOpener.current?.open(outcome)
-                    : undefined
+                  medicineOf(featured) ? (outcome) => heroOpener.current?.open(outcome) : undefined
                 }
               />
             )}
@@ -169,153 +164,46 @@ export function TodaySchedule({
             {today.doses.length || unscheduled.length ? (
               <section aria-label="Today’s doses" className="flex flex-col gap-3.5">
                 <ul aria-label="Today's doses" className="flex flex-col gap-2.5">
+                  {/* One keyed array: a dose that changes place keeps its row and open drawer. */}
                   {[
-                    {
-                      label: 'To log',
-                      rows: rowsOf(today.doses.filter(unresolved)),
-                    },
-                    {
-                      label: 'Later today',
-                      rows: rowsOf(today.doses.filter((dose) => dose.status === 'Upcoming')),
-                    },
-                    {
-                      label: 'Logged',
-                      rows: rowsOf(
-                        today.doses.filter(
-                          (dose) => dose.status === 'Taken' || dose.status === 'Skipped',
-                        ),
-                        unscheduled,
-                      ),
-                    },
-                  ].flatMap((group) =>
-                    group.rows.length
+                    ...(together.length
                       ? [
-                          <li
-                            key={group.label}
-                            role="presentation"
-                            className="px-1 pt-2.5 first:pt-0"
-                          >
-                            <h3 className="text-heading font-extrabold">
-                              {group.label} · {group.rows.length}
-                            </h3>
-                          </li>,
-                          ...group.rows.map((row) => {
-                            if (row.kind === 'unscheduled')
-                              return (
+                          <UpNextTop key="up-next-top" dose={together[0]} date={today.date} />,
+                          ...together.map((dose) => doseRow(dose, today, true)),
+                          <UpNextBottom key="up-next-bottom" />,
+                        ]
+                      : []),
+                    ...groups.flatMap((group) =>
+                      group.rows.length
+                        ? [
+                            <li
+                              key={group.label}
+                              role="presentation"
+                              className="px-1 pt-2.5 first:pt-0"
+                            >
+                              <h3 className="text-heading font-extrabold">
+                                {group.label} · {group.rows.length}
+                              </h3>
+                            </li>,
+                            ...group.rows.map((row) =>
+                              row.kind === 'scheduled' ? (
+                                doseRow(row.dose, today)
+                              ) : (
                                 <UnscheduledDoseRow
                                   key={row.dose.id}
                                   dose={row.dose}
-                                  medicine={medicines.find(
-                                    (item) => item.id === row.dose.medicineId,
-                                  )}
+                                  medicine={medicineOf(row.dose)}
                                   today={today.date}
                                   heading="h4"
-                                  className={rowClassName}
+                                  className={todayRowClassName}
                                   focusAfterRemove="today-heading"
                                 />
-                              )
-                            const dose = row.dose
-                            const currentMedicine = medicines.find(
-                              (item) => item.id === dose.medicineId,
-                            )
-                            const medicine = currentMedicine
-                              ? medicineForDose(
-                                  currentMedicine,
-                                  dose.status === 'Taken' || dose.status === 'Skipped'
-                                    ? dose.record
-                                    : {},
-                                )
-                              : undefined
-                            const done = dose.status === 'Taken' || dose.status === 'Skipped'
-                            // Yesterday's unresolved doses show their short day (#275).
-                            const dueDate = istanbulDate(new Date(dose.dueAt))
-                            const dueDay =
-                              dueDate === today.date ? '' : formatShortDay(dueDate, today.date)
-                            const recordedAt =
-                              dose.status === 'Taken'
-                                ? dose.record.takenAt
-                                : dose.status === 'Skipped'
-                                  ? dose.record.recordedAt
-                                  : ''
-                            return (
-                              <Item
-                                key={dose.id}
-                                render={<li data-dose-id={dose.id} />}
-                                variant={
-                                  dose.status === 'Not logged' || dose.status === 'Due now'
-                                    ? 'attention'
-                                    : 'card'
-                                }
-                                className={rowClassName}
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className={cn(
-                                    'w-11.5 shrink-0 font-extrabold',
-                                    done && 'text-muted-foreground',
-                                  )}
-                                >
-                                  <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
-                                </span>
-                                <ItemContent className="min-w-0 gap-0.75">
-                                  <ItemTitle>
-                                    <h4
-                                      id={`dose-${dose.id}`}
-                                      tabIndex={-1}
-                                      className="outline-none"
-                                    >
-                                      <span className="sr-only">
-                                        {formatTime(dose.dueAt)}
-                                        {dueDay && ` on ${dueDay}`} ·{' '}
-                                      </span>
-                                      {medicine?.label ?? name(dose.medicineId)}
-                                    </h4>
-                                  </ItemTitle>
-                                  <ItemDescription>
-                                    {[dueDay, medicine?.strength, doseText(dose)]
-                                      .filter(Boolean)
-                                      .join(' · ')}
-                                    {dose.status === 'Taken' &&
-                                      dose.record.quantity !== dose.quantity &&
-                                      ` · took ${doseText(dose, dose.record.quantity)}`}
-                                    {recordedAt &&
-                                      istanbulDate(new Date(recordedAt)) !== today.date &&
-                                      ` · ${dose.status === 'Taken' ? 'taken' : 'skipped'} on ${formatShortDay(recordedAt, today.date)}`}
-                                    {retryNote(dose) && (
-                                      <span className="block font-bold text-foreground">
-                                        {retryNote(dose)}
-                                      </span>
-                                    )}
-                                  </ItemDescription>
-                                </ItemContent>
-                                <DoseStatusBadge
-                                  className="max-w-full whitespace-normal max-[360px]:col-start-2 max-[360px]:justify-self-start"
-                                  id={`dose-status-${dose.id}`}
-                                  pending={pendingDose(dose)}
-                                  status={dose.status}
-                                  time={
-                                    recordedAt ? (
-                                      <time dateTime={recordedAt}>{formatTime(recordedAt)}</time>
-                                    ) : undefined
-                                  }
-                                />
-                                {medicine && (
-                                  <DoseActions
-                                    dose={dose}
-                                    medicine={medicine}
-                                    appearance="row"
-                                    todayDate={today.date}
-                                    describedBy={`dose-status-${dose.id}`}
-                                    opener={dose.id === today.upNext?.id ? heroOpener : undefined}
-                                    onRecorded={() => focusRow(dose)}
-                                  />
-                                )}
-                              </Item>
-                            )
-                          }),
-                        ]
-                      : [],
-                  )}
+                              ),
+                            ),
+                          ]
+                        : [],
+                    ),
+                  ]}
                 </ul>
               </section>
             ) : (

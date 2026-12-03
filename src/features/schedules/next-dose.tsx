@@ -15,6 +15,46 @@ export function greeting(instant: string, givenName?: string) {
   return name ? `${timeGreeting}, ${name}` : timeGreeting
 }
 
+/** Up next's eyebrow, with the status and due time its doses share (592·A1). */
+export function UpNextHeader({
+  dose,
+  pending,
+  date,
+  statusId,
+}: {
+  dose: DoseOccurrence
+  pending?: PendingDose
+  date: string
+  statusId?: string
+}) {
+  const dueDate = istanbulDate(new Date(dose.dueAt))
+  return (
+    <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+      <CardTitle className="text-label leading-none tracking-eyebrow text-accent-foreground uppercase">
+        <h3>Up next</h3>
+      </CardTitle>
+      <p
+        id={statusId}
+        className="flex flex-wrap items-center gap-1.5 text-label font-bold text-accent-foreground [&>svg]:size-3.5"
+      >
+        <Clock aria-hidden="true" />
+        <span>
+          {pending
+            ? pending.unconfirmed
+              ? 'Might not have saved'
+              : `Saving · ${pending.outcome}`
+            : dose.status === 'Upcoming'
+              ? 'Scheduled'
+              : dose.status}{' '}
+          · <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
+          {dueDate !== date ? ` on ${formatShortDay(dueDate, date)}` : ''}
+        </span>
+      </p>
+    </CardHeader>
+  )
+}
+
+/** Up next with a single dose; doses due together are rows in Today's list (592·A1). */
 export function NextDose({
   dose,
   pending,
@@ -35,25 +75,7 @@ export function NextDose({
   const dueDate = istanbulDate(new Date(dose.dueAt))
   return (
     <Card variant="accent" className="gap-4 [overflow-wrap:anywhere]">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="text-label leading-none tracking-eyebrow text-accent-foreground uppercase">
-          <h3>Up next</h3>
-        </CardTitle>
-        <p className="flex flex-wrap items-center gap-1.5 text-label font-bold text-accent-foreground [&>svg]:size-3.5">
-          <Clock aria-hidden="true" />
-          <span>
-            {pending
-              ? pending.unconfirmed
-                ? 'Might not have saved'
-                : `Saving · ${pending.outcome}`
-              : dose.status === 'Upcoming'
-                ? 'Scheduled'
-                : dose.status}{' '}
-            · <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
-            {dueDate !== date ? ` on ${formatShortDay(dueDate, date)}` : ''}
-          </span>
-        </p>
-      </CardHeader>
+      <UpNextHeader dose={dose} pending={pending} date={date} />
       <CardContent className="flex flex-wrap items-center gap-3.5">
         {medicine && <TypeTile type={medicine.unit} size="lg" onAccent />}
         <div className="flex min-w-[min(100%,8rem)] flex-1 flex-col gap-0.75">
