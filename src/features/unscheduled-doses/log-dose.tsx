@@ -36,6 +36,7 @@ export function LogDose({
   const draftKey = logDraftKey(medicine.id)
   const [open, setOpen] = useState(() => readSessionDraft(client, draftKey) !== undefined)
   const trigger = useRef<HTMLButtonElement>(null)
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const triggerId = `log-dose-${medicine.id}`
   const save = useUnscheduledSave(logSaveKey(medicine.id), {
     medicine,
@@ -69,6 +70,7 @@ export function LogDose({
         type={medicine.unit}
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+        footer={<div ref={setActionsSlot} className="contents" />}
         finalFocus={trigger}
         onClose={() => {
           discardSessionFormDraft(client, draftKey)
@@ -88,17 +90,13 @@ export function LogDose({
           problem={save.problem}
           conflict={save.conflict}
           labels={labels}
+          actionsSlot={actionsSlot}
           restore={restore}
           // An unconfirmed attempt's own values win over any draft.
           draftKey={restore ? null : draftKey}
           onSubmit={(details, form) =>
             void save.submit({ kind: 'log', medicineId: medicine.id, ...details }, form)
           }
-          onCancel={() => {
-            discardSessionFormDraft(client, draftKey)
-            save.dismiss()
-            setOpen(false)
-          }}
         />
       </DoseDrawer>
     </>

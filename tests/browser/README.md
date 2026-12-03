@@ -260,6 +260,13 @@ focus and swipe dismissal, plus Log a dose before Set schedule:
 MEDDIES_RESTORE_CAPTURE=1 MEDDIES_VISUAL_OUT=/tmp/meddies-restore pnpm test:browser:visual screen-capture --grep "medication restore"
 ```
 
+An older dose opened from History, Log a dose and a saved Unscheduled dose (5 screenshots named
+`dose-…-402.png`) also check focus returns to the Taken at row:
+
+```sh
+MEDDIES_DOSE_CAPTURE=1 MEDDIES_VISUAL_OUT=/tmp/meddies-dose pnpm test:browser:visual screen-capture --grep "older and Unscheduled"
+```
+
 The Stock row with a count, the stock Drawer, its Stop tracking confirm and the row after the
 confirmed stop (4 screenshots named `stock-…-402.png`) also check focus returns to the row:
 

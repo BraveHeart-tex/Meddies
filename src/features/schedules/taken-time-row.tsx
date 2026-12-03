@@ -8,12 +8,7 @@ import { Item } from '@/components/ui/item'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatShortDay } from '@/lib/calendar-date'
 import { cn } from '@/lib/utils'
-import {
-  quickTakenTimes,
-  takenAtLocal,
-  type TakenFormOutput,
-  type TakenFormValues,
-} from './taken-form-schema'
+import { quickTakenTimes, type TakenFormOutput, type TakenFormValues } from './taken-form-schema'
 import { TakenOtherFields } from './taken-other-fields'
 
 // A swipe that starts on a control never closes the drawer.
@@ -21,9 +16,9 @@ const swipeIgnore = { 'data-base-ui-swipe-ignore': 'y' }
 const pill = 'min-w-0 rounded-full px-1.5 text-body-sm font-bold tabular-nums'
 
 /**
- * The record drawer's Taken at row (595·A1 to A4). One tap on a quick time picks it and closes the
- * row; Earlier keeps it open for a day and a time. A picked "10 min ago" is stored as its minute
- * (`other`), so only Now follows the clock.
+ * The Taken at row of the dose drawers (595·A1 to A6). One tap on a quick time picks it and closes
+ * the row; Earlier keeps it open for a day and a time, which show without it when Now isn't
+ * allowed. A picked "10 min ago" is stored as its minute (`other`), so only Now follows the clock.
  */
 export function TakenTimeRow({
   form,
@@ -31,6 +26,7 @@ export function TakenTimeRow({
   open,
   onOpenChange,
   triggerRef,
+  local,
   now,
   scheduled,
   dueAt,
@@ -43,20 +39,23 @@ export function TakenTimeRow({
   open: boolean
   onOpenChange: (open: boolean) => void
   triggerRef?: Ref<HTMLButtonElement>
+  /** The chosen minute, or null while none is. */
+  local: string | null
   now: string
-  scheduled: string
-  dueAt: string
+  /** A scheduled dose's minute and due instant; an Unscheduled dose has neither. */
+  scheduled?: string
+  dueAt?: string
   days: string[]
   /** How far the chosen time is from the scheduled one. */
-  offset: string
+  offset?: string
   saving: boolean
 }) {
   const id = useId()
   const row = useRef<HTMLDivElement>(null)
   const [earlier, setEarlier] = useState(false)
   const today = now.slice(0, 10)
-  const local = takenAtLocal(values, now, scheduled)
   const quick = quickTakenTimes(now, dueAt)
+  const nowAllowed = quick.length > 0
   // A minute that no longer matches a quick time shows as Earlier, with its day and time.
   const selected =
     values.when !== 'other'
@@ -77,17 +76,20 @@ export function TakenTimeRow({
   }
 
   function choose(key: string) {
-    const time = key === 'earlier' ? local : quick.find((item) => item.key === key)?.local
+    const time =
+      key === 'earlier'
+        ? local
+        : key === 'scheduled'
+          ? scheduled
+          : quick.find((item) => item.key === key)?.local
     form.clearErrors(['when', 'date', 'time'])
     setEarlier(key === 'earlier')
-    if (key === 'now' || key === 'scheduled') form.setValue('when', key)
-    else {
-      if (time) {
-        form.setValue('date', time.slice(0, 10))
-        form.setValue('time', time.slice(11))
-      }
-      form.setValue('when', 'other')
+    // Now keeps no day, so one that stops being allowed leaves nothing chosen.
+    if (time) {
+      form.setValue('date', key === 'now' ? '' : time.slice(0, 10))
+      form.setValue('time', key === 'now' ? '' : time.slice(11))
     }
+    form.setValue('when', key === 'now' || key === 'scheduled' ? key : 'other')
     if (key !== 'earlier') close()
   }
 
@@ -147,10 +149,10 @@ export function TakenTimeRow({
                   {[
                     ...quick,
                     // A restored scheduled choice stays shown during its own minute.
-                    ...(scheduled < now || values.when === 'scheduled'
+                    ...(scheduled && (scheduled < now || values.when === 'scheduled')
                       ? [{ key: 'scheduled', label: `At ${scheduled.slice(11)}` }]
                       : []),
-                    { key: 'earlier', label: 'Earlier' },
+                    ...(nowAllowed ? [{ key: 'earlier', label: 'Earlier' }] : []),
                   ].map(({ key, label }) => (
                     <ToggleGroupItem
                       key={key}
@@ -167,15 +169,8 @@ export function TakenTimeRow({
               </Field>
             )}
           />
-          {selected === 'earlier' && (
-            <TakenOtherFields
-              inRow
-              id={id}
-              control={form.control}
-              days={days}
-              today={today}
-              saving={saving}
-            />
+          {(selected === 'earlier' || !nowAllowed) && (
+            <TakenOtherFields id={id} form={form} days={days} today={today} saving={saving} />
           )}
         </div>
       )}

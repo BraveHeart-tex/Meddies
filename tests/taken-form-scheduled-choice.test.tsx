@@ -37,7 +37,6 @@ async function renderForm(serverNow: string, restore?: Parameters<typeof TakenFo
           problem={null}
           onOpen={() => {}}
           onSubmit={async () => {}}
-          mode="record"
           restore={restore}
         />
       </SchedulingClockProvider>

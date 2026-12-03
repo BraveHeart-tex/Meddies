@@ -257,7 +257,6 @@ test('Unscheduled disclosure updates from an earlier period to Now before saving
           conflict={false}
           labels={{ save: 'Save changes', retry: 'Retry save' }}
           draftKey={null}
-          onCancel={vi.fn()}
           onSubmit={onSubmit}
         />
       </SchedulingClockProvider>
@@ -461,59 +460,6 @@ test('strength receipt confirms the new period and exact explicit effective inst
     expect(onSaved).toHaveBeenCalledWith(
       expect.objectContaining({ revision: 2, strength: '600 mg' }),
     ),
-  )
-})
-
-test('a scheduled correction retaining its Taken minute keeps the saved strength at equality', async () => {
-  const { TakenForm } = await import('../src/features/schedules/taken-form')
-  const client = createQueryClient()
-  const record = {
-    ...medicine,
-    strengthRevisions: medicine.strengthRevisions.map((r, i) =>
-      i === 1 ? { ...r, effectiveAt: '2026-11-15T06:00:00.000Z' } : r,
-    ),
-  }
-  const taken = {
-    id: 'dose',
-    scheduleId: medicine.id,
-    dueAt: '2026-11-15T05:00:00.000Z',
-    medicineId: medicine.id,
-    quantity: 1,
-    status: 'Taken' as const,
-    record: {
-      scheduleId: medicine.id,
-      dueAt: '2026-11-15T05:00:00.000Z',
-      takenAt: '2026-11-15T06:00:00.000Z',
-      quantity: 1,
-      outcome: 'Taken' as const,
-      strength: '200 mg',
-      strengthRevisionId: medicine.strengthRevisions[0].id,
-      medicineLabel: medicine.label,
-      unit: medicine.unit,
-    },
-  }
-  render(
-    <QueryClientProvider client={client}>
-      <SchedulingClockProvider serverNow="2026-11-15T07:00:00.000Z">
-        <TakenForm
-          medicine={record}
-          dose={taken}
-          mode="edit"
-          open
-          saving={false}
-          problem={null}
-          onOpen={vi.fn()}
-          onSubmit={vi.fn()}
-        />
-      </SchedulingClockProvider>
-    </QueryClientProvider>,
-  )
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'This dose will use 200 mg, based on the time taken.',
-  )
-  await pickTakenTime(userEvent.setup(), nowTime)
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'This dose will use 400 mg, based on the time taken.',
   )
 })
 

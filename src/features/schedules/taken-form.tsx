@@ -2,23 +2,14 @@
 
 import { useId, useState, type KeyboardEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form'
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { DoseStrength } from '@/features/medicines/dose-strength'
 import { InfoIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from '@/components/ui/field'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { Card } from '@/components/ui/card'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { formatTime } from '@/lib/calendar-date'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { useSessionFormDraft } from '@/lib/use-session-form-draft'
 import type { Medicine } from '@/features/medicines/contract'
@@ -27,7 +18,6 @@ import { isTakenDateAllowed, type DoseOccurrence } from './contract'
 import { DoseSaveProblem } from './dose-save-problem'
 import { TakenAmountField } from './taken-amount-field'
 import { TakenTimeRow } from './taken-time-row'
-import { TakenOtherFields } from './taken-other-fields'
 import { PinnedActions, type ActionsSlot } from './pinned-actions'
 import { useCurrentMinute } from './use-current-minute'
 import type { AttemptForm, SaveProblem } from './dose-saves'
@@ -38,13 +28,9 @@ import {
   takenDayOptions,
   takenFormDefaults,
   takenFormSchema,
-  type TakenAtChoice,
   type TakenFormOutput,
   type TakenFormValues,
 } from './taken-form-schema'
-
-// A swipe that starts on a control never closes the drawer.
-const swipeIgnore = { 'data-base-ui-swipe-ignore': 'y' }
 
 /** How far the intake is from the scheduled time: '25 min after scheduled'. */
 export function offsetLabel(local: string, dueAt: string) {
@@ -59,19 +45,9 @@ export function offsetLabel(local: string, dueAt: string) {
 
 const screenOrder = ['when', 'date', 'time', 'quantity'] as const
 
-type Mode = 'record' | 'edit' | 'correct'
-
-const primaryLabels: Record<Mode, { save: string; retry: string }> = {
-  record: { save: 'Save as taken', retry: 'Try saving as taken again' },
-  edit: { save: 'Save changes', retry: 'Try saving changes again' },
-  correct: { save: 'Save as taken', retry: 'Try saving as taken again' },
-}
-
 /**
- * Actual intake details for a Taken outcome. `record` opens from the drawer's outcome choice,
- * `correct` changes a Skipped dose to Taken, and `edit` opens a recorded intake from the review's
- * Taken at row, which mounts it on the saved values. Values stay here; the parent's mutation owns
- * saving, the duplicate lock, retry identity and errors.
+ * Actual intake details for a Taken outcome, recorded first or changed from Skipped. Values stay
+ * here; the parent's mutation owns saving, the duplicate lock, retry identity and errors.
  */
 export function TakenForm({
   dose,
@@ -82,7 +58,6 @@ export function TakenForm({
   problem,
   onOpen,
   onSubmit,
-  mode = 'record',
   restore,
   draftKey = null,
   takenAtRef,
@@ -97,7 +72,6 @@ export function TakenForm({
   problem: SaveProblem | null
   onOpen: (open: boolean) => void
   onSubmit: (details: TakenFormOutput, form: AttemptForm) => Promise<void>
-  mode?: Mode
   /** An unconfirmed attempt's values and Now minute, so reopening retries it exactly. */
   restore?: AttemptForm
   /** Keeps unsaved values for the session across navigation (#120 store). */
@@ -112,27 +86,21 @@ export function TakenForm({
   const now = useCurrentMinute(!saving && !uncertain, uncertain ? restore?.now : undefined)
   const offline = useKnownOffline()
   const scheduled = localMinute(dose.dueAt)
-  const original =
-    dose.status === 'Taken'
-      ? { local: localMinute(dose.record.takenAt), instant: dose.record.takenAt }
-      : undefined
   const schema = takenFormSchema({
     unit: medicine.unit,
     now,
     scheduled,
     dueAt: dose.dueAt,
-    original: mode === 'edit' ? original : undefined,
   })
   const form = useForm<TakenFormValues, unknown, TakenFormOutput>({
     resolver: zodResolver(schema),
-    // Other's pickers register after Amount, so focus follows screen order instead (onInvalid).
+    // The row's pickers register after Amount, so focus follows screen order instead (onInvalid).
     shouldFocusError: false,
     defaultValues:
       (restore?.values as TakenFormValues | undefined) ??
       takenFormDefaults(
         medicine.unit,
         dose.status === 'Taken' ? dose.record.quantity : dose.quantity,
-        mode === 'edit' ? original : undefined,
       ),
   })
   const draft = useSessionFormDraft(draftKey, form)
@@ -145,22 +113,13 @@ export function TakenForm({
   const changedSinceSave =
     uncertain && submitted !== JSON.stringify(schema.safeParse(values).data ?? null)
 
-  // The scheduled minute itself is neither early nor passed.
   const beforeScheduled = now < scheduled
-  const scheduledHasPassed = scheduled < now
-  const takenAt = takenAtLocal(values, now, scheduled)
   const today = now.slice(0, 10)
+  const nowAllowed = isTakenDateAllowed(today, dose.dueAt)
+  const takenAt = values.when === 'now' && !nowAllowed ? null : takenAtLocal(values, now, scheduled)
   const offset = takenAt ? offsetLabel(takenAt, dose.dueAt) : ''
-  const days = takenDayOptions({
-    today,
-    dueAt: dose.dueAt,
-    saved: mode === 'edit' ? original?.local.slice(0, 10) : undefined,
-  })
-  // An older dose keeps the buttons until #599.
-  const hasRows = isTakenDateAllowed(today, dose.dueAt)
-  const [timeOpen, setTimeOpen] = useState(false)
-  const amountProps = { id, control: form.control, unit: medicine.unit, saving }
-  const labels = primaryLabels[mode]
+  // Opens by itself when there is no Now to start from, unless a retry brings its own time.
+  const [timeOpen, setTimeOpen] = useState(restore ? false : undefined)
 
   async function save(details: TakenFormOutput) {
     setSubmitted(JSON.stringify(details))
@@ -173,13 +132,6 @@ export function TakenForm({
     // A closed Taken at row has no control to focus, and would hide its error.
     if (first !== 'quantity') flushSync(() => setTimeOpen(true))
     form.setFocus(first)
-  }
-
-  // Other starts with the time of the last choice and no day: the user picks the day (#277).
-  function choose(next: TakenAtChoice) {
-    if (next === 'other' && !form.getValues('time')) {
-      form.setValue('time', (values.when === 'scheduled' ? scheduled : now).slice(11))
-    }
   }
 
   return (
@@ -207,113 +159,30 @@ export function TakenForm({
           {draft.restored && (
             <p className="text-body-sm text-muted-foreground">{saveMessages.draftRestored}</p>
           )}
-          {mode !== 'edit' && beforeScheduled && (
+          {beforeScheduled && (
             <Alert>
               <InfoIcon aria-hidden="true" />
               <AlertDescription>Saving now records an early dose.</AlertDescription>
             </Alert>
           )}
-          <FieldGroup className="gap-4.5">
-            {hasRows ? (
-              <Card className="gap-0 py-0">
-                <TakenTimeRow
-                  form={form}
-                  values={values}
-                  open={timeOpen}
-                  onOpenChange={setTimeOpen}
-                  triggerRef={takenAtRef}
-                  now={now}
-                  scheduled={scheduled}
-                  dueAt={dose.dueAt}
-                  days={days}
-                  offset={offset}
-                  saving={saving}
-                />
-                <TakenAmountField
-                  {...amountProps}
-                  className="min-h-15 justify-center py-1.5 pr-3.5 pl-4"
-                />
-              </Card>
-            ) : (
-              <>
-                <Controller
-                  name="when"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid} className="gap-2.5">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <FieldTitle id={`${id}-when`} className="font-extrabold">
-                          Taken at
-                        </FieldTitle>
-                        <span className="text-label font-semibold text-muted-foreground">
-                          {offset}
-                        </span>
-                      </div>
-                      <ToggleGroup
-                        {...swipeIgnore}
-                        aria-labelledby={`${id}-when`}
-                        aria-describedby={fieldState.invalid ? `${id}-when-error` : undefined}
-                        variant="outline"
-                        className="w-full flex-wrap"
-                        value={[field.value]}
-                        onValueChange={(value) => {
-                          const next = value[0] as TakenAtChoice | undefined
-                          if (!next) return
-                          choose(next)
-                          field.onChange(next)
-                        }}
-                        onBlur={field.onBlur}
-                      >
-                        {/* RHF focuses the chosen item when the choice is invalid. */}
-                        <ToggleGroupItem
-                          ref={field.value === 'now' ? field.ref : undefined}
-                          value="now"
-                          className="flex-1"
-                        >
-                          Now · {now.slice(11)}
-                        </ToggleGroupItem>
-                        {(scheduledHasPassed || field.value === 'scheduled') && (
-                          <ToggleGroupItem
-                            ref={field.value === 'scheduled' ? field.ref : undefined}
-                            value="scheduled"
-                            className="flex-1"
-                            aria-invalid={fieldState.invalid || undefined}
-                          >
-                            At {formatTime(dose.dueAt)}
-                          </ToggleGroupItem>
-                        )}
-                        <ToggleGroupItem
-                          ref={field.value === 'other' ? field.ref : undefined}
-                          value="other"
-                        >
-                          Other
-                        </ToggleGroupItem>
-                      </ToggleGroup>
-                      <FieldError id={`${id}-when-error`} errors={[fieldState.error]} />
-                    </Field>
-                  )}
-                />
-                {values.when === 'other' && (
-                  <TakenOtherFields
-                    id={id}
-                    control={form.control}
-                    days={days}
-                    today={today}
-                    saving={saving}
-                  />
-                )}
-                <TakenAmountField
-                  {...amountProps}
-                  className="rounded-lg border bg-card py-2 pr-2 pl-4"
-                />
-              </>
-            )}
-          </FieldGroup>
-          <DoseStrength
-            medicine={medicine}
-            takenAt={takenAt}
-            original={mode === 'edit' && dose.status === 'Taken' ? dose.record : undefined}
-          />
+          <Card className="gap-0 py-0">
+            <TakenTimeRow
+              form={form}
+              values={values}
+              open={timeOpen ?? !nowAllowed}
+              onOpenChange={setTimeOpen}
+              triggerRef={takenAtRef}
+              local={takenAt}
+              now={now}
+              scheduled={scheduled}
+              dueAt={dose.dueAt}
+              days={takenDayOptions({ today, dueAt: dose.dueAt })}
+              offset={offset}
+              saving={saving}
+            />
+            <TakenAmountField id={id} control={form.control} unit={medicine.unit} saving={saving} />
+          </Card>
+          <DoseStrength medicine={medicine} takenAt={takenAt} />
           {open && (
             <PinnedActions slot={actionsSlot}>
               {!saving && (
@@ -330,16 +199,18 @@ export function TakenForm({
                 form={id}
                 size="drawer"
                 className="w-full whitespace-normal"
-                disabled={saving || offline || reviewRequired}
+                disabled={saving || offline || reviewRequired || !takenAt}
                 aria-describedby={!saving && (problem || offline) ? `${id}-problem` : undefined}
               >
                 {saving
                   ? 'Saving...'
                   : offline
                     ? saveMessages.connectToSave
-                    : uncertain && !changedSinceSave
-                      ? labels.retry
-                      : labels.save}
+                    : !takenAt
+                      ? 'Choose when you took it'
+                      : uncertain && !changedSinceSave
+                        ? 'Try saving as taken again'
+                        : 'Save as taken'}
               </Button>
             </PinnedActions>
           )}

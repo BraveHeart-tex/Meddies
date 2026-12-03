@@ -41,10 +41,12 @@ export function takenAtLocal(
 }
 
 /**
- * The one-tap Taken times at the `now` minute, only those on a scheduled dose's allowed days.
- * Minutes, so "10 min ago" keeps the time it stood for when tapped.
+ * The one-tap Taken times at the `now` minute, only those on a scheduled dose's allowed days, and
+ * none once Now is outside them. Minutes, so "10 min ago" keeps the time it stood for when tapped.
  */
-export function quickTakenTimes(now: string, dueAt: string) {
+export function quickTakenTimes(now: string, dueAt?: string) {
+  const allowed = (local: string) => !dueAt || isTakenDateAllowed(local.slice(0, 10), dueAt)
+  if (!allowed(now)) return []
   const ago = (minutes: number) =>
     localMinute(new Date(instantOf(now).getTime() - minutes * 60_000).toISOString())
   return [
@@ -52,7 +54,7 @@ export function quickTakenTimes(now: string, dueAt: string) {
     { key: 'ago10', label: '10 min ago', local: ago(10) },
     { key: 'ago30', label: '30 min ago', local: ago(30) },
     { key: 'ago60', label: '1 hour ago', local: ago(60) },
-  ].filter(({ local }) => isTakenDateAllowed(local.slice(0, 10), dueAt))
+  ].filter(({ local }) => allowed(local))
 }
 
 /**

@@ -307,7 +307,6 @@ export function DoseActions({
         type={medicine.unit}
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
-        layout="review"
         titleRef={title}
         footer={
           actions && (
@@ -377,7 +376,6 @@ export function DoseActions({
             reviewRequired={needsReview}
             actionsSlot={actionsSlot}
             problem={editor === 'Taken' && attemptMatches('Taken') ? problem : null}
-            mode={correcting && recorded ? 'correct' : 'record'}
             restore={attempt?.outcome === 'Taken' ? attempt.form : undefined}
             // An unconfirmed attempt's own values win over any draft.
             draftKey={correcting || attempt?.outcome === 'Taken' ? null : draft.takenKey}

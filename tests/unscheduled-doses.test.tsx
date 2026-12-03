@@ -20,6 +20,7 @@ import { unscheduledKeys } from '../src/features/unscheduled-doses/queries'
 import { istanbulDate } from '../src/lib/calendar-date'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { server } from './helpers/msw-server'
+import { earlierTime, openTakenTimes, pickTakenTime } from './helpers/taken-time'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -276,6 +277,7 @@ test('Log a dose sits under the schedule with or without one and lists no past d
   await user.click(screen.getByRole('button', { name: 'Log a dose' }))
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   expect(drawer).toHaveTextContent('Not on a schedule')
+  await openTakenTimes(user, drawer)
   expect(within(drawer).getByRole('button', { name: 'Now · 10:00' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -289,19 +291,18 @@ test('Log a dose shows field errors, then saves another minute yesterday and nam
   const user = renderDetail()
   await user.click(await screen.findByRole('button', { name: 'Log a dose' }))
   await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  await user.click(screen.getByRole('button', { name: 'Other' }))
-  const days = within(screen.getByRole('group', { name: 'Taken date' })).getAllByRole('button')
+  await pickTakenTime(user, earlierTime)
+  const days = within(screen.getByRole('group', { name: 'Day' })).getAllByRole('button')
   expect(days.map((day) => [day.textContent, day.getAttribute('aria-label')])).toEqual([
     ['Fri 13 Nov', 'Friday, 13 November'],
     ['Sat 14 Nov', 'Saturday, 14 November'],
   ])
-  // A new log saves only once a day is chosen.
-  await user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  expect(await screen.findByText('Choose a date.')).toBeVisible()
-  expect(state.writes).toHaveLength(0)
-  await user.click(screen.getByRole('button', { name: 'Saturday, 14 November' }))
+  // Earlier starts on today.
+  expect(days[1]).toHaveAttribute('aria-pressed', 'true')
   await pickTime(user, '11:00')
+  await user.click(screen.getByRole('button', { name: 'Taken at 11:00 today' }))
   await user.click(screen.getByRole('button', { name: 'Save as taken' }))
+  // An error in the closed Taken at row opens it.
   expect(await screen.findByText('Choose a time that has passed.')).toBeVisible()
   expect(screen.getByRole('combobox', { name: /hour$/ })).toHaveFocus()
   expect(state.writes).toHaveLength(0)
@@ -320,6 +321,18 @@ test('Log a dose shows field errors, then saves another minute yesterday and nam
   await waitFor(() =>
     expect(screen.queryByRole('dialog', { name: 'Ibuprofen' })).not.toBeInTheDocument(),
   )
+})
+
+// Regression: a quick time needing a scheduled dose, or saving the current minute.
+test('Log a dose saves a quick time', async () => {
+  const state = api({ doses: [] })
+  const user = renderDetail()
+  await user.click(await screen.findByRole('button', { name: 'Log a dose' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  await pickTakenTime(user, '10 min ago', drawer)
+  await user.click(within(drawer).getByRole('button', { name: 'Save as taken' }))
+  expect(await screen.findByText('Ibuprofen · Taken at 09:50, 1 tablet')).toBeVisible()
+  expect(state.writes[0]).toMatchObject({ takenAt: '2026-11-14T06:50:00.000Z', quantity: 1 })
 })
 
 test('a lost response keeps the details and retries the same attempt, so one dose is saved', async () => {
@@ -391,10 +404,8 @@ test('changing an Unscheduled dose from Today saves the new intake and says so',
   )
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   expect(drawer).toHaveTextContent(/Not on a schedule · today.*Taken 09:30/)
-  expect(within(drawer).getByRole('button', { name: 'Other' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  expect(within(drawer).getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
+  await pickTakenTime(user, earlierTime, drawer)
   // A change starts on its saved day; the other choice is yesterday.
   expect(within(drawer).getByRole('button', { name: 'Saturday, 14 November' })).toHaveAttribute(
     'aria-pressed',

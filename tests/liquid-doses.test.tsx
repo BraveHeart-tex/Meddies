@@ -13,6 +13,7 @@ import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract
 import { createQueryClient } from '../src/lib/session-query-client'
 import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
+import { earlierTime, pickTakenTime } from './helpers/taken-time'
 
 // Logging Liquid doses in ml (#265): the dose drawers step by 0.1 ml, save decimals and
 // word them in ml. Catches a drawer that steps, saves or words a Liquid amount outside the
@@ -195,6 +196,7 @@ test('changing an Unscheduled Liquid dose reads "Taken at 13:10, 2.5 ml"', async
   const amount = within(drawer).getByLabelText(/^Amount/)
   expect(amount).toHaveValue('0.5')
   expect(amount).toHaveAccessibleDescription('ml')
+  await pickTakenTime(user, earlierTime, drawer)
   await pickTime(user, '13:10')
   await user.clear(amount)
   await user.paste('2.4')
