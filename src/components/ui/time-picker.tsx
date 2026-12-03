@@ -41,12 +41,13 @@ const MINUTE_VALUE = (
 )
 
 /**
- * Controlled 24-hour time from hour and minute selects. The value is '' until a half is chosen,
- * then 'HH:', ':MM' or 'HH:MM', so a half-chosen time keeps its half and stays distinguishable
- * from a complete one (check with `isTimeOfDay`). Both halves always show the value, so a reset
+ * Controlled 24-hour time from hour and minute selects. Choosing an hour fills in 00
+ * minutes unless minutes are chosen. The value is '' until a half is chosen, then ':MM' or
+ * 'HH:MM', so a time with only its minute keeps it and stays distinguishable from a complete
+ * one (check with `isTimeOfDay`). Both halves always show the value, so a reset
  * clears them. Lists open at the chosen part, or the current Istanbul hour when unchosen,
  * without selecting that fallback. `id` lands on the hour trigger for an external label;
- * `ref` focuses the first unchosen half; `onBlur` runs when focus leaves both halves and their lists.
+ * `ref` focuses the hour; `onBlur` runs when focus leaves both halves and their lists.
  */
 export function TimePicker({
   ref,
@@ -86,16 +87,12 @@ export function TimePicker({
   })
   const openingTargets = React.useRef<TimeParts>({ hour: '', minute: '' })
   const { track, onPartBlur } = useCompositeBlur(onBlur)
-  React.useImperativeHandle(
-    ref,
-    () => ({
-      focus: () => {
-        const { hour, minute } = triggers.current
-        ;(parts.hour && !parts.minute ? minute : hour)?.focus()
-      },
-    }),
-    [parts.hour, parts.minute],
-  )
+  React.useImperativeHandle(ref, () => ({ focus: () => triggers.current.hour?.focus() }), [])
+  const choose = (part: keyof TimeParts, next: string) => {
+    const chosen = { ...parts, [part]: next }
+    if (chosen.hour && !chosen.minute) chosen.minute = '00'
+    onValueChange(joinTime(chosen))
+  }
 
   // The popup wrappers carry only stable blur tracking and fixed children. Retaining them
   // avoids rebuilding their subtree on unrelated form updates; Select context stays live.
@@ -123,7 +120,7 @@ export function TimePicker({
     <Select
       items={items}
       value={parts[part] || null}
-      onValueChange={(next) => onValueChange(joinTime({ ...parts, [part]: next ?? '' }))}
+      onValueChange={(next) => choose(part, next ?? '')}
       onOpenChange={(open) => {
         if (open) {
           openingTargets.current[part] =

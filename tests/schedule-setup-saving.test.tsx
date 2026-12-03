@@ -122,16 +122,16 @@ test('every dose time needs both parts, pickers lock while saving and values sav
   await pickDate(user, '2035-06-17')
   await pickTime(user, 1, '23:45')
   await user.click(addTime())
-  await pickPart(user, hour(2), '00')
+  await pickPart(user, minute(2), '15')
   await typeQuantity(user, 2, '0.5')
 
   await user.click(save())
-  await waitFor(() => expect(minute(2)).toHaveFocus())
+  await waitFor(() => expect(hour(2)).toHaveFocus())
   expect(hour(2)).toHaveAccessibleDescription('Choose a time.')
   expect(posted).toEqual([])
   expect(onSaved).not.toHaveBeenCalled()
 
-  await pickPart(user, minute(2), '15')
+  await pickPart(user, hour(2), '00')
   expect(hour(2)).toHaveTextContent('00')
   expect(minute(2)).toHaveTextContent('15')
 

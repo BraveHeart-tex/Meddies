@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -85,12 +85,17 @@ test('Add keeps the Medications header behind the Drawer, with no Back row or Ad
   expect(screen.queryByRole('link', { name: 'Medications' })).not.toBeInTheDocument()
 })
 
+const question = () => screen.findByRole('dialog', { name: 'Discard this medication?' })
+
 test.each(dismissals)(
-  '%s discards the session draft and returns to the list',
+  '%s on a filled drawer asks, and Discard leaves the next Add empty',
   async (_, dismiss) => {
     const { user, setOpen } = openDrawer()
     await user.type(name(), 'Magnesium')
     await dismiss(user)
+    const asked = await question()
+    expect(window.location.search).toBe('?add')
+    await user.click(within(asked).getByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(window.location.search).toBe(''))
     setOpen(false)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -102,7 +107,49 @@ test.each(dismissals)(
   },
 )
 
-test('dismissing clears a failed save so the next Add starts clean', async () => {
+test('Keep editing and dismissing the question return to the entry unchanged', async () => {
+  const { user } = openDrawer()
+  await user.type(name(), 'Magnesium')
+  for (const keep of [
+    async () => user.click(within(await question()).getByRole('button', { name: 'Keep editing' })),
+    () => user.keyboard('{Escape}'),
+  ]) {
+    await user.click(close())
+    await question()
+    await keep()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Discard this medication?' }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(window.location.search).toBe('?add')
+    expect(name()).toHaveValue('Magnesium')
+  }
+})
+
+test('an empty drawer closes at once, also after an entry is cleared', async () => {
+  const { user } = openDrawer()
+  await user.type(name(), 'M')
+  await user.clear(name())
+  await user.click(close())
+  await waitFor(() => expect(window.location.search).toBe(''))
+  expect(screen.queryByText('Discard this medication?')).not.toBeInTheDocument()
+})
+
+test('Back while the question is open keeps the entry and leaves the next Add unasked', async () => {
+  const { user, setOpen } = openDrawer()
+  await user.type(name(), 'Magnesium')
+  await user.click(close())
+  await question()
+  setOpen(false)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  setOpen(true)
+  expect(await screen.findByRole('dialog', { name: 'Add medication' })).toBeVisible()
+  expect(screen.queryByText('Discard this medication?')).not.toBeInTheDocument()
+  expect(name()).toHaveValue('Magnesium')
+})
+
+test('Discard clears a failed save so the next Add starts clean', async () => {
   server.use(
     http.post('/api/medicines', () => HttpResponse.json({ error: 'conflict' }, { status: 409 })),
   )
@@ -113,6 +160,7 @@ test('dismissing clears a failed save so the next Add starts clean', async () =>
   await user.click(screen.getByRole('button', { name: 'Save medication' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('A different version')
   await user.click(close())
+  await user.click(within(await question()).getByRole('button', { name: 'Discard' }))
   setOpen(false)
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   setOpen(true)
