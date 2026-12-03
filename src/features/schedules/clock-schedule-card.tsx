@@ -5,6 +5,7 @@ import { formatShortDay } from '@/lib/calendar-date'
 import { quantityLabel, type MedicineType } from '@/lib/quantity-policy'
 import { nextClockDose } from './clock-preview'
 import { istanbulDate, type DailySchedule } from './contract'
+import { nextDoseLabel } from './interval-dose-list'
 import { endedOn, pausedOn } from './last-day'
 import { weekdaySummary } from './weekdays'
 
@@ -74,7 +75,8 @@ type ClockSchedule = Pick<DailySchedule, 'weekdays' | 'times' | 'startDate'> &
 
 /**
  * A running Clock schedule's next dose, "Next at 20:00 · 2.5 ml", bold with the clock icon
- * (238·A3). Nothing before its start day, while paused, once Ended or with no dose left.
+ * (238·A3), naming the day when it isn't today. Nothing before its start day, while paused,
+ * once Ended or with no dose left.
  */
 export function NextClockDoseLine({
   schedule,
@@ -87,10 +89,11 @@ export function NextClockDoseLine({
 }) {
   const dose = nextClockDose({ endDate: null, stoppedAt: null, pausedAt: null, ...schedule }, now)
   if (!dose) return null
+  const next = nextDoseLabel(dose.instant, istanbulDate(new Date(now)))
   return (
     <p className="flex items-center gap-1.5 text-body-sm font-extrabold text-foreground [&>svg]:size-4">
       <Clock3 aria-hidden="true" />
-      {`Next at ${dose.time} · ${quantityLabel(dose.quantity, unit)}`}
+      {`${next} · ${quantityLabel(dose.quantity, unit)}`}
     </p>
   )
 }
