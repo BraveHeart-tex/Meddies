@@ -27,7 +27,10 @@ test('reload at Add opens the Drawer and Back closes it', async ({ page, app }) 
 })
 
 // Allowed reason: real pointer gestures.
-test('a swipe discards the draft and is refused while saving', async ({ page, app }) => {
+test('a swipe asks before discarding the draft and is refused while saving', async ({
+  page,
+  app,
+}) => {
   await page.goto('/medications')
   await expect(page.getByRole('heading', { name: 'No medications yet' })).toBeVisible()
   await addLink(page).click()
@@ -39,8 +42,12 @@ test('a swipe discards the draft and is refused while saving', async ({ page, ap
     await expect(name(page)).toHaveValue('Magnesium')
   })
 
-  await test.step('a full swipe dismisses and discards', async () => {
+  await test.step('a full swipe asks, and Discard closes and empties the Drawer', async () => {
     await dragHandle(page, 500)
+    const question = page.getByRole('dialog', { name: 'Discard this medication?' })
+    await expect(question).toBeVisible()
+    await expect(page).toHaveURL(`${app.origin}/medications?add`)
+    await question.getByRole('button', { name: 'Discard', exact: true }).click()
     await expect(drawer(page)).toHaveCount(0)
     await expect(page).toHaveURL(`${app.origin}/medications`)
     await addLink(page).click()
