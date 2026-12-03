@@ -5,8 +5,9 @@ import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './con
 import { DoseStatusBadge } from './dose-status-badge'
 
 /**
- * A recorded dose's review status (515·A1): the status badge, then "Scheduled 08:00 today" or
- * "Scheduled 22:30 on Thu 5 Nov". A save in flight or unconfirmed takes the badge's slot.
+ * A scheduled dose's status in its drawer (515·A1): the status badge, then "Scheduled 08:00 today" or
+ * "Scheduled 22:30 on Thu 5 Nov". A save in flight or unconfirmed takes the badge's slot;
+ * a dose that isn't due yet has no badge.
  */
 export function DoseStatusLine({
   dose,
@@ -32,7 +33,9 @@ export function DoseStatusLine({
       : undefined
   return (
     <div className="-mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-body-sm font-bold text-muted-foreground">
-      <DoseStatusBadge status={dose.status} pending={pending} />
+      {(pending || dose.status !== 'Upcoming') && (
+        <DoseStatusBadge status={dose.status} pending={pending} />
+      )}
       <span>
         Scheduled{' '}
         <time dateTime={dose.dueAt} className="font-extrabold text-foreground">

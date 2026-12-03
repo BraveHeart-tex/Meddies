@@ -124,8 +124,8 @@ Both versions use a title only.
 
 ## Snooze wording
 
-The dose drawer offers "Snooze 40 min" beside "Cancel". While saving it reads
-"Snoozing...". Only server confirmation adds the status "Reminder at {time}", or
+While it asks "What happened?", the dose drawer offers "Snooze 40 min" under
+"Choose what happened". While saving it reads "Snoozing...". Only server confirmation adds the status "Reminder at {time}", or
 "No reminder" / "{time} is in quiet hours." Snooze never creates a Toast or implies intake
 or guaranteed delivery.
 

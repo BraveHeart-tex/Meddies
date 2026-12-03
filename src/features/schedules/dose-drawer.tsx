@@ -24,6 +24,7 @@ export function DoseDrawer({
   title,
   description,
   layout = 'record',
+  titleRef: givenTitleRef,
   initialFocus,
   finalFocus,
   onClose,
@@ -36,8 +37,10 @@ export function DoseDrawer({
   type: MedicineType
   title: string
   description: string
-  /** A recorded dose's review puts the Type tile, title and Close on one row (515·A1). */
+  /** A scheduled dose's drawer puts the Type tile, title and Close on one row (515·A1). */
   layout?: 'record' | 'review'
+  /** Lets the caller move focus to the title. */
+  titleRef?: RefObject<HTMLHeadingElement | null>
   /** Replaces the title as the open target when it returns an element. */
   initialFocus?: () => HTMLElement | null
   finalFocus?: RefObject<HTMLElement | null>
@@ -46,7 +49,8 @@ export function DoseDrawer({
   footer?: ReactNode
 }) {
   // The title takes focus on open, so nothing is chosen for her.
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const ownTitleRef = useRef<HTMLHeadingElement>(null)
+  const titleRef = givenTitleRef ?? ownTitleRef
   return (
     <Drawer
       open={open}

@@ -26,7 +26,7 @@ export const snoozeRejectionCopy: Record<SnoozeRejection, string> = {
 export const snoozeNeedsReview = (reason: SnoozeRejection | undefined) =>
   !!reason && ['logged', 'paused', 'superseded', 'notDue', 'notFound'].includes(reason)
 
-/** Approved 382·C2/C3: a status below the scheduled chip, never an intake receipt. */
+/** Approved 382·C2/C3: a status below the status line, never an intake receipt. */
 export function SnoozeResultLine({ snooze }: { snooze: NonNullable<DoseOccurrence['snooze']> }) {
   const quiet = snooze.outcome === 'quietHours'
   return (
@@ -117,7 +117,7 @@ export function SnoozeButton({ state, context }: { state: State; context: string
     <Button
       type="button"
       variant="outline"
-      className="min-w-0"
+      className="w-full"
       disabled={state.offline || state.attempt?.pending}
       aria-label={`${verb} dose for ${context}, 40 min`}
       onClick={() => void state.submit()}
