@@ -15,33 +15,41 @@ export function medicineForDose(medicine: Medicine, snapshot: StrengthSnapshot):
 }
 
 /** Server order is effective time, then revision sequence. Retain input order for equal instants. */
-export function strengthAt(medicine: Medicine, instant: string) {
+function strengthAt(medicine: Medicine, instant: string) {
   return medicine.strengthRevisions
     ?.filter((period) => Date.parse(period.effectiveAt) <= Date.parse(instant))
     .at(-1)
 }
 
-/** A correction keeping its saved minute keeps its exact instant and saved period, including
- * equality with a later Strength change. A changed time resolves through the current periods.
+/** The strength a dose will save, shown only when its Taken time changes it (#275): from the period
+ * now in effect for a new dose, or from the one saved with a recorded dose. A correction keeping its
+ * saved minute keeps its saved period, so it never shows.
  */
 export function DoseStrength({
   medicine,
   takenAt,
-  original,
+  saved,
 }: {
   medicine: Medicine
   takenAt: string | null
-  original?: StrengthSnapshot & { takenAt: string }
+  /** A recorded dose's snapshot; a Skipped dose has no Taken time. */
+  saved?: StrengthSnapshot & { takenAt?: string }
 }) {
-  if (!takenAt || !medicine.strengthRevisions) return null
-  const keeping = original?.strengthRevisionId && localMinute(original.takenAt) === takenAt
-  const period = keeping ? original : strengthAt(medicine, instantOf(takenAt).toISOString())
-  if (!period) return null
+  if (!takenAt || (saved?.takenAt && localMinute(saved.takenAt) === takenAt)) return null
+  const period = strengthAt(medicine, instantOf(takenAt).toISOString())
+  const savedPeriodId =
+    saved?.strengthRevisionId ?? (saved?.takenAt && strengthAt(medicine, saved.takenAt)?.id)
+  if (!period || period.id === (savedPeriodId ?? medicine.currentStrengthRevisionId)) return null
   return (
     <p role="status" className="text-body-sm text-muted-foreground">
-      This dose will use{' '}
-      <strong className="text-foreground">{period.strength ?? 'No strength entered'}</strong>, based
-      on the time taken.
+      {period.strength ? (
+        <>
+          This dose will use <strong className="text-foreground">{period.strength}</strong>, based
+          on the time taken.
+        </>
+      ) : (
+        'This dose will be saved without a strength, based on the time taken.'
+      )}
     </p>
   )
 }

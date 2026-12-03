@@ -142,7 +142,9 @@ See **Detail correction**, **Strength change** and **Archived medicine** (GLOSSA
   latest Taken time already recorded for that Medicine, so no recorded dose changes strength.
   Later doses use the new strength.
 - When a late Taken time falls under a different strength revision than the one now in effect,
-  the record drawer shows the strength that will be saved before the user saves.
+  the record drawer shows the strength that will be saved before the user saves. Changing a
+  recorded dose compares with the revision saved with that dose instead, so an unchanged Taken
+  time never shows it.
 - Archiving a Medicine stops its schedule at its Edit time and cancels its unsent dose and refill
   reminders. Every dose, outcome and detail stays in History and export, and stock is
   unchanged. Unarchiving restores the Medicine without restarting anything; schedules restart only

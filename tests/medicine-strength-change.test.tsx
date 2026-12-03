@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import type { ComponentProps, ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import { medicineKeys, useMedicines } from '../src/features/medicines/queries'
 import { MedicineRecordForm } from '../src/features/medicines/medicine-record-form'
@@ -10,6 +11,9 @@ import { writeSessionDraft } from '../src/lib/session-drafts'
 import { medicineRecordKey } from '../src/features/medicines/use-medicine-record-save'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
+import { DoseActions } from '../src/features/schedules/dose-actions'
+import { TakenForm } from '../src/features/schedules/taken-form'
+import { UnscheduledDoseForm } from '../src/features/unscheduled-doses/unscheduled-dose-form'
 import { server } from './helpers/msw-server'
 import { nowTime, pickTakenTime } from './helpers/taken-time'
 import { medicine, open } from './helpers/medicine-record'
@@ -23,89 +27,169 @@ test('strength change starts with explicit blank date/time and focuses its first
   expect(screen.getByText('Choose a date.')).toBeVisible()
 })
 
-test('scheduled Taken disclosure follows chosen time and keeps a saved equality snapshot', async () => {
-  const client = createQueryClient()
-  const { TakenForm } = await import('../src/features/schedules/taken-form')
-  const record = {
+/** 200 mg until 09:00 today, then 400 mg; the clock reads 10:00. */
+const changedToday = withPeriods('200 mg', '400 mg')
+function withPeriods(earlier: string | null, current: string | null): MedicineRecord {
+  const [first, second] = medicine.strengthRevisions
+  return {
     ...medicine,
-    strengthRevisions: medicine.strengthRevisions.map((r, i) =>
-      i === 1 ? { ...r, effectiveAt: '2026-11-15T06:00:00.000Z' } : r,
-    ),
+    strength: current,
+    strengthRevisions: [
+      { ...first, strength: earlier },
+      { ...second, strength: current, effectiveAt: '2026-11-15T06:00:00.000Z' },
+    ],
   }
+}
+const scheduledDose = {
+  id: 'dose',
+  scheduleId: medicine.id,
+  medicineId: medicine.id,
+  dueAt: '2026-11-15T05:00:00.000Z',
+  quantity: 1,
+}
+const earlierPeriod = {
+  strengthRevisionId: medicine.strengthRevisions[0].id,
+  strength: '200 mg',
+  medicineLabel: medicine.label,
+  unit: medicine.unit,
+}
+
+function openDose(children: ReactNode) {
   render(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={createQueryClient()}>
       <SchedulingClockProvider serverNow="2026-11-15T07:00:00.000Z">
-        <TakenForm
-          medicine={record}
-          dose={{
-            id: 'dose',
-            scheduleId: medicine.id,
-            medicineId: medicine.id,
-            dueAt: '2026-11-15T05:00:00.000Z',
-            quantity: 1,
-            status: 'Due now',
-          }}
-          open
-          saving={false}
-          problem={null}
-          onOpen={vi.fn()}
-          onSubmit={vi.fn()}
-        />
+        {children}
       </SchedulingClockProvider>
     </QueryClientProvider>,
   )
-  const user = userEvent.setup()
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'This dose will use 400 mg, based on the time taken.',
+  return userEvent.setup()
+}
+const openScheduled = (record: MedicineRecord, skipped = false) =>
+  openDose(
+    <TakenForm
+      medicine={record}
+      dose={
+        skipped
+          ? {
+              ...scheduledDose,
+              status: 'Skipped',
+              record: {
+                ...earlierPeriod,
+                outcome: 'Skipped',
+                scheduleId: scheduledDose.scheduleId,
+                dueAt: scheduledDose.dueAt,
+                recordedAt: scheduledDose.dueAt,
+              },
+            }
+          : { ...scheduledDose, status: 'Due now' }
+      }
+      open
+      saving={false}
+      problem={null}
+      onOpen={vi.fn()}
+      onSubmit={vi.fn()}
+    />,
   )
+function openUnscheduled(
+  record: MedicineRecord,
+  props: Partial<ComponentProps<typeof UnscheduledDoseForm>> = {},
+) {
+  const onSubmit = vi.fn()
+  const user = openDose(
+    <UnscheduledDoseForm
+      medicine={record}
+      defaults={{ when: 'other', date: '2026-11-14', time: '08:00', quantity: '1' }}
+      saving={false}
+      problem={null}
+      conflict={false}
+      labels={{ save: 'Save changes', retry: 'Retry save' }}
+      draftKey={null}
+      onSubmit={onSubmit}
+      {...props}
+    />,
+  )
+  return { user, onSubmit }
+}
+const strengthLine = () => screen.queryByText(/based on the time taken\.$/)
+
+test('scheduled Taken disclosure shows only for a Taken time in an earlier Strength period', async () => {
+  const user = openScheduled(changedToday)
+  expect(strengthLine()).not.toBeInTheDocument()
   await pickTakenTime(user, 'At 08:00')
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'This dose will use 200 mg, based on the time taken.',
-  )
+  expect(strengthLine()).toHaveTextContent('This dose will use 200 mg, based on the time taken.')
   expect(screen.getByText(/Same as scheduled/)).toBeVisible()
+  await pickTakenTime(user, nowTime)
+  expect(strengthLine()).not.toBeInTheDocument()
 })
 
-test('Unscheduled disclosure updates from an earlier period to Now before saving', async () => {
-  const client = createQueryClient()
-  const { UnscheduledDoseForm } =
-    await import('../src/features/unscheduled-doses/unscheduled-dose-form')
-  const record = {
-    ...medicine,
-    strengthRevisions: medicine.strengthRevisions.map((r, i) =>
-      i === 1 ? { ...r, effectiveAt: '2026-11-15T06:00:00.000Z' } : r,
-    ),
-  }
-  const onSubmit = vi.fn()
-  render(
-    <QueryClientProvider client={client}>
-      <SchedulingClockProvider serverNow="2026-11-15T07:00:00.000Z">
-        <UnscheduledDoseForm
-          medicine={record}
-          defaults={{ when: 'other', date: '2026-11-14', time: '08:00', quantity: '1' }}
-          saving={false}
-          problem={null}
-          conflict={false}
-          labels={{ save: 'Save changes', retry: 'Retry save' }}
-          draftKey={null}
-          onSubmit={onSubmit}
-        />
-      </SchedulingClockProvider>
-    </QueryClientProvider>,
-  )
-  const user = userEvent.setup()
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'This dose will use 200 mg, based on the time taken.',
-  )
+test('changing Skipped to Taken compares with the Strength period saved with the dose', async () => {
+  const user = openScheduled(changedToday, true)
+  expect(strengthLine()).toHaveTextContent('This dose will use 400 mg, based on the time taken.')
+  await pickTakenTime(user, 'At 08:00')
+  expect(strengthLine()).not.toBeInTheDocument()
+})
+
+test('Unscheduled disclosure hides when an earlier Taken time changes to Now before saving', async () => {
+  const { user, onSubmit } = openUnscheduled(changedToday)
+  expect(strengthLine()).toHaveTextContent('This dose will use 200 mg, based on the time taken.')
   await pickTakenTime(user, nowTime)
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'This dose will use 400 mg, based on the time taken.',
-  )
+  expect(strengthLine()).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   await waitFor(() =>
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ takenAt: '2026-11-15T07:00:00.000Z' }),
       expect.anything(),
     ),
+  )
+})
+
+test('changing an Unscheduled dose shows its strength only after the Taken time changes period', async () => {
+  const { user } = openUnscheduled(changedToday, {
+    original: { ...earlierPeriod, local: '2026-11-14T08:00', instant: '2026-11-14T05:00:42.123Z' },
+  })
+  expect(strengthLine()).not.toBeInTheDocument()
+  await pickTakenTime(user, nowTime)
+  expect(strengthLine()).toHaveTextContent('This dose will use 400 mg, based on the time taken.')
+})
+
+test.each([
+  [
+    'scheduled drawer',
+    async () => pickTakenTime(openScheduled(withPeriods(null, '400 mg')), 'At 08:00'),
+  ],
+  ['Unscheduled drawer', async () => void openUnscheduled(withPeriods(null, '400 mg'))],
+  [
+    'Taken at panel',
+    async () => {
+      const user = openDose(
+        <DoseActions
+          medicine={withPeriods('200 mg', null)}
+          dose={{
+            ...scheduledDose,
+            status: 'Taken',
+            record: {
+              ...earlierPeriod,
+              outcome: 'Taken',
+              scheduleId: scheduledDose.scheduleId,
+              dueAt: scheduledDose.dueAt,
+              takenAt: scheduledDose.dueAt,
+              quantity: 1,
+              revision: 1,
+            },
+          }}
+          todayDate="2026-11-15"
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))
+      await user.click(screen.getByRole('button', { name: /^Taken at/ }))
+      expect(strengthLine()).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: nowTime }))
+    },
+  ],
+])('a Strength period with no strength says so in the %s', async (_, choose) => {
+  await choose()
+  expect(strengthLine()).toHaveTextContent(
+    'This dose will be saved without a strength, based on the time taken.',
   )
 })
 

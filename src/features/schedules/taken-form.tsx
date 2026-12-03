@@ -182,7 +182,11 @@ export function TakenForm({
             />
             <TakenAmountField id={id} control={form.control} unit={medicine.unit} saving={saving} />
           </Card>
-          <DoseStrength medicine={medicine} takenAt={takenAt} />
+          <DoseStrength
+            medicine={medicine}
+            takenAt={takenAt}
+            saved={dose.status === 'Taken' || dose.status === 'Skipped' ? dose.record : undefined}
+          />
           {open && (
             <PinnedActions slot={actionsSlot}>
               {!saving && (
