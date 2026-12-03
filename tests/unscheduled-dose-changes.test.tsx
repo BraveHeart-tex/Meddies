@@ -1,0 +1,139 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { HistoryDay } from '../src/features/schedules/history-day'
+import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
+import { unscheduledKeys } from '../src/features/unscheduled-doses/queries'
+import { earlierTime, pickTakenTime } from './helpers/taken-time'
+import {
+  setUpUnscheduledDoses,
+  now,
+  TODAY,
+  magnesium,
+  ibuprofen,
+  dose,
+  morningIbuprofen,
+  api,
+  client,
+  renderToday,
+  rows,
+  pickTime,
+} from './helpers/unscheduled-doses'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
+
+setUpUnscheduledDoses()
+
+test('changing an Unscheduled dose from Today saves the new intake and says so', async () => {
+  const state = api()
+  const user = renderToday()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
+    }),
+  )
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  expect(drawer).toHaveTextContent(/Not on a schedule · today.*Taken 09:30/)
+  expect(within(drawer).getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
+  await pickTakenTime(user, earlierTime, drawer)
+  // A change starts on its saved day; the other choice is yesterday.
+  expect(within(drawer).getByRole('button', { name: 'Saturday, 14 November' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(within(drawer).getByRole('button', { name: 'Friday, 13 November' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
+  await pickTime(user, '09:15')
+  await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Ibuprofen · Taken at 09:15, 1 tablet')).toBeVisible()
+  expect(state.writes[0]).toMatchObject({
+    doseId: morningIbuprofen.id,
+    expectedRevision: 0,
+    removed: false,
+    takenAt: '2026-11-14T06:15:00.000Z',
+    quantity: 1,
+  })
+  await waitFor(async () => expect((await rows())[2]).toMatch(/^09:15.*Ibuprofen/))
+})
+
+// Regression: the closed Taken at row hid why an older Unscheduled dose can't be changed.
+test("changing an Unscheduled dose from before yesterday opens Taken at and says it can't", async () => {
+  const state = api()
+  const date = '2026-11-11'
+  client.setQueryData(unscheduledKeys.day(date), [dose(5, '2026-11-11T06:30:00.000Z')])
+  render(
+    <QueryClientProvider client={client}>
+      <SchedulingClockProvider serverNow={now}>
+        <HistoryDay
+          date={date}
+          today={TODAY}
+          result={{ status: 'loaded', doses: [], medicines: [magnesium, ibuprofen] }}
+        />
+      </SchedulingClockProvider>
+    </QueryClientProvider>,
+  )
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: /^Review dose for Ibuprofen/ }))
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  const row = within(drawer).getByRole('button', { name: 'Taken at 09:30 on Wed 11 Nov' })
+  expect(row).toHaveAttribute('aria-expanded', 'false')
+  await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+  expect(await within(drawer).findByText('Choose today or yesterday.')).toBeVisible()
+  expect(row).toHaveAttribute('aria-expanded', 'true')
+  expect(within(drawer).getByRole('button', { name: 'Remove dose' })).toBeEnabled()
+  expect(state.writes).toHaveLength(0)
+})
+
+// Catches an amount-only change reading as a change of time (#283 F16).
+test('changing only the amount of an Unscheduled dose names the new amount', async () => {
+  api()
+  const user = renderToday()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
+    }),
+  )
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  const amount = within(drawer).getByLabelText(/^Amount/)
+  await user.clear(amount)
+  await user.type(amount, '2')
+  await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText('Ibuprofen 09:30 · now 2 tablets')).toBeVisible()
+})
+
+test('Remove dose asks first, then the dose leaves Today with its Toast', async () => {
+  const state = api()
+  const user = renderToday()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
+    }),
+  )
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
+  expect(drawer).toHaveTextContent('Remove this dose?1 tablet at 09:30 leaves Today and History.')
+  await user.click(within(drawer).getByRole('button', { name: 'Keep dose' }))
+  expect(within(drawer).getByRole('button', { name: 'Save changes' })).toBeVisible()
+  expect(state.writes).toHaveLength(0)
+  await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
+  await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
+  expect(await screen.findByText('Ibuprofen 09:30 · dose removed')).toBeVisible()
+  expect(state.writes[0]).toEqual(
+    expect.objectContaining({ doseId: morningIbuprofen.id, expectedRevision: 0, removed: true }),
+  )
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: /^Review dose for Ibuprofen/ }),
+    ).not.toBeInTheDocument(),
+  )
+  expect(screen.getByRole('heading', { name: 'Logged · 1' })).toBeVisible()
+  // The row and its drawer are gone, so focus lands on Today's heading.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Your doses' })).toHaveFocus())
+})

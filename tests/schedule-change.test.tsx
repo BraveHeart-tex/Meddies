@@ -1,19 +1,38 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { Medicine } from '../src/features/medicines/contract'
+import { HttpResponse } from 'msw'
+import { describe, expect, test, vi } from 'vitest'
 import { ALL_WEEKDAYS } from '../src/features/schedules/weekdays'
 import type { DailySchedule } from '../src/features/schedules/contract'
-import { scheduleToday } from '../src/features/schedules/occurrences'
-import { scheduleChangeDefaults } from '../src/features/schedules/schedule-form-schema'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
 import { confirmScheduleSaved } from '../src/features/schedules/medication-confirmations'
-import { Toaster } from '../src/components/ui/toast'
-import { createQueryClient } from '../src/lib/session-query-client'
-import { server } from './helpers/msw-server'
-import { seedScheduleDraft } from './helpers/schedule-draft'
+import {
+  setUpScheduleChange,
+  initialNow,
+  magnesium,
+  syrup,
+  drops,
+  setupSearch,
+  detailSearch,
+  clockVersion,
+  intervalVersion,
+  api,
+  panel,
+  openChange,
+  saveChanges,
+  doseLines,
+  addTime,
+  seedAddedTime,
+  renderDetail,
+} from './helpers/schedule-change'
+import {
+  button,
+  everyRow,
+  startsRow,
+  takeRow,
+  sheet,
+  pickPart,
+  chooseHours,
+  chooseFirstTime,
+} from './helpers/schedule-sheets'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -21,204 +40,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
-// 10:00 on Monday 9 November in Istanbul, the worked example in #215.
-const initialNow = '2026-11-09T07:00:00.000Z'
-const magnesium: Medicine = {
-  id: '00000000-0000-4000-8000-000000000001',
-  label: 'Magnesium',
-  strength: '400 mg',
-  unit: 'tablet',
-}
-/** Magnesium's record as a Liquid, for the ml rules (#265). */
-const syrup: Medicine = {
-  ...magnesium,
-  label: 'Amoxicillin',
-  strength: '250 mg/5 ml',
-  unit: 'liquid',
-}
-/** Magnesium's record as Drops, for whole drops (#265). */
-const drops: Medicine = {
-  ...magnesium,
-  label: 'Eye drops',
-  strength: '0.5%',
-  unit: 'drops',
-}
-const setupSearch = `?schedule=${magnesium.id}`
-const detailSearch = `?medicine=${magnesium.id}`
-
-/** Every day at 08:00 and 20:00 since Mon 2 Nov (215·A2). */
-const clockVersion: DailySchedule = {
-  id: '00000000-0000-4000-8000-0000000000a1',
-  medicineId: magnesium.id,
-  startDate: '2026-11-02',
-  times: [
-    { time: '08:00', quantity: 1 },
-    { time: '20:00', quantity: 1 },
-  ],
-  weekdays: [...ALL_WEEKDAYS],
-  endDate: null,
-  intervalHours: null,
-  confirmedAt: '2026-11-01T18:00:00.000Z',
-}
-/** Every 8 hours from Mon 2 Nov at 08:00 (215·A4). */
-const intervalVersion: DailySchedule = {
-  ...clockVersion,
-  times: [{ time: '08:00', quantity: 1 }],
-  intervalHours: 8,
-}
-
-let client: QueryClient
-beforeEach(() => {
-  client = createQueryClient()
-  window.history.replaceState(null, '', `/medications${setupSearch}`)
-})
-afterEach(() => {
-  client.clear()
-  vi.restoreAllMocks()
-})
-
-type Respond = (
-  payload: Record<string, unknown>,
-) => Response | undefined | Promise<Response | undefined>
-
-/** The Worker's edit rules in miniature: the successor starts at the Edit time. */
-function api(initial: DailySchedule[], respond?: Respond, medicine: Medicine = magnesium) {
-  let schedules = initial
-  const edits: Record<string, unknown>[] = []
-  server.use(
-    http.get('/api/medicines', () => HttpResponse.json({ medicines: [medicine] })),
-    http.get('/api/schedules', () =>
-      HttpResponse.json({
-        schedules: schedules.filter((item) => !item.replacedAt),
-        earlierSchedules: schedules.filter((item) => item.replacedAt),
-        records: [],
-        today: scheduleToday(schedules, new Date(initialNow), []),
-      }),
-    ),
-    http.post('/api/schedules/edit', async ({ request }) => {
-      const payload = (await request.json()) as Record<string, unknown>
-      edits.push(payload)
-      const response = await respond?.(payload)
-      if (response) return response
-      const parent = schedules.find((item) => item.id === payload.basedOnId) as DailySchedule
-      const interval = payload.intervalHours != null
-      const version = {
-        id: payload.id,
-        medicineId: parent.medicineId,
-        startDate: interval ? (payload.anchorDate ?? parent.startDate) : '2026-11-09',
-        times: payload.times,
-        weekdays: interval ? [...ALL_WEEKDAYS] : payload.weekdays,
-        endDate: payload.endDate,
-        intervalHours: payload.intervalHours,
-        confirmedAt: initialNow,
-        basedOnId: parent.id,
-        replacedAt: null,
-      } as DailySchedule
-      schedules = [
-        ...schedules.map((item) =>
-          item.id === parent.id ? { ...item, replacedAt: initialNow } : item,
-        ),
-        version,
-      ]
-      return HttpResponse.json({ schedules: [version] })
-    }),
-  )
-  return { edits }
-}
-
-function panel(mode: 'setup' | 'detail', onSaved = vi.fn(), manage = false) {
-  return (
-    <QueryClientProvider client={client}>
-      <Toaster>
-        <SchedulePanel
-          mode={mode}
-          initialMedicineId={magnesium.id}
-          initialNow={initialNow}
-          onScheduleSaved={onSaved}
-          manage={manage}
-        />
-      </Toaster>
-    </QueryClientProvider>
-  )
-}
-
-type User = ReturnType<typeof userEvent.setup>
-
-async function openChange() {
-  const onSaved = vi.fn()
-  const view = render(panel('setup', onSaved))
-  await screen.findByRole('button', { name: 'Save changes' })
-  return { ...view, user: userEvent.setup(), onSaved }
-}
-
-const button = (name: string | RegExp) => screen.getByRole('button', { name })
-const saveChanges = () => button(/^Save changes$/)
-const everyRow = () => button(/^Every:/)
-const startsRow = () => button(/^Starts:/)
-const takeRow = () => button(/^Amount:/)
-const sheet = (name: string) => screen.findByRole('dialog', { name })
-const preview = () => screen.getByRole('region', { name: 'Next 3 doses after 10:00' })
-const doseLines = () =>
-  within(preview())
-    .getAllByRole('listitem')
-    .map((item) => item.textContent)
-
-async function sheetClosed(name: string) {
-  await waitFor(() => expect(screen.queryByRole('dialog', { name })).not.toBeInTheDocument())
-}
-
-async function pickPart(user: User, name: string, value: string) {
-  await user.click(screen.getByRole('combobox', { name }))
-  await user.click(await screen.findByRole('option', { name: value }))
-  await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
-}
-
-async function addTime(user: User, time: string) {
-  const [hour, minute] = time.split(':')
-  await user.click(button('Add another time'))
-  const row = screen.getAllByRole('combobox', { name: /^Time \d+ hour$/ }).length
-  await pickPart(user, `Time ${row} hour`, hour)
-  await pickPart(user, `Time ${row} minute`, minute)
-}
-
-function seedAddedTime(current: DailySchedule) {
-  const defaults = scheduleChangeDefaults(current, magnesium.unit, '2026-11-09')
-  seedScheduleDraft(
-    client,
-    magnesium.id,
-    {
-      kind: 'times',
-      values: { ...defaults, times: [...defaults.times, { time: '14:00', quantity: '1' }] },
-    },
-    current,
-  )
-}
-
-async function chooseHours(user: User, label: string) {
-  await user.click(everyRow())
-  const dialog = await sheet('Every')
-  await user.click(within(dialog).getByRole('button', { name: label }))
-  await user.click(within(dialog).getByRole('button', { name: 'Done' }))
-  await sheetClosed('Every')
-}
-
-async function chooseFirstTime(user: User, time: string) {
-  const [hour, minute] = time.split(':')
-  await user.click(startsRow())
-  const dialog = await sheet('Starts')
-  await pickPart(user, 'First time hour', hour)
-  await pickPart(user, 'First time minute', minute)
-  await user.click(within(dialog).getByRole('button', { name: 'Done' }))
-  await sheetClosed('Starts')
-}
+setUpScheduleChange()
 
 describe('Medication detail', () => {
-  function renderDetail(schedules: DailySchedule[]) {
-    window.history.replaceState(null, '', `/medications${detailSearch}`)
-    api(schedules)
-    render(panel('detail'))
-  }
-
   test('215·A1 offers Change schedule on Manage (403·B14)', async () => {
     window.history.replaceState(null, '', `/medications${detailSearch}&manage`)
     api([clockVersion])
@@ -554,197 +378,5 @@ describe('recovery', () => {
     await user.click(button('Cancel'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(window.location.search).toBe(detailSearch)
-  })
-})
-
-describe('the Last day', () => {
-  const lastDayField = () => button(/^Last day, /)
-  const lastDayRow = () => button(/^Last day:/)
-  const toTuesday = (version: DailySchedule): DailySchedule => ({
-    ...version,
-    endDate: '2026-11-10',
-  })
-
-  async function pickLastDay(user: User, date: string) {
-    await user.click(lastDayField())
-    const calendar = await screen.findByRole('dialog', { name: 'Last day' })
-    await user.click(calendar.querySelector(`button[data-day="${date}"]`)!)
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Last day' })).not.toBeInTheDocument(),
-    )
-  }
-
-  test('227·A7, A8 set times prefills it, and moving it saves with a shorter preview', async () => {
-    const { edits } = api([toTuesday(clockVersion)])
-    const { user, onSaved } = await openChange()
-    expect(lastDayField()).toHaveAccessibleName(/Tue 10 Nov$/)
-    expect(preview()).toHaveTextContent('No doses after Tue 10 Nov.')
-    expect(doseLines()).toEqual(['20:00Today', '08:00Tue 10 Nov', '20:00Tue 10 Nov'])
-    expect(saveChanges()).toBeDisabled()
-    await pickLastDay(user, '2026-11-09')
-    const shorter = screen.getByRole('region', { name: 'Next dose after 10:00' })
-    expect(
-      within(shorter)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['20:00Today'])
-    expect(shorter).toHaveTextContent('No doses after Mon 9 Nov.')
-    await user.click(saveChanges())
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(edits[0]).toMatchObject({ endDate: '2026-11-09', times: clockVersion.times })
-  })
-
-  test('227·A9 set times removes it, and moving it back disables Save changes again', async () => {
-    const { edits } = api([toTuesday(clockVersion)])
-    const { user, onSaved } = await openChange()
-    await user.click(button('Remove last day'))
-    expect(lastDayField()).toHaveAccessibleName('Last day, not set')
-    expect(screen.queryByText(/^No doses after/)).not.toBeInTheDocument()
-    expect(saveChanges()).toBeEnabled()
-    await pickLastDay(user, '2026-11-10')
-    expect(saveChanges()).toBeDisabled()
-    await user.click(button('Remove last day'))
-    await user.click(saveChanges())
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(edits[0].endDate).toBeNull()
-  })
-
-  test('227·A10 to A12 every few hours prefills the row and No last day removes it', async () => {
-    const { edits } = api([toTuesday(intervalVersion)])
-    const { user, onSaved } = await openChange()
-    expect(lastDayRow()).toHaveAccessibleName('Last day: Tue 10 Nov')
-    expect(preview()).toHaveTextContent('No doses after Tue 10 Nov.')
-    expect(saveChanges()).toBeDisabled()
-    await user.click(lastDayRow())
-    const dialog = await sheet('Last day')
-    await user.click(within(dialog).getByRole('button', { name: 'No last day' }))
-    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
-    await sheetClosed('Last day')
-    expect(lastDayRow()).toHaveAccessibleName('Last day: None')
-    await user.click(saveChanges())
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(edits[0]).toMatchObject({ endDate: null, intervalHours: 8 })
-    expect(edits[0]).not.toHaveProperty('anchorDate')
-  })
-
-  test('a moved Last day survives leaving as a Session draft and retries unchanged', async () => {
-    let fail = true
-    const { edits } = api([toTuesday(clockVersion)], () =>
-      fail ? new HttpResponse(null, { status: 503 }) : undefined,
-    )
-    const first = await openChange()
-    await pickLastDay(first.user, '2026-11-09')
-    first.unmount()
-    const { user, onSaved } = await openChange()
-    expect(lastDayField()).toHaveAccessibleName(/Mon 9 Nov$/)
-    await user.click(saveChanges())
-    expect(await screen.findByText('That might not have saved.')).toBeVisible()
-    fail = false
-    await user.click(button('Try saving changes again'))
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(edits).toHaveLength(2)
-    expect(edits[1]).toEqual(edits[0])
-    expect(edits[0].endDate).toBe('2026-11-09')
-  })
-
-  test('227·A18, A19 an Ended schedule needs a later Last day before it restarts', async () => {
-    const { edits } = api([{ ...clockVersion, endDate: '2026-11-03' }])
-    const { user, onSaved } = await openChange()
-    expect(lastDayField()).toHaveAccessibleName(/Tue 3 Nov$/)
-    expect(screen.getByRole('region', { name: 'Next doses' })).toHaveTextContent(
-      'No doses after Tue 3 Nov.',
-    )
-    await addTime(user, '14:00')
-    await user.click(saveChanges())
-    expect(await screen.findByText('Choose today or a later date.')).toBeVisible()
-    expect(lastDayField()).toHaveFocus()
-    expect(edits).toEqual([])
-    await user.click(button('Remove last day'))
-    await user.click(saveChanges())
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(edits[0]).toMatchObject({ endDate: null })
-  })
-})
-
-describe('Medication detail with a Last day', () => {
-  function renderDetail(schedules: DailySchedule[]) {
-    window.history.replaceState(null, '', `/medications${detailSearch}`)
-    api(schedules)
-    render(panel('detail'))
-  }
-
-  test('227·A13 a running Clock schedule shows its Last day under Started', async () => {
-    renderDetail([{ ...clockVersion, endDate: '2026-11-10' }])
-    expect(await screen.findByText('Started Mon 2 Nov')).toBeVisible()
-    expect(screen.getByText('Last day Tue 10 Nov')).toBeVisible()
-  })
-
-  test('227·A14 an Interval schedule lists only the doses up to its Last day', async () => {
-    renderDetail([{ ...intervalVersion, endDate: '2026-11-09' }])
-    expect(await screen.findByText('Next dose')).toBeVisible()
-    expect(screen.getByText('16:00')).toBeVisible()
-    expect(screen.queryByText('00:00')).not.toBeInTheDocument()
-    expect(screen.getByText('Last day Mon 9 Nov')).toBeVisible()
-  })
-
-  test('227·A17 an Ended schedule keeps its times with one Ended line', async () => {
-    renderDetail([{ ...clockVersion, endDate: '2026-11-03' }])
-    expect(await screen.findByText('Ended Tue 3 Nov')).toBeVisible()
-    expect(screen.getByText('08:00')).toBeVisible()
-    expect(screen.queryByText(/^Started/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/^Last day/)).not.toBeInTheDocument()
-  })
-
-  /* eslint-disable meddies/no-cosmetic-class-assertions -- soft Log a dose is the Ended summary's
-     only lead (238·A3); the variant class is its only signal. */
-  test('238·A3 an Ended summary leads with a soft Log a dose and keeps Change schedule on Manage', async () => {
-    renderDetail([{ ...clockVersion, endDate: '2026-11-03' }])
-    expect(await screen.findByText('Ended Tue 3 Nov')).toBeVisible()
-    const logDose = button('Log a dose')
-    expect(logDose).toHaveClass('bg-accent')
-    expect(logDose).not.toHaveClass('bg-primary', 'border-border-strong')
-    expect(
-      screen.getAllByRole('button').filter((item) => item.classList.contains('bg-primary')),
-    ).toHaveLength(0)
-    for (const name of [/change schedule/i, /resume/i, /set schedule/i]) {
-      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
-    }
-    expect(screen.getByRole('link', { name: /^Manage medication/ })).toHaveAttribute(
-      'href',
-      `/medications${detailSearch}&manage`,
-    )
-  })
-  /* eslint-enable meddies/no-cosmetic-class-assertions */
-
-  test('238·A3 an Ended schedule offers Change schedule on Manage', async () => {
-    window.history.replaceState(null, '', `/medications${detailSearch}&manage`)
-    api([{ ...clockVersion, endDate: '2026-11-03' }])
-    render(panel('detail', vi.fn(), true))
-    expect(await screen.findByRole('link', { name: /^Change schedule/ })).toBeVisible()
-  })
-
-  test('227·A17 an Ended Interval schedule lists no next doses', async () => {
-    renderDetail([{ ...intervalVersion, endDate: '2026-11-03' }])
-    expect(await screen.findByText('Ended Tue 3 Nov')).toBeVisible()
-    expect(screen.queryByText(/^Next/)).not.toBeInTheDocument()
-    expect(screen.getByText('1 tablet each time')).toBeVisible()
-  })
-
-  test('227·A19 a restarted schedule reads Changed with its next dose', async () => {
-    const restarted: DailySchedule = {
-      ...clockVersion,
-      id: '00000000-0000-4000-8000-0000000000a2',
-      startDate: '2026-11-09',
-      confirmedAt: initialNow,
-      basedOnId: clockVersion.id,
-    }
-    renderDetail([{ ...clockVersion, endDate: '2026-11-03', replacedAt: initialNow }, restarted])
-    expect(await screen.findByText('Changed Mon 9 Nov')).toBeVisible()
-    act(() => confirmScheduleSaved(magnesium.label, restarted))
-    expect(
-      await screen.findByRole('dialog', { name: 'Schedule saved for Magnesium.' }),
-    ).toHaveTextContent('Next dose: today at 20:00.')
-    expect(screen.queryByText(/^Ended/)).not.toBeInTheDocument()
   })
 })
