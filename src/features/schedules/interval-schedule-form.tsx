@@ -321,6 +321,7 @@ export function IntervalScheduleForm({
                 <IntervalFirstTimeField
                   inputRef={field.ref}
                   value={field.value}
+                  startsToday={date === today}
                   error={fieldState.error?.message}
                   onChange={onFieldChange('time', field.onChange)}
                   onBlur={field.onBlur}
