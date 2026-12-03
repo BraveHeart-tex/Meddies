@@ -51,7 +51,6 @@ export function TakenTimePanel({
 
   return (
     <div
-      id={id}
       className="flex flex-col gap-3.5 px-4 pt-1 pb-4"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return

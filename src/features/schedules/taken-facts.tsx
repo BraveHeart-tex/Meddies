@@ -1,8 +1,14 @@
 'use client'
 
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { QuantityStepper } from '@/components/quantity-stepper'
 import { Card } from '@/components/ui/card'
+import {
+  Collapsible,
+  CollapsibleChevron,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { Item, ItemGroup } from '@/components/ui/item'
 import { formatShortDay } from '@/lib/calendar-date'
 import { formatQuantity, parseQuantity, quantityLabel } from '@/lib/quantity-policy'
@@ -60,7 +66,6 @@ export function TakenFacts({
     toggleTime,
   } = amount
   const timeId = `${id}-taken-at`
-  const TimeChevron = timeOpen ? ChevronUp : ChevronDown
   const value = amount.value ?? formatQuantity(dose.record.quantity, unit)
   const parsed = parseQuantity(value)
   const summary = parsed !== null && Number.isFinite(parsed) ? quantityLabel(parsed, unit) : value
@@ -68,18 +73,19 @@ export function TakenFacts({
   return (
     <Card className="basis-full gap-0 py-0">
       <ItemGroup className="gap-0 has-data-[size=sm]:gap-0">
-        <div role="listitem" className={cn(row, timeOpen && 'bg-background/60')}>
+        <Collapsible
+          role="listitem"
+          className={cn(row, timeOpen && 'bg-background/60')}
+          open={timeOpen}
+          onOpenChange={() => toggleTime(dose)}
+          disabled={disabled}
+        >
           <Item
             className={`${rowBody} w-full text-left focus-visible:-outline-offset-2 disabled:opacity-50`}
             render={
-              <button
-                type="button"
+              <CollapsibleTrigger
                 ref={setTimeTrigger}
-                aria-expanded={timeOpen}
-                aria-controls={timeOpen ? timeId : undefined}
                 aria-label={`Taken at ${time} ${day}, ${offset}`}
-                disabled={disabled}
-                onClick={() => toggleTime(dose)}
               />
             }
           >
@@ -100,9 +106,9 @@ export function TakenFacts({
               </span>
               <span className="text-label font-semibold text-muted-foreground">{offset}</span>
             </span>
-            <TimeChevron aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            <CollapsibleChevron />
           </Item>
-          {timeOpen && (
+          <CollapsibleContent>
             <TakenTimePanel
               id={timeId}
               dose={dose}
@@ -110,8 +116,8 @@ export function TakenFacts({
               correction={amount}
               disabled={disabled}
             />
-          )}
-        </div>
+          </CollapsibleContent>
+        </Collapsible>
         <div role="listitem" className={cn(row, open && 'bg-background/60')}>
           <div className="flex flex-wrap items-center">
             <Item
