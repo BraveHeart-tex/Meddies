@@ -331,3 +331,12 @@ export async function versionFixture() {
     },
   }
 }
+
+export function strengthSnapshot(medicine: Medicine) {
+  return {
+    strengthRevisionId: medicine.id,
+    strength: medicine.strength,
+    medicineLabel: medicine.label,
+    unit: medicine.unit,
+  }
+}
