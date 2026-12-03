@@ -1,0 +1,44 @@
+diff --git a/drawer/popup/DrawerPopup.js b/drawer/popup/DrawerPopup.js
+index 7e0247ed635a933b5e795ddbd7045452a46dfa1c..962a2e0d38a2b83ea2b6d801ecfe72a9eea7c0d2 100644
+--- a/drawer/popup/DrawerPopup.js
++++ b/drawer/popup/DrawerPopup.js
+@@ -221,9 +221,16 @@ const DrawerPopup = exports.DrawerPopup = /*#__PURE__*/React.forwardRef(function
+     if (typeof ResizeObserver !== 'function') {
+       return undefined;
+     }
+-    const resizeObserver = new ResizeObserver(measureHeight);
++    // Meddies: wait for the height to settle. Measuring re-renders the drawer, which drops frames
++    // when its content animates the height.
++    let settleTimer;
++    const resizeObserver = new ResizeObserver(() => {
++      clearTimeout(settleTimer);
++      settleTimer = setTimeout(measureHeight, 100);
++    });
+     resizeObserver.observe(popupElement);
+     return () => {
++      clearTimeout(settleTimer);
+       resizeObserver.disconnect();
+     };
+   }, [measureHeight, mounted, nestedDrawerOpen, onPopupHeightChange, popupRef]);
+diff --git a/drawer/popup/DrawerPopup.mjs b/drawer/popup/DrawerPopup.mjs
+index 388efbb32bd6257a1767b3588e05a3a1acd45fa4..e5ff9309f60fba1887ae9f3bfca6ab3322ff6bf9 100644
+--- a/drawer/popup/DrawerPopup.mjs
++++ b/drawer/popup/DrawerPopup.mjs
+@@ -216,9 +216,16 @@ export const DrawerPopup = /*#__PURE__*/React.forwardRef(function DrawerPopup(co
+     if (typeof ResizeObserver !== 'function') {
+       return undefined;
+     }
+-    const resizeObserver = new ResizeObserver(measureHeight);
++    // Meddies: wait for the height to settle. Measuring re-renders the drawer, which drops frames
++    // when its content animates the height.
++    let settleTimer;
++    const resizeObserver = new ResizeObserver(() => {
++      clearTimeout(settleTimer);
++      settleTimer = setTimeout(measureHeight, 100);
++    });
+     resizeObserver.observe(popupElement);
+     return () => {
++      clearTimeout(settleTimer);
+       resizeObserver.disconnect();
+     };
+   }, [measureHeight, mounted, nestedDrawerOpen, onPopupHeightChange, popupRef]);

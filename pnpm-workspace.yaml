@@ -28,3 +28,5 @@ minimumReleaseAgeExclude:
   - '@vercel/vc-native-win32-arm64@65.10.0'
   - '@vercel/vc-native-win32-x64@65.10.0'
   - vercel@65.10.0
+patchedDependencies:
+  '@base-ui/react@1.9.0': patches/@base-ui__react@1.9.0.patch

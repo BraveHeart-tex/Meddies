@@ -74,6 +74,7 @@
   --text-micro--line-height: 1;
   --tracking-eyebrow: 0.06em;
   --ease-calm: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-expand: cubic-bezier(0.3, 0.3, 0.3, 1);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
