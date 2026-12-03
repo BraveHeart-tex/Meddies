@@ -149,6 +149,8 @@ test('quick Taken times cross the hour and midnight, only on allowed days', () =
     times('2035-06-15T00:20', '2035-06-16T05:00:00.000Z').map(([label]) => label),
     ['Now · 00:20', '10 min ago'],
   )
+  // Due two days ago: 23:50 yesterday is allowed, but Now isn't.
+  assert.deepEqual(times('2035-06-15T00:20', '2035-06-13T05:00:00.000Z'), [])
 })
 
 test('Earlier saved time: a correction keeps an out-of-window minute but cannot move to another', () => {

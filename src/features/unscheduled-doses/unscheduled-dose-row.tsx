@@ -62,6 +62,7 @@ export function UnscheduledDoseRow({
   // An unconfirmed removal reopens on its confirm step, with its retry.
   const [confirming, setConfirming] = useState(save.attempt?.command.kind === 'remove')
   const trigger = useRef<HTMLButtonElement>(null)
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const time = formatTime(dose.takenAt)
   const triggerId = `unscheduled-dose-${dose.id}`
   const statusId = `unscheduled-status-${dose.id}`
@@ -128,6 +129,7 @@ export function UnscheduledDoseRow({
             type={medicine.unit}
             title={medicine.label}
             description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+            footer={!confirming && <div ref={setActionsSlot} className="contents" />}
             finalFocus={trigger}
             onClose={close}
           >
@@ -159,36 +161,36 @@ export function UnscheduledDoseRow({
                 }}
               />
             ) : (
-              <UnscheduledDoseForm
-                medicine={medicine}
-                defaults={takenFormDefaults(medicine.unit, dose.quantity, { local })}
-                original={{ ...dose, local, instant: dose.takenAt }}
-                saving={save.saving}
-                problem={attemptKind === 'change' ? save.problem : null}
-                conflict={save.conflict}
-                labels={labels}
-                restore={restore}
-                draftKey={restore ? null : draftKey}
-                onSubmit={(details, form) =>
-                  void save.submit({ kind: 'change', dose, ...details }, form)
-                }
-                onCancel={close}
-                extra={
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="lg"
-                    className="mt-3 w-full"
-                    disabled={save.saving}
-                    onClick={() => {
-                      save.dismiss()
-                      setConfirming(true)
-                    }}
-                  >
-                    Remove dose
-                  </Button>
-                }
-              />
+              <>
+                <UnscheduledDoseForm
+                  medicine={medicine}
+                  defaults={takenFormDefaults(medicine.unit, dose.quantity, { local })}
+                  original={{ ...dose, local, instant: dose.takenAt }}
+                  saving={save.saving}
+                  problem={attemptKind === 'change' ? save.problem : null}
+                  conflict={save.conflict}
+                  labels={labels}
+                  actionsSlot={actionsSlot}
+                  restore={restore}
+                  draftKey={restore ? null : draftKey}
+                  onSubmit={(details, form) =>
+                    void save.submit({ kind: 'change', dose, ...details }, form)
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="lg"
+                  className="w-full"
+                  disabled={save.saving}
+                  onClick={() => {
+                    save.dismiss()
+                    setConfirming(true)
+                  }}
+                >
+                  Remove dose
+                </Button>
+              </>
             )}
           </DoseDrawer>
         </>

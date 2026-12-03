@@ -98,11 +98,7 @@ test.each([
   expect(screen.getByRole('status')).toHaveTextContent(text)
 })
 
-test.each([
-  ['record', 'Try saving as taken again'],
-  ['edit', 'Try saving changes again'],
-  ['correct', 'Try saving as taken again'],
-] as const)('the %s form offers its retry in plain words', (mode, name) => {
+test('the Taken form offers its retry in plain words', () => {
   const medicine: Medicine = { id: 'medicine', label: 'Iron', strength: null, unit: 'tablet' }
   const dose: DoseOccurrence = {
     ...base,
@@ -120,7 +116,6 @@ test.each([
           problem={uncertain}
           onOpen={() => {}}
           onSubmit={async () => {}}
-          mode={mode}
           restore={{
             values: { when: 'now', date: '', time: '', quantity: '1' },
             now: '2026-11-05T09:10',
@@ -129,5 +124,5 @@ test.each([
       </SchedulingClockProvider>
     </QueryClientProvider>,
   )
-  expect(screen.getByRole('button', { name })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Try saving as taken again' })).toBeVisible()
 })

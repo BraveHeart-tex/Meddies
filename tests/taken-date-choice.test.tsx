@@ -23,7 +23,7 @@ const notLogged = (dueAt: string): DoseOccurrence => ({
 const dueToday = notLogged('2026-11-14T06:00:00.000Z')
 const dueThreeDaysAgo = notLogged('2026-11-11T06:00:00.000Z')
 
-function renderForm(dose: DoseOccurrence, mode: 'record' | 'edit' = 'record') {
+function renderForm(dose: DoseOccurrence) {
   const onSubmit = vi.fn(async () => {})
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -36,7 +36,6 @@ function renderForm(dose: DoseOccurrence, mode: 'record' | 'edit' = 'record') {
           problem={null}
           onOpen={() => {}}
           onSubmit={onSubmit}
-          mode={mode}
         />
       </SchedulingClockProvider>
     </QueryClientProvider>,
@@ -46,7 +45,7 @@ function renderForm(dose: DoseOccurrence, mode: 'record' | 'edit' = 'record') {
 
 /** The day choices as [visible text, accessible name, pressed]. */
 const dayChoices = () =>
-  within(screen.getByRole('group', { name: /^(Day|Taken date)$/ }))
+  within(screen.getByRole('group', { name: 'Day' }))
     .getAllByRole('button')
     .map((day) => [day.textContent, day.getAttribute('aria-label'), day.ariaPressed])
 
@@ -79,55 +78,29 @@ test('10 min ago closes the row and saves that time with the changed amount', as
   )
 })
 
-test('a dose due three days ago offers its due day and the days either side', async () => {
-  const { user } = renderForm(dueThreeDaysAgo)
-  await pickTakenTime(user, earlierTime)
-  expect(dayChoices().map(([, name]) => name)).toEqual([
-    'Tuesday, 10 November',
-    'Wednesday, 11 November',
-    'Thursday, 12 November',
-  ])
-})
-
-// Regression: a new record pre-filled a day, so it could save a day the user never chose.
-test('a new record saves only once a day is chosen', async () => {
+// Regression: an older dose offered a Now or "ago" time it can't save, or started on a guessed one.
+test('an older dose offers its allowed days and saves only once a time is chosen', async () => {
   const { user, onSubmit } = renderForm(dueThreeDaysAgo)
-  await pickTakenTime(user, earlierTime)
-  await user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  expect(await screen.findByText('Choose a date.')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Tuesday, 10 November' })).toHaveFocus()
-  expect(onSubmit).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Wednesday, 11 November' }))
-  await user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  // Another time starts at the current time: 14:00 on 11 November in Istanbul.
-  expect(onSubmit).toHaveBeenCalledWith(
-    { takenAt: '2026-11-11T11:00:00.000Z', quantity: 1 },
-    expect.anything(),
-  )
-})
-
-test('a change starts on its saved day', () => {
-  renderForm(
-    {
-      ...dueThreeDaysAgo,
-      status: 'Taken',
-      record: {
-        outcome: 'Taken',
-        scheduleId: 'schedule',
-        dueAt: dueThreeDaysAgo.dueAt,
-        takenAt: '2026-11-12T05:30:00.000Z',
-        quantity: 1,
-        revision: 0,
-      },
-    } as DoseOccurrence,
-    'edit',
-  )
-  expect(screen.getByRole('button', { name: 'Thursday, 12 November' })).toHaveAttribute(
-    'aria-pressed',
+  expect(screen.getByRole('button', { name: 'Taken at Choose a time' })).toHaveAttribute(
+    'aria-expanded',
     'true',
   )
-  expect(screen.getByRole('button', { name: 'Wednesday, 11 November' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
+  expect(screen.queryByRole('button', { name: /^Now|ago$|^Earlier$/ })).not.toBeInTheDocument()
+  expect(dayChoices()).toEqual([
+    ['Tue 10 Nov', 'Tuesday, 10 November', 'false'],
+    ['Wed 11 Nov', 'Wednesday, 11 November', 'false'],
+    ['Thu 12 Nov', 'Thursday, 12 November', 'false'],
+  ])
+  expect(screen.getByRole('button', { name: 'Choose when you took it' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Thursday, 12 November' }))
+  expect(screen.getByRole('button', { name: 'Choose when you took it' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'At 09:00' }))
+  // The scheduled time fills the day and time, so either can still change.
+  await user.click(screen.getByRole('button', { name: /^Taken at 09:00 on Wed 11 Nov, / }))
+  await user.click(screen.getByRole('button', { name: 'Thursday, 12 November' }))
+  await user.click(screen.getByRole('button', { name: 'Save as taken' }))
+  expect(onSubmit).toHaveBeenCalledWith(
+    { takenAt: '2026-11-12T06:00:00.000Z', quantity: 1 },
+    expect.anything(),
   )
 })
