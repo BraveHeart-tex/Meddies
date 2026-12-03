@@ -8,7 +8,10 @@ function Collapsible({ className, ...props }: CollapsiblePrimitive.Root.Props) {
   return (
     <CollapsiblePrimitive.Root
       data-slot="collapsible"
-      className={cn('transition-colors duration-250 ease-calm motion-reduce:duration-0', className)}
+      className={cn(
+        'transition-colors duration-300 ease-expand motion-reduce:duration-0',
+        className,
+      )}
       {...props}
     />
   )
@@ -23,7 +26,7 @@ function CollapsibleChevron() {
   return (
     <ChevronDownIcon
       aria-hidden="true"
-      className="size-5 shrink-0 text-muted-foreground transition-transform duration-250 ease-calm group-data-panel-open/item:rotate-180 motion-reduce:duration-0"
+      className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 ease-expand group-data-panel-open/item:rotate-180 motion-reduce:duration-0"
     />
   )
 }
@@ -39,7 +42,7 @@ function CollapsibleContent({
     <CollapsiblePrimitive.Panel
       data-slot="collapsible-content"
       className={cn(
-        'h-(--collapsible-panel-height) overflow-clip transition-[height,opacity] duration-250 ease-calm motion-reduce:duration-0 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0',
+        'h-(--collapsible-panel-height) overflow-clip transition-[height,opacity] duration-300 ease-expand motion-reduce:duration-0 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0',
         className,
       )}
       {...props}
