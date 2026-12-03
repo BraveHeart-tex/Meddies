@@ -2,6 +2,7 @@
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { formatTime } from '@/lib/calendar-date'
 import { saveMessages } from '@/lib/save-messages'
 import type { Medicine } from '@/features/medicines/contract'
@@ -34,7 +35,7 @@ export function RecordedDoseReview({
     <fieldset
       disabled={reviewRequired}
       data-base-ui-swipe-ignore="y"
-      className="flex min-w-0 flex-wrap gap-x-2.5 gap-y-3"
+      className="flex min-w-0 flex-wrap"
     >
       {dose.status === 'Taken' && (
         <form
@@ -55,16 +56,25 @@ export function RecordedDoseReview({
           />
         </form>
       )}
-      {(dose.status === 'Skipped' || (!amount.changed && !amount.timeOpen)) && (
-        <Button
-          type="button"
-          variant={dose.status === 'Taken' ? 'ghost' : 'outline'}
-          className="w-full"
-          aria-label={`${switchLabel}, ${medicine.label} at ${formatTime(dose.dueAt)}`}
-          onClick={() => onSwitch({ outcome: dose.status, revision: dose.record.revision ?? 0 })}
-        >
-          {switchLabel}
-        </Button>
+      {/* Closes as Taken at opens, so the drawer grows in one movement. */}
+      {(dose.status === 'Skipped' || !amount.changed) && (
+        <Collapsible className="w-full" open={dose.status === 'Skipped' || !amount.timeOpen}>
+          <CollapsibleContent>
+            <div className={dose.status === 'Taken' ? 'pt-3' : undefined}>
+              <Button
+                type="button"
+                variant={dose.status === 'Taken' ? 'ghost' : 'outline'}
+                className="w-full focus-visible:-outline-offset-2"
+                aria-label={`${switchLabel}, ${medicine.label} at ${formatTime(dose.dueAt)}`}
+                onClick={() =>
+                  onSwitch({ outcome: dose.status, revision: dose.record.revision ?? 0 })
+                }
+              >
+                {switchLabel}
+              </Button>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </fieldset>
   )

@@ -2,7 +2,12 @@
 
 import { useId, useRef, useState, type Ref } from 'react'
 import { Controller, type UseFormReturn } from 'react-hook-form'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import {
+  Collapsible,
+  CollapsibleChevron,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { Field, FieldError } from '@/components/ui/field'
 import { Item } from '@/components/ui/item'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -68,7 +73,6 @@ export function TakenTimeRow({
     : values.when === 'now'
       ? `Now · ${local.slice(11)}`
       : `${local.slice(11)} ${day}`
-  const Chevron = open ? ChevronUp : ChevronDown
 
   function close() {
     onOpenChange(false)
@@ -94,17 +98,18 @@ export function TakenTimeRow({
   }
 
   return (
-    <div ref={row} className={cn('border-b', open && 'bg-background/60')}>
+    <Collapsible
+      ref={row}
+      className={cn('border-b', open && 'bg-background/60')}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
       <Item
         className="min-h-15 w-full gap-3 rounded-none border-0 py-2.5 pr-3.5 pl-4 text-left focus-visible:-outline-offset-2 disabled:opacity-50"
         render={
-          <button
+          <CollapsibleTrigger
             ref={triggerRef}
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? id : undefined}
             aria-label={['Taken at ' + value, offset].filter(Boolean).join(', ')}
-            onClick={() => onOpenChange(!open)}
           />
         }
       >
@@ -115,12 +120,11 @@ export function TakenTimeRow({
             <span className="text-label font-semibold text-muted-foreground">{offset}</span>
           )}
         </span>
-        <Chevron aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <CollapsibleChevron />
       </Item>
-      {open && (
+      <CollapsibleContent>
         <div
-          id={id}
-          className="flex flex-col gap-3.5 px-4 pt-1 pb-4"
+          className="pb-0.5"
           onKeyDown={(event) => {
             // Picker popups are portaled; their Escape only closes the popup.
             if (event.key !== 'Escape' || !event.currentTarget.contains(event.target as Node))
@@ -134,7 +138,7 @@ export function TakenTimeRow({
             name="when"
             control={form.control}
             render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid} className="gap-2">
+              <Field data-invalid={fieldState.invalid} className="gap-2 px-4 pt-1 pb-3.5">
                 <ToggleGroup
                   {...swipeIgnore}
                   aria-label="Taken at"
@@ -169,11 +173,15 @@ export function TakenTimeRow({
               </Field>
             )}
           />
-          {(selected === 'earlier' || !nowAllowed) && (
-            <TakenOtherFields id={id} form={form} days={days} today={today} saving={saving} />
-          )}
+          <Collapsible open={selected === 'earlier' || !nowAllowed}>
+            <CollapsibleContent>
+              <div className="flex flex-col gap-3.5 px-4 pb-3.5">
+                <TakenOtherFields id={id} form={form} days={days} today={today} saving={saving} />
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         </div>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
