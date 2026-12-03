@@ -1,5 +1,5 @@
-// 24-hour times of day ('HH:MM'). While editing, a picker value may hold one half only ('08:' or
-// ':15') so neither half is lost; only `isTimeOfDay` values are complete.
+// 24-hour times of day ('HH:MM'). While editing, a picker value may hold only its minute
+// (':15') so it is not lost; only `isTimeOfDay` values are complete.
 
 export type TimeParts = { hour: string; minute: string }
 
