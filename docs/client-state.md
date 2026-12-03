@@ -118,8 +118,8 @@ is keyed by the Schedule version it edits, so a newer version opens without an o
 - Returning restores values through React Hook Form `reset`, with the
   `saveMessages.draftRestored` notice and a ghost "Clear form". The dose drawer reopens
   itself with its chosen outcome and Taken values; explicit dismissal is its Clear form.
-  Add's Drawer works the same way: swipe, Close, backdrop and Escape are its Clear form and
-  also drop a failed save.
+  Add's Drawer is the only exception: with a draft, swipe, Close, backdrop and Escape ask before
+  discarding it and any failed save. Back and other navigation keep both without asking.
 - A confirmed save or Clear form discards the draft; Clear form also resets defaults.
   Navigation, refresh and clock rollover keep it.
 - `/medications` query states (`?add`, `?archived`, `?medicine` (including `record`, `period` and `manage`), `?schedule`, `?resume`) share one mounted
