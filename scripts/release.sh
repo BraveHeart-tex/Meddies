@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+# pnpm exec may reinstall first and print to stdout, corrupting the bookmark JSON.
+export pnpm_config_verify_deps_before_run=false
 
 stage=preflight
 report_failure() {
