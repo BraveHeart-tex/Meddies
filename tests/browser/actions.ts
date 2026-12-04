@@ -269,15 +269,13 @@ export async function openConfirmationWithMotion(page: Page, action: Locator) {
           const start = performance.now()
           function sample() {
             const popup = document.querySelector<HTMLElement>('[data-slot="drawer-popup"]')
-            const scrim = document.querySelector<HTMLElement>('[data-slot="drawer-overlay"]')
-            if (popup && scrim) {
+            const overlay = document.querySelector<HTMLElement>('[data-slot="drawer-overlay"]')
+            if (popup && overlay) {
+              const scrim = getComputedStyle(overlay, '::before')
               window.confirmationMotion.samples.push({
                 bottom: popup.getBoundingClientRect().bottom,
-                opacity: Number(getComputedStyle(scrim).opacity),
-                properties: [
-                  getComputedStyle(popup).transitionProperty,
-                  getComputedStyle(scrim).transitionProperty,
-                ],
+                opacity: Number(scrim.opacity),
+                properties: [getComputedStyle(popup).transitionProperty, scrim.transitionProperty],
               })
             }
             if (performance.now() - start < 600) requestAnimationFrame(sample)

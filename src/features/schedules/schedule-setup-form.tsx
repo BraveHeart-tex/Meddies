@@ -10,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
 import { isArchived, type Medicine } from '@/features/medicines/contract'
 import { LoadingSection } from '@/components/ui/skeleton'
+import { StatusBarBand } from '@/components/ui/status-bar-band'
 import {
   MedicationBackRow,
   MedicationLoadFailed,
@@ -174,6 +175,7 @@ export function ScheduleSetupForm({
       data-covers-tab-bar
       className="fixed inset-0 z-40 overflow-y-auto bg-background [overflow-wrap:anywhere]"
     >
+      <StatusBarBand className="z-10" />
       <div
         className={cn(
           'mx-auto flex min-h-full max-w-2xl flex-col gap-5 px-5 pt-[calc(0.875rem+env(safe-area-inset-top,0px))]',

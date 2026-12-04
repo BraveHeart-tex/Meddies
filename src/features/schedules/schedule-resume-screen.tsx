@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { LoadingSection } from '@/components/ui/skeleton'
+import { StatusBarBand } from '@/components/ui/status-bar-band'
 import { isArchived, type Medicine } from '@/features/medicines/contract'
 import {
   MedicationBackRow,
@@ -95,6 +96,7 @@ export function ScheduleResumeScreen({
       data-covers-tab-bar
       className="fixed inset-0 z-40 overflow-y-auto bg-background [overflow-wrap:anywhere]"
     >
+      <StatusBarBand className="z-10" />
       <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-5 px-5 pt-[calc(0.875rem+env(safe-area-inset-top,0px))]">
         {current && resumable ? (
           <ResumeBody medicine={medicine} current={current} today={today} now={liveNow} />

@@ -5,6 +5,7 @@ import { MotionConfig, motion } from 'motion/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
+import { StatusBarBand } from '@/components/ui/status-bar-band'
 import { showMedicationsView } from '@/features/medicines/medications-nav'
 import { cn } from '@/lib/utils'
 
@@ -37,12 +38,8 @@ export function AppShell({
 
   return (
     <div className="mx-auto flex min-h-svh max-w-2xl flex-col px-5 pt-[calc(0.875rem+env(safe-area-inset-top,0px))] pb-[calc(8.125rem+env(safe-area-inset-bottom,0px))]">
-      {/* iOS blurs the top of an installed app unless a fixed element covers that edge. It must be
-          over 10px tall, and stays inside the top padding so it never covers a resting header. */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-x-0 top-0 z-10 hidden h-[calc(0.75rem+env(safe-area-inset-top,0px))] bg-background [@media(display-mode:standalone)]:block"
-      />
+      {/* Without a band, iOS also blurs the top of an installed app. */}
+      <StatusBarBand className="z-10" />
       <main className="min-w-0 flex-1">{children}</main>
       {showNavigation && (
         <MotionConfig reducedMotion="user">

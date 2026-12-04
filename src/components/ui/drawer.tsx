@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer'
+import { StatusBarBand } from '@/components/ui/status-bar-band'
 import { cn } from '@/lib/utils'
 
 type DrawerContextProps = {
@@ -70,16 +71,23 @@ function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
 
 // Cozy Care scrim: cocoa at 48%, no blur. It fades with swipe progress while dragging. On iOS
 // Safari it is absolute so it covers the visual viewport; see the body rule in global.css.
+// The scrim is a pseudo-element so the backdrop has no stacking context. The status bar band can
+// then share its swipe progress and still sit above the drawer viewport, where iOS reads it.
 function DrawerOverlay({ className, ...props }: DrawerPrimitive.Backdrop.Props) {
   return (
     <DrawerPrimitive.Backdrop
       data-slot="drawer-overlay"
       className={cn(
-        'fixed inset-0 z-50 min-h-dvh bg-drawer-scrim opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] transition-opacity duration-320 ease-calm select-none motion-reduce:transition-none data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*320ms)] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 supports-[-webkit-touch-callout:none]:absolute',
+        // State, shared by the scrim and the band.
+        '[--scrim-duration:320ms] [--scrim-level:max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))] data-ending-style:pointer-events-none data-ending-style:[--scrim-duration:calc(var(--drawer-swipe-strength)*320ms)] data-ending-style:[--scrim-level:0] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:[--scrim-level:0] data-swiping:[--scrim-duration:0ms]',
+        // Scrim.
+        'select-none before:fixed before:inset-0 before:z-50 before:min-h-dvh before:bg-drawer-scrim before:opacity-(--scrim-level) before:transition-opacity before:duration-(--scrim-duration) before:ease-calm motion-reduce:before:transition-none supports-[-webkit-touch-callout:none]:before:absolute',
         className,
       )}
       {...props}
-    />
+    >
+      <StatusBarBand className="z-51 bg-[color-mix(in_srgb,var(--color-drawer-scrim-on-background)_calc(var(--scrim-level)*100%),var(--color-background))] transition-colors duration-(--scrim-duration) ease-calm motion-reduce:transition-none" />
+    </DrawerPrimitive.Backdrop>
   )
 }
 
