@@ -36,13 +36,11 @@ vi.mock('next/navigation', () => ({
 
 setUpScheduleSetup()
 
-test('setup opens with the medicine, Istanbul time and one row that cannot be removed', async () => {
+test('setup opens with the medicine and one row that cannot be removed', async () => {
   api(capsules)
   await openSetup(capsules.id)
   expect(screen.getByRole('heading', { name: 'Omega-3' })).toBeVisible()
-  expect(
-    screen.getByText('Times use Istanbul time. Only doses after saving are added.'),
-  ).toBeVisible()
+  expect(screen.getByText('Only doses after saving are added.')).toBeVisible()
   expect(startDate()).toHaveTextContent('Today, Fri 15 Jun')
   expect(days()).toHaveAccessibleDescription('Every day')
   expect(quantity(1)).toHaveValue('1')

@@ -295,7 +295,7 @@ export function MedicineRecordForm({
                             aria-describedby={`${fieldState.invalid ? `${id}-date-error ` : ''}${id}-date-help`}
                           />
                           <FieldDescription id={`${id}-date-help`}>
-                            Times are in Türkiye time. No later than now.
+                            No later than now.
                             {medicine.latestTakenAt
                               ? ` No earlier than the latest dose recorded as Taken: ${formatShortDay(medicine.latestTakenAt, now.slice(0, 10))} at ${formatTime(medicine.latestTakenAt)}.`
                               : ' No doses recorded as Taken yet.'}

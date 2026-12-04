@@ -47,11 +47,6 @@ export function ScheduleKindForms({
   )
   return (
     <>
-      {kind === 'times' && !change && (
-        <p className="text-body-sm text-pretty text-muted-foreground">
-          Times use Istanbul time. Only doses after saving are added.
-        </p>
-      )}
       <Field>
         <FieldTitle
           id="schedule-kind-label"
@@ -77,6 +72,11 @@ export function ScheduleKindForms({
           <ToggleGroupItem value="interval">Every few hours</ToggleGroupItem>
         </ToggleGroup>
       </Field>
+      {kind === 'times' && !change && (
+        <p className="text-body-sm text-pretty text-muted-foreground">
+          Only doses after saving are added.
+        </p>
+      )}
       {kind === 'times' ? (
         <ScheduleForm
           medicine={medicine}
