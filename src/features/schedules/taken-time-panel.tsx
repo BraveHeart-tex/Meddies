@@ -5,11 +5,11 @@ import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field
 import { TimePicker } from '@/components/ui/time-picker'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatLongDay, formatShortDay } from '@/lib/calendar-date'
-import { strengthAt } from '@/features/medicines/dose-strength'
+import { DoseStrength } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
 import { isTakenDateAllowed, type DoseOccurrence } from './contract'
 import { useSchedulingClock } from './scheduling-clock'
-import { instantOf, localMinute, takenDayOptions } from './taken-form-schema'
+import { localMinute, takenDayOptions } from './taken-form-schema'
 import { useCurrentMinute } from './use-current-minute'
 import type { TakenAmount } from './use-taken-amount'
 
@@ -41,9 +41,6 @@ export function TakenTimePanel({
   const time = local.slice(11)
   const canChooseNow = isTakenDateAllowed(today, dose.dueAt)
   const canChooseScheduled = scheduled <= now
-  const savedPeriod =
-    dose.record.strengthRevisionId ?? strengthAt(medicine, dose.record.takenAt)?.id
-  const period = local !== saved ? strengthAt(medicine, instantOf(local).toISOString()) : undefined
   const dayGroup = useRef<HTMLDivElement>(null)
   useEffect(() => {
     dayGroup.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
@@ -132,13 +129,7 @@ export function TakenTimePanel({
         />
         <FieldError>{correction.timeIssue}</FieldError>
       </Field>
-      {period && period.id !== savedPeriod && (
-        <p role="status" className="text-body-sm text-muted-foreground">
-          This dose will use{' '}
-          <strong className="text-foreground">{period.strength ?? 'No strength entered'}</strong>,
-          based on the time taken.
-        </p>
-      )}
+      <DoseStrength medicine={medicine} takenAt={local} saved={dose.record} />
     </div>
   )
 }

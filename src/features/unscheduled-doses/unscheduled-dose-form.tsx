@@ -130,7 +130,7 @@ export function UnscheduledDoseForm({
         <DoseStrength
           medicine={medicine}
           takenAt={takenAt}
-          original={original ? { ...original, takenAt: original.instant } : undefined}
+          saved={original && { ...original, takenAt: original.instant }}
         />
         <PinnedActions slot={actionsSlot}>
           {conflict ? (
