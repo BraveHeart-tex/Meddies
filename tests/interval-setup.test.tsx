@@ -124,6 +124,20 @@ describe('sheets', () => {
     expect(within(take).getByLabelText('Amount')).toBeVisible()
   })
 
+  test('Starts offers an earlier time only when the first date is today', async () => {
+    api()
+    const { user } = await openSetup()
+    await chooseEveryFewHours(user)
+    await user.click(startsRow())
+    const starts = await sheet('Starts')
+    const help = 'Doses count forward from this time.'
+    expect(within(starts).getByText(`It can be earlier today. ${help}`)).toBeVisible()
+    await user.click(within(starts).getByRole('button', { name: 'Tomorrow' }))
+    expect(within(starts).getByText(help)).toBeVisible()
+    await user.click(within(starts).getByRole('button', { name: 'Today' }))
+    expect(within(starts).getByText(`It can be earlier today. ${help}`)).toBeVisible()
+  })
+
   test('an invalid quantity keeps Take open and is explained', async () => {
     api()
     const { user } = await openSetup()

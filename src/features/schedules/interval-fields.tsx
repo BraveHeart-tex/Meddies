@@ -151,11 +151,12 @@ export function IntervalFirstDateField({
 
 export function IntervalFirstTimeField({
   value,
+  startsToday,
   error,
   onChange,
   onBlur,
   inputRef,
-}: FieldProps & { inputRef?: Ref<PickerHandle> }) {
+}: FieldProps & { startsToday: boolean; inputRef?: Ref<PickerHandle> }) {
   const clock = useSchedulingClock()
   return (
     <Field data-invalid={Boolean(error)}>
@@ -172,7 +173,7 @@ export function IntervalFirstTimeField({
         aria-describedby={error ? 'interval-time-error interval-time-help' : 'interval-time-help'}
       />
       <FieldDescription id="interval-time-help">
-        It can be earlier today. Doses count forward from this time.
+        {startsToday && 'It can be earlier today. '}Doses count forward from this time.
       </FieldDescription>
       <FieldError id="interval-time-error" errors={[fieldError(error)]} />
     </Field>
