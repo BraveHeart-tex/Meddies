@@ -151,6 +151,17 @@ test('inline errors focus the first invalid control, keep values and accept half
   expect(amount).toHaveValue('')
   expect(screen.getByRole('combobox', { name: /hour$/ })).toHaveFocus()
   expect(screen.getByRole('combobox', { name: /minute$/ })).toHaveTextContent('05')
+  // Regression: a day that made the time valid left the time's error.
+  await user.click(screen.getByRole('button', { name: 'Friday, 13 November' }))
+  await waitFor(() =>
+    expect(screen.queryByText('Choose a time that has passed.')).not.toBeInTheDocument(),
+  )
+  expect(screen.getByRole('combobox', { name: /hour$/ })).not.toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  await user.click(screen.getByRole('button', { name: 'Saturday, 14 November' }))
+  expect(await screen.findByText('Choose a time that has passed.')).toBeVisible()
   await pickHour(user, '08')
   await waitFor(() =>
     expect(screen.queryByText('Choose a time that has passed.')).not.toBeInTheDocument(),

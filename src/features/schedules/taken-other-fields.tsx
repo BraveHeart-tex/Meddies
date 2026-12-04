@@ -36,6 +36,8 @@ export function TakenOtherFields({
       <Controller
         name="date"
         control={form.control}
+        // The time is checked on its day, so once errors show, a new day rechecks it too.
+        rules={{ deps: 'time' }}
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid} className="gap-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
