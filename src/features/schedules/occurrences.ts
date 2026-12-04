@@ -61,24 +61,19 @@ const UP_NEXT_WINDOW_MS = 81 * 60_000
 const TO_LOG_BACKLOG_MS = 24 * 60 * 60_000
 
 /**
- * The most recently due unresolved occurrence inside the Up next window, the first in To log's
- * order among those due at the same instant; otherwise the next Scheduled one due today. Never a
- * dose due tomorrow or later (373·B1). `occurrences` is in To log's order: by due instant, then id.
+ * Every unresolved occurrence at the most recent due instant inside the Up next window; otherwise
+ * every one at the next Scheduled instant due today. Never a dose due tomorrow or later (373·B1).
+ * `occurrences` is in To log's order: by due instant, then id.
  */
-function upNext(occurrences: DoseOccurrence[], now: number, date: string) {
-  const recent = occurrences.filter(
-    (dose) =>
-      (dose.status === 'Due now' || dose.status === 'Not logged') &&
-      now < Date.parse(dose.dueAt) + UP_NEXT_WINDOW_MS,
+function upNextDoses(occurrences: DoseOccurrence[], now: number, date: string) {
+  const open = occurrences.filter((dose) => dose.status !== 'Taken' && dose.status !== 'Skipped')
+  const recent = open.filter(
+    (dose) => dose.status !== 'Upcoming' && now < Date.parse(dose.dueAt) + UP_NEXT_WINDOW_MS,
   )
-  const latest = recent.at(-1)
-  return (
-    recent.find((dose) => dose.dueAt === latest?.dueAt) ??
-    occurrences.find(
-      (dose) => dose.status === 'Upcoming' && istanbulDate(new Date(dose.dueAt)) <= date,
-    ) ??
-    null
-  )
+  const featured =
+    recent.at(-1) ??
+    open.find((dose) => dose.status === 'Upcoming' && istanbulDate(new Date(dose.dueAt)) <= date)
+  return open.filter((dose) => dose.dueAt === featured?.dueAt)
 }
 
 // Due now runs from the due instant until 15 minutes after it, exclusive; then Not logged.
@@ -153,11 +148,13 @@ export function scheduleToday(
     }
   }
   occurrences.sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.id.localeCompare(b.id))
+  const together = upNextDoses(occurrences, now.getTime(), date)
   return {
     date,
     now: nowIso,
     doses: occurrences.filter((dose) => istanbulDate(new Date(dose.dueAt)) <= date),
-    upNext: upNext(occurrences, now.getTime(), date),
+    upNext: together[0] ?? null,
+    upNextDoses: together,
     next: occurrences.find((dose) => dose.status === 'Upcoming') ?? null,
   }
 }

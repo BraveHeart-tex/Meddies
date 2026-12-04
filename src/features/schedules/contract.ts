@@ -135,8 +135,10 @@ export type Today = {
   date: string
   now: string
   doses: DoseOccurrence[]
-  /** The dose the Up next hero features: due today or earlier, never later (#275, 373·B1). */
+  /** The first of `upNextDoses`. */
   upNext: DoseOccurrence | null
+  /** Every dose due together in Up next: due today or earlier, never later (#275, 373·B1). */
+  upNextDoses: DoseOccurrence[]
   /** The next Scheduled dose on any day, named by the empty day and the done-for-today line. */
   next: DoseOccurrence | null
 }

@@ -319,6 +319,8 @@ export function DoseActions({
         initialFocus={() => (focusTakenAtOnOpen.current ? takenAtRow.current : null)}
         finalFocus={returnFocus}
         onClose={() => {
+          // Doses due together replace Up next's buttons while a drawer opened from one is up.
+          if (!returnFocus.current?.isConnected) returnFocus.current = rowTrigger.current
           draft.discard()
           setDrawerOpen(false)
           setEditor(null)

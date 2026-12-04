@@ -87,9 +87,11 @@ Due now and Up next windows present doses; they are not medical guidance.
   occurrence is Not logged. Follow-ups at +40 and +80 minutes still follow topic 04. A Not logged
   occurrence stays loggable and correctable.
 - **Up next** features the most recently due unresolved occurrence due within the last 80 minutes,
-  inclusive, the last automatic follow-up slot. Occurrences due at the same instant follow To log's
-  order. With none in that window it features the next Scheduled occurrence due today, never one
-  due tomorrow or later. Older unresolved occurrences stay in To log. Once Today lists doses and
+  inclusive, the last automatic follow-up slot. With none in that window it features the next
+  Scheduled occurrence due today, never one due tomorrow or later. It holds every unresolved or
+  Scheduled occurrence due at that same instant, in To log's order; one due close to it is not due
+  together. Two or more leave To log or Later today while Up next holds them; a single one stays
+  listed there too. Older unresolved occurrences stay in To log. Once Today lists doses and
   none is left to feature today, a done-for-today line takes the hero's slot: "All logged for
   today" while To log is empty, then the next dose in the empty day's sentence (373·B1-B4). It never
   shows while a dose due today is unresolved or Scheduled, nor with rows in To log and no next dose.
@@ -111,7 +113,7 @@ Due now and Up next windows present doses; they are not medical guidance.
 | Due now window     | Daily 09:00, nothing recorded                                       | Due now from 09:00:00 to 09:14:59; Not logged from 09:15. Follow-ups still target 09:40 and 10:20.                  |
 | Up next window     | 09:00 Not logged and 21:00 scheduled; now 10:20, then 10:21         | At 10:20 Up next is 09:00, Not logged. At 10:21 Up next is 21:00; 09:00 stays in To log.                            |
 | Most recent first  | A due 09:00 and B due 09:30, both unresolved; now 09:35             | Up next is B, Due now. A is Not logged in To log.                                                                   |
-| Same instant       | A, B and C due 08:00, unresolved; now 08:05                         | Up next is the first of them in To log; once A is saved, B.                                                         |
+| Same instant       | A, B and C due 08:00, unresolved; now 08:05                         | Up next holds all three and To log none; once A is saved, B and C.                                                  |
 | Same medicine      | Every 1 hour, 09:00 and 10:00 unresolved; now 10:05                 | Up next is 10:00, Due now; 09:00 is Not logged in To log.                                                           |
 | Across midnight    | Daily 23:30, unresolved; now Nov 14 00:10                           | To log lists the Nov 13 23:30 dose with its date; Up next features it until 00:50. It leaves Today at Nov 14 23:30. |
 | From History       | Nov 10 08:00 Not logged; on Nov 14 open the Nov 10 History          | The row opens the record drawer offering Nov 9, 10 and 11; Taken Nov 10 08:30 saves on the Nov 10 History.          |

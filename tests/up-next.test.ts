@@ -41,12 +41,14 @@ describe('Up next', () => {
     expect(today.doses.find((dose) => dose.scheduleId === a.id)?.status).toBe('Not logged')
   })
 
-  test('Same instant: the first of them in To log, then the next once it is saved', () => {
-    // Listed out of order, so the pick follows To log's order and not the input's.
+  test('Same instant: holds every unresolved dose due then, in To log order', () => {
+    // Listed out of order, so the group follows To log's order and not the input's. D is due a
+    // minute earlier: close to it is not due together.
     const [c, a, b] = ['c1', 'a1', 'b1'].map((id) => schedule(id, ['08:00']))
-    const schedules = [c, a, b]
-    const toLog = scheduleToday(schedules, at('08:05:00.000'), []).doses
-    expect(toLog.map((dose) => dose.scheduleId)).toEqual([a.id, b.id, c.id])
+    const schedules = [c, a, b, schedule('d1', ['07:59'])]
+    const group = (time: string, records: DoseOutcomeRecord[] = []) =>
+      scheduleToday(schedules, at(time), records).upNextDoses.map((dose) => dose.scheduleId)
+    expect(group('08:05:00.000')).toEqual([a.id, b.id, c.id])
     expect(upNext(schedules, '08:05:00.000')?.scheduleId).toBe(a.id)
     const savedA: DoseOutcomeRecord = {
       scheduleId: a.id,
@@ -54,7 +56,17 @@ describe('Up next', () => {
       outcome: 'Skipped',
       recordedAt: at('08:04:00.000').toISOString(),
     }
+    expect(group('08:05:00.000', [savedA])).toEqual([b.id, c.id])
     expect(upNext(schedules, '08:05:00.000', [savedA])?.scheduleId).toBe(b.id)
+  })
+
+  test('Same instant: doses due together later today are held the same way', () => {
+    const [a, b] = ['a1', 'b1'].map((id) => schedule(id, ['20:00']))
+    const { upNextDoses } = scheduleToday([a, b], at('08:05:00.000'), [])
+    expect(upNextDoses).toMatchObject([
+      { scheduleId: a.id, status: 'Upcoming' },
+      { scheduleId: b.id, status: 'Upcoming' },
+    ])
   })
 
   test('Same medicine: every 1 hour features 10:00 Due now; 09:00 is Not logged', () => {
