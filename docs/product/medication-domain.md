@@ -36,6 +36,10 @@ between dose amounts and container counts.
 
 Suppository refers to the rectal form and Ovule to the vaginal form.
 
+The + and - buttons move a Liquid amount by 1 ml, to the next whole ml in that direction,
+never below the 0.1 ml minimum or below zero for a Stock count; a blank amount becomes 1 ml.
+Typed Liquid amounts keep the 0.1 ml grid. Every other unit's buttons move by its step.
+
 These rules apply to Clock and Interval schedules, scheduled Taken quantities and their
 corrections, and Unscheduled doses and their changes. Numeric bounds preserve safe quantity
 arithmetic; there is no medical dose recommendation or arbitrary medical maximum.
