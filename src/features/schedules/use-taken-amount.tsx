@@ -11,7 +11,7 @@ import {
 import { saveMessages } from '@/lib/save-messages'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { isTakenDateAllowed, type DoseOccurrence } from './contract'
-import { instantOf, localMinute } from './taken-form-schema'
+import { instantOf, localMinute } from './taken-time'
 import { useSchedulingClock } from './scheduling-clock'
 import { DoseSaveProblem } from './dose-save-problem'
 import type { DoseCommand, PinnedCorrection, SaveProblem } from './dose-saves'

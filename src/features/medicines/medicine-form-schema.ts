@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isTimeOfDay } from '@/lib/time-of-day'
 import { isScheduleDate } from '../schedules/contract'
-import { instantOf } from '../schedules/taken-form-schema'
+import { instantOf } from '../schedules/taken-time'
 import {
   isWritableMedicineType,
   parseQuantity,

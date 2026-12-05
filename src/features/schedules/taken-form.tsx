@@ -21,27 +21,15 @@ import { TakenTimeRow } from './taken-time-row'
 import { PinnedActions, type ActionsSlot } from './pinned-actions'
 import { useCurrentMinute } from './use-current-minute'
 import type { AttemptForm, SaveProblem } from './dose-saves'
+import { takenFormSchema, type TakenFormOutput, type TakenFormValues } from './taken-form-schema'
 import {
   instantOf,
   localMinute,
+  offsetLabel,
   takenAtLocal,
   takenDayOptions,
   takenFormDefaults,
-  takenFormSchema,
-  type TakenFormOutput,
-  type TakenFormValues,
-} from './taken-form-schema'
-
-/** How far the intake is from the scheduled time: '25 min after scheduled'. */
-export function offsetLabel(local: string, dueAt: string) {
-  const minutes = Math.round((instantOf(local).getTime() - new Date(dueAt).getTime()) / 60000)
-  if (!Number.isFinite(minutes)) return ''
-  if (minutes === 0) return 'Same as scheduled'
-  const size = Math.abs(minutes)
-  const span =
-    size < 60 ? `${size} min` : `${Math.floor(size / 60)} h${size % 60 ? ` ${size % 60} min` : ''}`
-  return `${span} ${minutes > 0 ? 'after' : 'before'} scheduled`
-}
+} from './taken-time'
 
 const screenOrder = ['when', 'date', 'time', 'quantity'] as const
 
