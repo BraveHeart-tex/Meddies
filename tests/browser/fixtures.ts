@@ -4,7 +4,6 @@ import { once } from 'node:events'
 import { rename, unlink, writeFile } from 'node:fs/promises'
 import { createServer, type AddressInfo } from 'node:net'
 import { test as base, type APIResponse, type BrowserContext } from '@playwright/test'
-import { encode } from 'next-auth/jwt'
 import {
   routeRenderPath,
   startWorkerProxy,
@@ -14,6 +13,12 @@ import {
 
 import { expectNoDuplicateIds } from './actions'
 import { cleanupJourney, JourneyService } from './journey-server'
+import {
+  journeyEnv,
+  ownerId,
+  sessionCookieName as cookieName,
+  sessionToken,
+} from './journey-session'
 import { startJourneyWorker, type JourneyDatabase, type JourneyWorker } from './journey-worker'
 
 export { expect } from '@playwright/test'
@@ -60,17 +65,7 @@ export type App = {
   worker: WorkerControls
 }
 
-export const ownerId = 'google:browser-journey'
-const email = 'approved@example.test'
-const cookieName = 'authjs.session-token'
-
-const sessionToken = (secret: string, deadline: number, givenName?: string) =>
-  encode({
-    secret,
-    salt: cookieName,
-    token: { sub: ownerId, email, version: '1', deadline, ...(givenName && { givenName }) },
-    maxAge: 900,
-  })
+export { ownerId }
 
 const sessionCookie = (value: string, expires: number) => ({
   name: cookieName,
@@ -149,13 +144,6 @@ export const test = base.extend<
         ? { secret, value: await sessionToken(secret, expires, journey.givenName), expires }
         : undefined
       if (token) secrets.push(token.value)
-      const env = Object.fromEntries(
-        Object.entries(process.env).filter(
-          ([key]) =>
-            !key.startsWith('AUTH_') &&
-            !['MEDICINES_WORKER_URL', 'MEDICINES_WORKER_SECRET'].includes(key),
-        ),
-      )
       // Dev mode writes to .next/dev, leaving the production build in .next usable.
       const { isBrowserDevMode } = await import('../helpers/journey-build.mjs')
       const dev = isBrowserDevMode(process.env)
@@ -169,18 +157,15 @@ export const test = base.extend<
           ],
           {
             env: {
-              ...env,
+              ...journeyEnv({
+                origin,
+                secret: token && secret,
+                workerUrl: proxy?.url.toString(),
+                workerSecret: worker && workerSecret,
+              }),
               NODE_ENV: dev ? 'development' : 'production',
               MEDDIES_BROWSER_CLOCK_FILE: clockFile ?? '',
               MEDDIES_BROWSER_ROUTE_HOLD_URL: proxy ? new URL(routeRenderPath, proxy.url).href : '',
-              MEDICINES_WORKER_URL: proxy?.url.toString() ?? '',
-              MEDICINES_WORKER_SECRET: worker ? workerSecret : '',
-              AUTH_URL: origin,
-              AUTH_SECRET: token ? secret : '',
-              AUTH_GOOGLE_ID: token ? 'synthetic-client' : '',
-              AUTH_GOOGLE_SECRET: token ? 'synthetic-secret' : '',
-              AUTH_ALLOWED_EMAILS: token ? email : '',
-              AUTH_SESSION_VERSION: token ? '1' : '',
             },
             stdio: ['ignore', 'pipe', 'pipe'],
           },

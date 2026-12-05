@@ -22,6 +22,7 @@
     "test:browser": "playwright test --project=phone --grep-invert @visual",
     "test:browser:build": "node scripts/test-browser-build.mjs",
     "test:browser:visual": "node scripts/test-browser-build.mjs --visual",
+    "sim:check": "tsx tests/simulator/cli.ts",
     "lint": "node scripts/check-architecture.mjs && knip --no-progress && eslint .",
     "lint:line-budget": "node scripts/line-budget.mjs",
     "lint:changed": "node scripts/lint-changed.mjs",
