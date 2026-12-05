@@ -5,6 +5,7 @@ import { Field, FieldError, FieldLabel, FieldTitle } from '@/components/ui/field
 import { TimePicker } from '@/components/ui/time-picker'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatLongDay, formatShortDay } from '@/lib/calendar-date'
+import { isTimeOfDay } from '@/lib/time-of-day'
 import type { TakenFormOutput, TakenFormValues } from './taken-form-schema'
 import { useSchedulingClock } from './scheduling-clock'
 
@@ -15,22 +16,34 @@ const sublabel = 'text-body-sm font-bold text-muted-foreground'
 /**
  * The Taken at row's own day and time (595·A4, A5): the day as a ToggleGroup of `days`
  * (takenDayOptions) shown as short days and named as long days, with today named beside Day, then
- * the time on its own row so its digits stay on one line (#277). Changing either chooses it.
+ * the time on its own row so its digits stay on one line (#277). Changing either chooses it, and
+ * a minute after `now` shows its error at once rather than on Save (docs/forms.md, Validation).
  */
 export function TakenOtherFields({
   id,
   form,
   days,
-  today,
+  now,
   saving,
 }: {
   id: string
   form: UseFormReturn<TakenFormValues, unknown, TakenFormOutput>
   days: string[]
-  today: string
+  /** The Now minute on screen, 'YYYY-MM-DDTHH:MM'. */
+  now: string
   saving: boolean
 }) {
   const clock = useSchedulingClock()
+  const today = now.slice(0, 10)
+
+  function choose(next: string, onChange: (value: string) => void) {
+    form.setValue('when', 'other')
+    onChange(next)
+    const { date, time } = form.getValues()
+    // A shown error also rechecks, so it clears once the minute has passed.
+    if (form.getFieldState('time').error || (isTimeOfDay(time) && `${date}T${time}` > now))
+      void form.trigger('time')
+  }
   return (
     <>
       <Controller
@@ -57,9 +70,7 @@ export function TakenOtherFields({
               value={field.value ? [field.value] : []}
               onValueChange={(value) => {
                 const next = value[0] as string | undefined
-                if (!next) return
-                form.setValue('when', 'other')
-                field.onChange(next)
+                if (next) choose(next, field.onChange)
               }}
               onBlur={field.onBlur}
             >
@@ -98,10 +109,7 @@ export function TakenOtherFields({
               id={`${id}-time`}
               label="Taken time in Istanbul"
               value={field.value}
-              onValueChange={(next) => {
-                form.setValue('when', 'other')
-                field.onChange(next)
-              }}
+              onValueChange={(next) => choose(next, field.onChange)}
               onBlur={field.onBlur}
               disabled={saving}
               aria-invalid={fieldState.invalid}

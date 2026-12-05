@@ -36,7 +36,9 @@ Visual rules and copy: [DESIGN.md](../DESIGN.md).
   change. `shouldFocusError` focuses the first invalid control in registration order. When
   a control mounts conditionally above others (the intake form's _Other_ date and time),
   set `shouldFocusError: false` and focus the first error in screen order from
-  `handleSubmit`'s invalid callback, as `taken-form.tsx` does.
+  `handleSubmit`'s invalid callback, as `taken-form.tsx` does. Exception: a future Day or
+  Time under _Earlier_ shows _Choose a time that has passed._ as soon as it is picked
+  ([`taken-other-fields.tsx`](../src/features/schedules/taken-other-fields.tsx)).
 - **Submission:** `handleSubmit` awaits the real save, reconciliation included. A
   synchronous ref lock is the duplicate-submit guard; `isSubmitting` only drives the
   disabled fieldset and _Saving…_ label.
