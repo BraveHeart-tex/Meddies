@@ -70,8 +70,9 @@ describe('saving', () => {
     expect(restoredBody).toEqual(enteredBody)
   })
 
-  // #265: catches the Amount sheet stepping, validating or saving Liquid off the 0.1 ml grid.
-  test('the Amount sheet steps Liquid by 0.1 ml, shows both ml errors and saves decimals', async () => {
+  // #265, #582: catches the Amount sheet stepping Liquid by other than 1 ml, or validating or
+  // saving it off the 0.1 ml grid.
+  test('the Amount sheet steps Liquid by 1 ml, shows both ml errors and saves decimals', async () => {
     const { posted } = api([], undefined, syrup)
     const { user, onSaved } = await openSetup()
     await fillIn(user)
@@ -82,7 +83,9 @@ describe('saving', () => {
     const done = within(dialog).getByRole('button', { name: 'Done' })
     expect(amount).toHaveAccessibleDescription(/^ml/)
     await user.click(within(dialog).getByRole('button', { name: 'More: Amount' }))
-    expect(amount).toHaveValue('1.1')
+    expect(amount).toHaveValue('2')
+    await user.click(within(dialog).getByRole('button', { name: 'Fewer: Amount' }))
+    expect(amount).toHaveValue('1')
     await user.clear(amount)
     await user.paste('1.25')
     await user.click(done)

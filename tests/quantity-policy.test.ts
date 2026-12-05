@@ -113,15 +113,22 @@ test('stepping snaps to the grid, never below the minimum, and starts there from
   assert.equal(stepQuantity('1.2', 'tablet', 1), '1½')
   assert.equal(stepQuantity('1.2', 'tablet', -1), '1')
   assert.equal(stepQuantity('1.5', 'capsule', 1), '2')
-  // Liquid: exact tenths, no float drift.
-  assert.equal(stepQuantity('0.2', 'liquid', 1), '0.3')
-  assert.equal(stepQuantity('0.6', 'liquid', 1), '0.7')
-  assert.equal(stepQuantity('1', 'liquid', -1), '0.9')
-  assert.equal(stepQuantity('1,4', 'liquid', 1), '1.5')
+  // #582: catches Liquid presses moving by the 0.1 ml typing grid instead of whole ml.
+  let liquid = '1'
+  for (let press = 0; press < 4; press++) liquid = stepQuantity(liquid, 'liquid', 1)
+  assert.equal(liquid, '5')
+  assert.equal(stepQuantity('2', 'liquid', -1), '1')
+  assert.equal(stepQuantity('1.4', 'liquid', 1), '2')
+  assert.equal(stepQuantity('1,4', 'liquid', -1), '1')
+  assert.equal(stepQuantity('0.7', 'liquid', 1), '1')
+  assert.equal(stepQuantity('0.7', 'liquid', -1), '0.1')
+  assert.equal(stepQuantity('1.25', 'liquid', 1), '2')
+  assert.equal(stepQuantity('1', 'liquid', -1), '0.1')
+  assert.equal(stepQuantity('1', 'liquid', -1, true), '0')
   assert.equal(stepQuantity('0.1', 'liquid', -1), '0.1')
-  assert.equal(stepQuantity('', 'liquid', 1), '0.1')
-  assert.equal(stepQuantity('1.25', 'liquid', 1), '1.3')
-  assert.equal(stepQuantity('1.25', 'liquid', -1), '1.2')
+  assert.equal(stepQuantity('0.1', 'liquid', 1), '1')
+  assert.equal(stepQuantity('', 'liquid', 1), '1')
+  assert.equal(stepQuantity('', 'liquid', -1), '1')
 })
 
 test('Tablet and Capsule validation keeps its safe halves and errors', () => {

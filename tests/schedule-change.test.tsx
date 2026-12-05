@@ -136,8 +136,9 @@ describe('changing a Clock schedule', () => {
     ])
   })
 
-  // #265: catches Change schedule stepping, validating or saving Liquid off the 0.1 ml grid.
-  test('a Liquid change steps by 0.1 ml, shows both ml errors and saves decimals', async () => {
+  // #265, #582: catches Change schedule stepping Liquid by other than 1 ml, or validating or
+  // saving it off the 0.1 ml grid.
+  test('a Liquid change steps by 1 ml, shows both ml errors and saves decimals', async () => {
     const { edits } = api(
       [
         {
@@ -157,7 +158,9 @@ describe('changing a Clock schedule', () => {
     expect(amount(2)).toHaveValue('2.5')
     expect(amount(2)).toHaveAccessibleDescription('ml')
     await user.click(button('More: Time 2 amount'))
-    expect(amount(2)).toHaveValue('2.6')
+    expect(amount(2)).toHaveValue('3')
+    await user.click(button('Fewer: Time 2 amount'))
+    expect(amount(2)).toHaveValue('2')
 
     await user.clear(amount(1))
     await user.paste('1.25')
@@ -176,7 +179,7 @@ describe('changing a Clock schedule', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(edits[0].times).toEqual([
       { time: '08:00', quantity: 4.5 },
-      { time: '20:00', quantity: 2.6 },
+      { time: '20:00', quantity: 2 },
     ])
   })
 
