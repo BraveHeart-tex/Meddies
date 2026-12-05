@@ -17,12 +17,11 @@ import { useSessionFormDraft } from '@/lib/use-session-form-draft'
 import type { AttemptForm, SaveProblem } from '../schedules/dose-save-state'
 import { DoseSaveProblem } from '../schedules/dose-save-problem'
 import {
-  takenDayOptions,
-  takenAtLocal,
   takenFormSchema,
   type TakenFormOutput,
   type TakenFormValues,
 } from '../schedules/taken-form-schema'
+import { takenAtLocal, takenDayOptions } from '../schedules/taken-time'
 import { PinnedActions, type ActionsSlot } from '../schedules/pinned-actions'
 import { TakenAmountField } from '../schedules/taken-amount-field'
 import { TakenTimeRow } from '../schedules/taken-time-row'

@@ -26,6 +26,11 @@ implementation: copy its streaming source. Saves, drafts and session end follow
   [`today-doses-section.tsx`](../src/features/schedules/today-doses-section.tsx) (the cached
   section on warm navigation, else
   [`today-skeleton.tsx`](../src/features/schedules/today-skeleton.tsx)).
+- Deferred code: the dose drawers' Taken form and Unscheduled dose form, with their form
+  libraries, load once the browser is idle after the rows render, or at once when a drawer
+  opens first, through [`deferred-component.ts`](../src/lib/deferred-component.ts). Code dose
+  rows import statically stays free of them; the shared Taken time helpers live in
+  [`taken-time.ts`](../src/features/schedules/taken-time.ts).
 - Query keys and options: [`schedules/queries.ts`](../src/features/schedules/queries.ts),
   [`medicines/queries.ts`](../src/features/medicines/queries.ts).
 - Specs: [`today-streaming.spec.ts`](../tests/browser/today-streaming.spec.ts),

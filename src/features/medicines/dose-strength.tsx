@@ -1,6 +1,6 @@
 import type { StrengthSnapshot } from '@/lib/strength-snapshot'
 import { isMedicineType } from '@/lib/quantity-policy'
-import { instantOf, localMinute } from '../schedules/taken-form-schema'
+import { instantOf, localMinute } from '../schedules/taken-time'
 import type { Medicine } from './contract'
 
 /** Saved facts win over current medication details until an authoritative dose read updates them. */

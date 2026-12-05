@@ -15,10 +15,9 @@ import { formatQuantity, parseQuantity, quantityLabel } from '@/lib/quantity-pol
 import { cn } from '@/lib/utils'
 import type { TakenAmount } from './use-taken-amount'
 import type { DoseOccurrence } from './contract'
-import { offsetLabel } from './taken-form'
 import type { Medicine } from '@/features/medicines/contract'
 import { TakenTimePanel } from './taken-time-panel'
-import { instantOf, localMinute } from './taken-form-schema'
+import { instantOf, localMinute, offsetLabel } from './taken-time'
 
 type TakenDose = Extract<DoseOccurrence, { status: 'Taken' }>
 

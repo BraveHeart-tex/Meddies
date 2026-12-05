@@ -9,7 +9,7 @@ import { DoseStrength } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
 import { isTakenDateAllowed, type DoseOccurrence } from './contract'
 import { useSchedulingClock } from './scheduling-clock'
-import { localMinute, takenDayOptions } from './taken-form-schema'
+import { localMinute, takenDayOptions } from './taken-time'
 import { useCurrentMinute } from './use-current-minute'
 import type { TakenAmount } from './use-taken-amount'
 

@@ -8,7 +8,6 @@ import { medicineForDose } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
 import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 import { SkippedForm } from './skipped-form'
-import { TakenForm } from './taken-form'
 import { DoseDrawer } from './dose-drawer'
 import { OutcomeChoice } from './outcome-choice'
 import { outcomeConfirmation } from './dose-confirmation'
@@ -29,6 +28,11 @@ import {
 import { useSnooze } from '@/features/snoozes/use-snooze'
 import { pressHandlers } from '@/components/ui/press-feedback'
 import { useReminderLinkOpen } from './reminder-link-provider'
+import { deferredComponent } from '@/lib/deferred-component'
+
+// The Taken form and its form libraries stay off the screen's first load (#660).
+const takenForm = deferredComponent(() => import('./taken-form').then((module) => module.TakenForm))
+const TakenForm = takenForm.Deferred
 
 type Outcome = DoseOutcomeRecord['outcome']
 export type DoseDrawerOpener = { open: (outcome: Outcome) => void }
@@ -68,6 +72,7 @@ export function DoseActions({
   const focusTakenAtOnOpen = useRef(false)
   const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(!!draft.initial?.editor)
   const [savingOutcome, setSavingOutcome] = useState<Outcome>('Taken')
+  takenForm.usePreload()
   const {
     submit,
     refresh,
