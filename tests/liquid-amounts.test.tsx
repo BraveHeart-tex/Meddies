@@ -8,7 +8,7 @@ import { MedicinePanel } from '../src/features/medicines/medicine-panel'
 import type { DailySchedule, DoseRecord } from '../src/features/schedules/contract'
 import { HistoryDay } from '../src/features/schedules/history-day'
 import { scheduleHistoryDay } from '../src/features/schedules/occurrences'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { seedUnscheduledDay } from '../src/features/unscheduled-doses/queries'
@@ -81,7 +81,7 @@ const clientAt = (now: string, records: DoseRecord[] = []) =>
   })
 
 test('Today shows a Liquid dose in ml beside its strength (265·S8)', async () => {
-  renderWith(clientAt(EARLY), <SchedulePanel mode="today" initialNow={EARLY} />)
+  renderWith(clientAt(EARLY), <TodayPanel initialNow={EARLY} />)
   const list = await screen.findByRole('list', { name: "Today's doses" })
   expect(within(list).getByText('250 mg/5 ml · 5 ml')).toBeVisible()
   expect(within(list).getByText('250 mg/5 ml · 2.5 ml')).toBeVisible()

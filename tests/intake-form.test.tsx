@@ -7,7 +7,7 @@ import { Toaster } from '../src/components/ui/toast'
 import type { Medicine } from '../src/features/medicines/contract'
 import { medicineKeys } from '../src/features/medicines/queries'
 import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules/contract'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { openAmountCorrection } from './helpers/dose-review'
@@ -89,7 +89,7 @@ function session() {
       <QueryClientProvider client={client}>
         <Toaster>
           <TodayHeader initialNow={now} />
-          <SchedulePanel mode="today" initialNow={now} />
+          <TodayPanel initialNow={now} />
         </Toaster>
       </QueryClientProvider>
     )

@@ -7,6 +7,7 @@ import type { Medicine } from '../src/features/medicines/contract'
 import type { DailySchedule } from '../src/features/schedules/contract'
 import { scheduleToday } from '../src/features/schedules/occurrences'
 import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import { ALL_WEEKDAYS } from '../src/features/schedules/weekdays'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { Toaster } from '../src/components/ui/toast'
@@ -118,12 +119,16 @@ function renderPanel(mode: 'list' | 'detail' | 'today', manage = false) {
   return render(
     <QueryClientProvider client={client}>
       <Toaster>
-        <SchedulePanel
-          mode={mode}
-          initialMedicineId={magnesium.id}
-          initialNow={initialNow}
-          manage={manage}
-        />
+        {mode === 'today' ? (
+          <TodayPanel initialNow={initialNow} />
+        ) : (
+          <SchedulePanel
+            mode={mode}
+            initialMedicineId={magnesium.id}
+            initialNow={initialNow}
+            manage={manage}
+          />
+        )}
       </Toaster>
     </QueryClientProvider>,
   )

@@ -20,7 +20,8 @@ implementation: copy its streaming source. Saves, drafts and session end follow
   in `<Suspense>` with `PrivateQueryHandoff`.
 - Server prefetch: [`schedules/prefetch.ts`](../src/features/schedules/prefetch.ts) into the
   request client from [`request-query-client.ts`](../src/lib/request-query-client.ts).
-- Section: [`schedule-panel.tsx`](../src/features/schedules/schedule-panel.tsx) and
+- Section: Today's own panel [`today-panel.tsx`](../src/features/schedules/today-panel.tsx),
+  which imports no Medications screens, and
   [`today-schedule.tsx`](../src/features/schedules/today-schedule.tsx); stable host
   [`today-doses-section.tsx`](../src/features/schedules/today-doses-section.tsx) (the cached
   section on warm navigation, else

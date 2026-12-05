@@ -8,7 +8,7 @@ import type { Medicine } from '../src/features/medicines/contract'
 import { MedicinePanel } from '../src/features/medicines/medicine-panel'
 import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules/contract'
 import { scheduleToday } from '../src/features/schedules/occurrences'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { openAmountCorrection } from './helpers/dose-review'
@@ -116,7 +116,7 @@ function renderWith(ui: React.ReactNode) {
 // (taken-facts.tsx).
 test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#265)', async () => {
   const { writes } = api(inhaler, [schedule])
-  const user = renderWith(<SchedulePanel mode="today" initialNow={now} />)
+  const user = renderWith(<TodayPanel initialNow={now} />)
   await user.click(
     await screen.findByRole('button', { name: 'Record dose for Salbutamol scheduled at 08:00' }),
   )

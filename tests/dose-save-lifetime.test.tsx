@@ -13,7 +13,7 @@ import { Toaster } from '../src/components/ui/toast'
 import type { Medicine } from '../src/features/medicines/contract'
 import { medicineKeys } from '../src/features/medicines/queries'
 import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules/contract'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import { TodayDosesReady, TodayDosesSection } from '../src/features/schedules/today-doses-section'
 import { scheduleKeys } from '../src/features/schedules/queries'
 import { TodayHeader } from '../src/features/schedules/today-header'
@@ -100,7 +100,7 @@ function session() {
           {today ? (
             <>
               <TodayHeader initialNow={now} />
-              <SchedulePanel mode="today" initialNow={now} />
+              <TodayPanel initialNow={now} />
             </>
           ) : (
             <p>Medications</p>

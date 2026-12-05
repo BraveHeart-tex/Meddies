@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { describe, expect, test, vi } from 'vitest'
 import { medicineKeys } from '../src/features/medicines/queries'
 import { scheduleKeys } from '../src/features/schedules/queries'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import { TodayDosesSection } from '../src/features/schedules/today-doses-section'
 import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
@@ -214,7 +214,7 @@ describe('server hydration', () => {
         <TodayHeader initialNow={initialNow} />
         {streamed && (
           <PrivateQueryHandoff state={dehydrate(serverClient)}>
-            <SchedulePanel mode="today" initialNow={initialNow} />
+            <TodayPanel initialNow={initialNow} />
           </PrivateQueryHandoff>
         )}
       </QueryClientProvider>
@@ -245,7 +245,7 @@ describe('server hydration', () => {
         {/* As the page composes it: the shell header outside the streamed section's boundary. */}
         <TodayHeader initialNow={initialNow} />
         <PrivateQueryHandoff state={dehydrate(serverClient)}>
-          <SchedulePanel mode="today" initialNow={initialNow} />
+          <TodayPanel initialNow={initialNow} />
         </PrivateQueryHandoff>
       </QueryClientProvider>,
     )

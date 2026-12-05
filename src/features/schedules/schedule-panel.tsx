@@ -5,7 +5,6 @@ import type { Medicine } from '@/features/medicines/contract'
 import { useMedicines } from '@/features/medicines/queries'
 import { SchedulingClockProvider } from './scheduling-clock'
 import { useScheduleSnapshot } from './queries'
-import { TodaySchedule } from './today-schedule'
 import { ScheduleSetupForm } from './schedule-setup-form'
 import { istanbulDate } from './contract'
 import { MedicineRecordScreen } from '@/features/medicines/medicine-record-screen'
@@ -37,7 +36,7 @@ export function SchedulePanel({
 }: {
   /** The server scheduling time at render, until a newer schedules snapshot replaces it. */
   initialNow: string
-  mode?: 'today' | 'setup' | 'resume' | 'list' | 'detail' | 'archived'
+  mode?: 'setup' | 'resume' | 'list' | 'detail' | 'archived'
   initialMedicineId?: string
   /** Runs after the server confirms a first schedule. */
   onScheduleSaved?: (medicine: Medicine) => void
@@ -56,7 +55,7 @@ export function SchedulePanel({
   onRecordSaved?: (medicine: MedicineRecord, kind: 'fix' | 'strength' | 'type') => void
   detailHeadingRef?: Ref<HTMLHeadingElement>
 }) {
-  const schedulesRead = useScheduleSnapshot({ serverEntry: serverEntry || mode === 'today' })
+  const schedulesRead = useScheduleSnapshot({ serverEntry })
   const { snapshot } = schedulesRead
   const medicinesRead = useMedicines({ serverEntry })
   // The latest server scheduling time anchors the clock: a snapshot cached before this render
@@ -65,7 +64,6 @@ export function SchedulePanel({
   return (
     <SchedulingClockProvider serverNow={now}>
       <div className="space-y-10">
-        {mode === 'today' && <TodaySchedule schedulesRead={schedulesRead} serverNow={now} />}
         {mode === 'list' && (
           <MedicationsList
             medicinesRead={medicinesRead}

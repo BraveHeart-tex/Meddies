@@ -8,7 +8,7 @@ import type { Medicine } from '../../src/features/medicines/contract'
 import { MedicinePanel } from '../../src/features/medicines/medicine-panel'
 import type { DailySchedule, DoseOutcomeRecord } from '../../src/features/schedules/contract'
 import { scheduleToday } from '../../src/features/schedules/occurrences'
-import { SchedulePanel } from '../../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../../src/features/schedules/today-panel'
 import type { UnscheduledDose } from '../../src/features/unscheduled-doses/contract'
 import { istanbulDate } from '../../src/lib/calendar-date'
 import { createQueryClient } from '../../src/lib/session-query-client'
@@ -137,7 +137,7 @@ export function renderToday() {
   render(
     <QueryClientProvider client={client}>
       <Toaster>
-        <SchedulePanel mode="today" initialNow={now} />
+        <TodayPanel initialNow={now} />
       </Toaster>
     </QueryClientProvider>,
   )
