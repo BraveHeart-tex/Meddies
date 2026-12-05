@@ -28,6 +28,9 @@ export const metadata: Metadata = {
       },
     ],
   },
+  // Next renders `appleWebApp.capable` only as `mobile-web-app-capable`; iOS shows the
+  // startup image on a Home Screen launch only with the Apple-prefixed tag.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 }
 
 export const viewport = {
