@@ -39,8 +39,9 @@ MEDDIES_BROWSER_DEV=1 pnpm test:browser tests/browser/medicine-add-drawer.spec.t
 
 This starts `next dev --webpack` per test with no production build. StrictMode double
 effects and on-demand compilation make dev mode iteration-only: confirm streaming, request
-counts and layout shift with the wrapper before trusting them. `next dev` does not
-prefetch, so cold-navigation journeys need the production build.
+counts, layout shift and Back/Forward scroll restoration with the wrapper
+(`pnpm test:browser:build`) before trusting them. `next dev` does not prefetch, so
+cold-navigation journeys need the production build.
 
 **Does it fail without the change?** Run it on the commit before the change in a separate
 worktree instead of stashing, or read that commit's Release run:
