@@ -32,6 +32,7 @@ export const toolingTests = [
   'tests/refresh-pr-evidence-head.test.ts',
   'tests/release-guard.test.ts',
   'tests/release.test.ts',
+  'tests/simulator-frames.test.ts',
   'tests/start-issue.test.ts',
   'tests/today-imports.test.ts',
   'tests/verify.test.ts',

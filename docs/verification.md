@@ -211,12 +211,53 @@ Add focused checks by risk:
 - **Synthetic vs device:** the `phone` project is Chromium at 402×874 and is never iPhone
   evidence. Device checks (installed-PWA behavior, safe areas, the software keyboard,
   gestures, VoiceOver, resume after suspend with a pending save) are human acceptance: list
-  them as outstanding in the evidence. Integrated accessibility review stays in #65.
+  them as outstanding in the evidence. The
+  [installed-app simulator check](#installed-app-simulator-check) supports a visual check
+  of them but does not replace it. Integrated accessibility review stays in #65.
 
 Pick cases that exercise each relevant risk rather than a viewport × motion × state
 matrix. Batch review after implementation, reuse current evidence for unchanged behavior,
 and repeat only after relevant fixes. The [PRODUCT.md](../PRODUCT.md) accessibility
 safeguards apply whichever checks run.
+
+### Installed-app simulator check
+
+To see a change in the installed Home Screen app, such as a cold launch, use the booted
+iPhone 17 simulator, one command per step (needs agent-device, Xcode and ffmpeg):
+
+```sh
+pnpm sim:check install             # once per simulator: adds the Meddies sim 4310 icon
+pnpm sim:check launch launch.mp4   # records a cold launch, 15 s by default (--seconds)
+pnpm sim:check run launch.mp4      # install, then launch
+pnpm sim:check frames launch.mp4 --x 400 --color '#fdfdfd' --tolerance 3
+pnpm sim:check serve               # only serve, until Ctrl-C
+```
+
+Each step builds when stale, serves the production build on `http://localhost:4310`
+(`--port`) against an empty journey Worker, and stops it when done. Conditions no config
+file shows:
+
+- **Session:** a local proxy adds the synthetic journey session cookie to every request,
+  and `next start` gets the journey Auth.js values: `.env.local` lets only the maintainer's
+  email sign in, and the Home Screen app keeps its own cookies.
+- **Worker:** the empty local D1 shows Today's empty state; without a Worker, Today is
+  unavailable.
+- **Home Screen:** `install` writes the web clip into the simulator's data directory and
+  restarts SpringBoard, with no Safari taps, whose labels follow the simulator's language.
+  The icon is named for its port and tapped by name after paging from the first Home
+  Screen page; another port needs `install` again. A new clip's first launch shows a white
+  screen for several seconds.
+- **agent-device:** `launch` attaches to SpringBoard, since agent-device brings its
+  session's app back to the front, and first quits `com.apple.webapp`, the process every
+  Home Screen app runs in. A session another workspace holds blocks the device; release it
+  with the `agent-device close --session <name>` its error names.
+- **Frames:** `frames` prints, per run of frames, the first row from the top whose pixels
+  across the column (at least 2 px wide) match the color. Rows are video pixels. Early
+  frames show the Home Screen's launch zoom, so read rows from the first frame on the app's
+  canvas. The simulator writes frames only when the screen changes.
+
+A simulator recording supports a visual check; it is not device evidence. Physical iPhone
+checks stay outstanding human acceptance.
 
 ## Refactors
 
