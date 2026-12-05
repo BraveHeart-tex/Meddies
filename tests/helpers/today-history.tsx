@@ -14,7 +14,7 @@ import type {
 } from '../../src/features/schedules/contract'
 import { HistoryResults } from '../../src/features/schedules/history-results'
 import { scheduleKeys } from '../../src/features/schedules/queries'
-import { SchedulePanel } from '../../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../../src/features/schedules/today-panel'
 import { SchedulingClockProvider } from '../../src/features/schedules/scheduling-clock'
 import { TodayHeader } from '../../src/features/schedules/today-header'
 import { createQueryClient } from '../../src/lib/session-query-client'
@@ -160,7 +160,7 @@ export function session(
           {view === 'today' ? (
             <>
               <TodayHeader initialNow={now} />
-              <SchedulePanel mode="today" initialNow={now} />
+              <TodayPanel initialNow={now} />
             </>
           ) : view === 'history' ? (
             <SchedulingClockProvider serverNow={now}>

@@ -11,7 +11,7 @@ import { TypeTile } from '../src/features/medicines/type-tile'
 import type { DailySchedule, DoseRecord } from '../src/features/schedules/contract'
 import { HistoryDay } from '../src/features/schedules/history-day'
 import { scheduleHistoryDay } from '../src/features/schedules/occurrences'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import type { MedicineType } from '../src/lib/quantity-policy'
 
@@ -90,7 +90,7 @@ function typeGlyph(type: MedicineType) {
 }
 
 test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 1 drop · took 2 drops" (265·S8)', async () => {
-  renderWith(clientAt(LATER, [dropsTaken]), <SchedulePanel mode="today" initialNow={LATER} />)
+  renderWith(clientAt(LATER, [dropsTaken]), <TodayPanel initialNow={LATER} />)
   const list = await screen.findByRole('list', { name: "Today's doses" })
   expect(within(list).getByText('100 mcg per puff · 2 puffs')).toBeVisible()
   expect(within(list).getByText('0.5% · 1 drop · took 2 drops')).toBeVisible()
@@ -98,7 +98,7 @@ test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 1 drop · took 2 dr
 })
 
 test('Today shows the Drops icon and "0.5% · 1 drop" on Up next (265·S8)', async () => {
-  renderWith(clientAt(EARLY), <SchedulePanel mode="today" initialNow={EARLY} />)
+  renderWith(clientAt(EARLY), <TodayPanel initialNow={EARLY} />)
   await screen.findByRole('list', { name: "Today's doses" })
   const card = screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot="card"]')
   expect(within(card as HTMLElement).getByText('0.5% · 1 drop')).toBeVisible()

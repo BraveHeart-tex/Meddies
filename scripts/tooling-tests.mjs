@@ -32,6 +32,7 @@ export const toolingTests = [
   'tests/release-guard.test.ts',
   'tests/release.test.ts',
   'tests/start-issue.test.ts',
+  'tests/today-imports.test.ts',
   'tests/verify.test.ts',
   'tests/wait-pr.test.ts',
 ]

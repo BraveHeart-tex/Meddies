@@ -9,7 +9,7 @@ import { MedicationsScreen } from '@/features/medicines/medications-screen'
 import { MedicinePanel } from '@/features/medicines/medicine-panel'
 import { HistoryDateNav } from '@/features/schedules/history-date-nav'
 import { HistoryResults } from '@/features/schedules/history-results'
-import { SchedulePanel } from '@/features/schedules/schedule-panel'
+import { TodayPanel } from '@/features/schedules/today-panel'
 import { ReminderLinkProvider } from '@/features/schedules/reminder-link-provider'
 import { SchedulingClockProvider } from '@/features/schedules/scheduling-clock'
 import { TodayHeader } from '@/features/schedules/today-header'
@@ -108,7 +108,7 @@ export const builtFrames = [
         <AppShell current="/">
           <ScreenStack>
             <TodayHeader initialNow={NOW} />
-            <SchedulePanel mode="today" initialNow={NOW} />
+            <TodayPanel initialNow={NOW} />
           </ScreenStack>
         </AppShell>
       </FixtureQuery>
@@ -127,7 +127,7 @@ export const builtFrames = [
           <ScreenStack>
             <TodayHeader initialNow={NOW} />
             <ReminderLinkProvider occurrence={`${magnesiumSchedule.id}:${morningTaken.dueAt}`}>
-              <SchedulePanel mode="today" initialNow={NOW} />
+              <TodayPanel initialNow={NOW} />
             </ReminderLinkProvider>
           </ScreenStack>
         </AppShell>

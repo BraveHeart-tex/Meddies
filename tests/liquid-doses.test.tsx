@@ -8,7 +8,7 @@ import type { Medicine } from '../src/features/medicines/contract'
 import { MedicinePanel } from '../src/features/medicines/medicine-panel'
 import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules/contract'
 import { scheduleToday } from '../src/features/schedules/occurrences'
-import { SchedulePanel } from '../src/features/schedules/schedule-panel'
+import { TodayPanel } from '../src/features/schedules/today-panel'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { openAmountCorrection } from './helpers/dose-review'
@@ -129,7 +129,7 @@ async function pickTime(user: ReturnType<typeof userEvent.setup>, time: string) 
 
 test('a scheduled Liquid dose saves as taken and changes in 1 ml steps', async () => {
   const { writes } = api({ schedules: [schedule] })
-  const user = renderWith(<SchedulePanel mode="today" initialNow={now} />)
+  const user = renderWith(<TodayPanel initialNow={now} />)
   await user.click(await screen.findByRole('button', { name: 'I took it, Amoxicillin at 14:00' }))
   const drawer = await screen.findByRole('dialog', { name: 'Amoxicillin' })
   const amount = within(drawer).getByLabelText(/^Amount/)
@@ -186,7 +186,7 @@ test('an Unscheduled Liquid dose saves in ml and shows both ml errors', async ()
 
 test('changing an Unscheduled Liquid dose reads "Taken at 13:10, 2.4 ml"', async () => {
   const { writes } = api({ doses: [noonDose] })
-  const user = renderWith(<SchedulePanel mode="today" initialNow={now} />)
+  const user = renderWith(<TodayPanel initialNow={now} />)
   await user.click(
     await screen.findByRole('button', {
       name: 'Review dose for Amoxicillin taken at 12:30, not on a schedule',

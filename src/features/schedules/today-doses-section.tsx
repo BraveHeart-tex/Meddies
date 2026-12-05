@@ -5,7 +5,7 @@ import type { Medicine } from '@/features/medicines/contract'
 import { medicineKeys } from '@/features/medicines/queries'
 import { useCachedQueryData } from '@/lib/use-cached-query-data'
 import { scheduleKeys, type ScheduleSnapshot } from './queries'
-import { SchedulePanel } from './schedule-panel'
+import { TodayPanel } from './today-panel'
 import { TodayDosesLoading } from './today-skeleton'
 
 /**
@@ -38,7 +38,7 @@ export function TodayDosesSection({
     <StreamReady.Provider value={markReady}>
       {children}
       {ready || (snapshot && medicines) ? (
-        <SchedulePanel mode="today" initialNow={initialNow} />
+        <TodayPanel initialNow={initialNow} />
       ) : (
         <TodayDosesLoading />
       )}
