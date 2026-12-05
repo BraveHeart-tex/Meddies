@@ -59,7 +59,8 @@ export function AppShell({
               layoutScroll
               aria-label="Primary"
               // Display none so a full-screen modal also takes the tabs out of the focus order.
-              className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom,0px))] z-10 mx-auto max-w-2xl [body:has([data-covers-tab-bar])_&]:hidden rounded-[2.125rem] border bg-card p-1.5 shadow-nav"
+              // Hidden until iOS settles the launch viewport (markViewportSettling).
+              className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom,0px))] z-10 mx-auto max-w-2xl [body:has([data-covers-tab-bar])_&]:hidden [[data-viewport-settling]_&]:invisible rounded-[2.125rem] border bg-card p-1.5 shadow-nav"
             >
               <ul className="flex flex-wrap gap-1">
                 {destinations.map(({ href, label, icon: Icon }) => {
