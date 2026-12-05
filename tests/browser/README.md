@@ -10,9 +10,9 @@ Install the browser once with `pnpm exec playwright install chromium`, then use 
 wrapper:
 
 ```sh
-pnpm test:browser:build                 # every journey except @visual (CI's job)
-pnpm test:browser:build today-skipped   # one journey, matched by file name
-pnpm test:browser:visual                # only the @visual journeys, on phone
+pnpm test:browser:build # every journey except @visual (CI's job)
+pnpm test:browser:build tests/browser/medicine-add-drawer.spec.ts # only this spec, excluding @visual
+pnpm test:browser:visual # only the @visual journeys, on phone
 ```
 
 The wrapper always runs `pnpm worker:build`, runs the shared production build only when the
@@ -28,9 +28,16 @@ setup to teardown) and `pnpm lab:capture`. A second holder fails before starting
 the running one; rerun it after that finishes. Holders release on failure, a killed holder's
 lock is replaced on the next run, and nested wrappers re-enter. `pnpm dev` holds nothing.
 
-**Dev mode** for iterating on one journey: `MEDDIES_BROWSER_DEV=1 pnpm test:browser <spec>`
-starts `next dev --webpack` per test with no production build. Stop any running
-`pnpm dev` or `pnpm dev:stack` first (they share the `.next/dev` lock). StrictMode double
+**Dev mode** for iterating on one spec needs the Worker bundle, including in a fresh
+worktree. After `pnpm install` and the browser install above, stop any running
+`pnpm dev` or `pnpm dev:stack` first (they share the `.next/dev` lock), then run:
+
+```sh
+pnpm worker:build
+MEDDIES_BROWSER_DEV=1 pnpm test:browser tests/browser/medicine-add-drawer.spec.ts
+```
+
+This starts `next dev --webpack` per test with no production build. StrictMode double
 effects and on-demand compilation make dev mode iteration-only: confirm streaming, request
 counts and layout shift with the wrapper before trusting them. `next dev` does not
 prefetch, so cold-navigation journeys need the production build.
@@ -40,7 +47,7 @@ worktree instead of stashing, or read that commit's Release run:
 
 ```sh
 git worktree add ../meddies-base <commit>^
-cd ../meddies-base && pnpm install && pnpm test:browser:build today-skipped
+cd ../meddies-base && pnpm install && pnpm test:browser:build tests/browser/medicine-add-drawer.spec.ts
 git worktree remove ../meddies-base
 ```
 
