@@ -2,12 +2,12 @@ import type { TakenFormOptions, TakenFormValues } from '../src/features/schedule
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { parseTakenDose } from '../src/features/schedules/contract'
+import { takenFormSchema } from '../src/features/schedules/taken-form-schema'
 import {
   quickTakenTimes,
   takenDayOptions,
   takenFormDefaults,
-  takenFormSchema,
-} from '../src/features/schedules/taken-form-schema'
+} from '../src/features/schedules/taken-time'
 
 // Istanbul is UTC+3: 14:00 local is 11:00Z.
 const now = '2035-06-15T14:00'

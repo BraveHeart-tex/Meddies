@@ -19,15 +19,14 @@ import type { DoseOccurrence } from '@/features/schedules/contract'
 import { DoseActions } from '@/features/schedules/dose-actions'
 import { DoseStatusBadge } from '@/features/schedules/dose-status-badge'
 import { DoseStatusLine } from '@/features/schedules/dose-status-line'
-import { offsetLabel } from '@/features/schedules/taken-form'
+import type { TakenFormOutput, TakenFormValues } from '@/features/schedules/taken-form-schema'
 import {
   localMinute,
+  offsetLabel,
   takenAtLocal,
   takenDayOptions,
   takenFormDefaults,
-  type TakenFormOutput,
-  type TakenFormValues,
-} from '@/features/schedules/taken-form-schema'
+} from '@/features/schedules/taken-time'
 import { TakenTimeRow } from '@/features/schedules/taken-time-row'
 import { formatTime } from '@/lib/calendar-date'
 import { quantityLabel } from '@/lib/quantity-policy'

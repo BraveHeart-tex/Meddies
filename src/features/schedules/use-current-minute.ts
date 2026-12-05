@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSchedulingClock } from './scheduling-clock'
-import { localMinute } from './taken-form-schema'
+import { localMinute } from './taken-time'
 
 /**
  * The Istanbul minute on the scheduling clock, advanced on each minute while `ticking`. `held`

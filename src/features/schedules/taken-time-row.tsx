@@ -13,7 +13,8 @@ import { Item } from '@/components/ui/item'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatShortDay } from '@/lib/calendar-date'
 import { cn } from '@/lib/utils'
-import { quickTakenTimes, type TakenFormOutput, type TakenFormValues } from './taken-form-schema'
+import type { TakenFormOutput, TakenFormValues } from './taken-form-schema'
+import { quickTakenTimes } from './taken-time'
 import { TakenOtherFields } from './taken-other-fields'
 
 // A swipe that starts on a control never closes the drawer.

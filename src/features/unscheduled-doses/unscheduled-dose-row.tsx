@@ -15,14 +15,20 @@ import type { SaveProblem } from '../schedules/dose-save-state'
 import { DoseDrawer } from '../schedules/dose-drawer'
 import { DoseSaveProblem } from '../schedules/dose-save-problem'
 import { DoseStatusBadge } from '../schedules/dose-status-badge'
-import { localMinute, takenFormDefaults } from '../schedules/taken-form-schema'
+import { localMinute, takenFormDefaults } from '../schedules/taken-time'
 import type { UnscheduledDose } from './contract'
 import { takenWhen } from './messages'
 import { NotOnScheduleChip } from './not-on-schedule-chip'
-import { UnscheduledDoseForm } from './unscheduled-dose-form'
 import { changeDraftKey, conflictMessage, doseSaveKey } from './unscheduled-saves'
 import { useUnscheduledSave } from './use-unscheduled-save'
 import { pressHandlers } from '@/components/ui/press-feedback'
+import { deferredComponent } from '@/lib/deferred-component'
+
+// The form and its form libraries stay off Today's and History's first load (#660).
+const unscheduledDoseForm = deferredComponent(() =>
+  import('./unscheduled-dose-form').then((module) => module.UnscheduledDoseForm),
+)
+const UnscheduledDoseForm = unscheduledDoseForm.Deferred
 
 const labels = { save: 'Save changes', retry: 'Try saving changes again' }
 
@@ -52,6 +58,7 @@ export function UnscheduledDoseRow({
   const draftKey = changeDraftKey(dose.id)
   const label = medicine?.label ?? 'Medication'
   const [open, setOpen] = useState(() => readSessionDraft(client, draftKey) !== undefined)
+  unscheduledDoseForm.usePreload()
   const save = useUnscheduledSave(doseSaveKey(dose.id), {
     medicine: { label, unit: medicine?.unit ?? 'tablet' },
     onFinished() {
