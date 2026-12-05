@@ -4,6 +4,7 @@ import '@/global.css'
 import localFont from 'next/font/local'
 import { cn } from '@/lib/utils'
 import { Toaster } from '@/components/ui/toast'
+import { MotionProvider } from '@/components/layout/motion-provider'
 
 const nunito = localFont({
   src: './fonts/nunito-variable.ttf',
@@ -44,7 +45,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={cn('font-sans', nunito.variable)}>
       <body>
-        <Toaster>{children}</Toaster>
+        <MotionProvider>
+          <Toaster>{children}</Toaster>
+        </MotionProvider>
       </body>
     </html>
   )
