@@ -2,7 +2,11 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { MedicationsLink, returnToMedicationPage } from '@/features/medicines/medications-nav'
+import {
+  MedicationsLink,
+  returnFromScheduleSetup,
+  returnToMedicationPage,
+} from '@/features/medicines/medications-nav'
 import { medicationsHref } from '@/features/medicines/routes'
 import { InfoIcon } from 'lucide-react'
 import { DiscardDrawer } from '@/components/discard-drawer'
@@ -106,29 +110,25 @@ export function ScheduleSetupForm({
     onSaved?.(medicine)
   }
 
-  function leave() {
-    returnToMedicationPage(medicineId)
-  }
-
   function cancel() {
     // A pending save carries on after leaving, as it does from any navigation.
     if (showsForm && !attempt.pending && hasScheduleEdits(client, base, Boolean(current)))
       setDiscarding(true)
-    else leave()
+    else returnFromScheduleSetup(medicineId)
   }
 
   function discard() {
     attempt.clear()
     discardScheduleDrafts(client, base)
     setDiscarding(false)
-    leave()
+    returnFromScheduleSetup(medicineId)
   }
 
   function review() {
     attempt.clear()
     discardScheduleDrafts(client, base)
     void client.invalidateQueries({ queryKey: scheduleKeys.all })
-    leave()
+    returnToMedicationPage(medicineId)
   }
 
   let body
