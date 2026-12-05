@@ -180,6 +180,9 @@ clean setting and gets a `bug` + `needs-triage` issue naming the failing specs.
 - **Local runs:** once after implementation, run only the journeys the ticket names plus
   any spec you added or changed, in one `pnpm test:browser:build <names>` run. No smoke
   set, no full suite.
+- **Shared shell:** a change to the root layout, `AppShell` or a root-level provider also
+  runs the streaming journeys locally: `*-streaming.spec.ts`, `route-loading.spec.ts` and
+  `mobile-routine.spec.ts`.
 - **Unrelated CI failure:** check whether it also fails on the commit before the change
   ([how](../tests/browser/README.md#running)). If yes, file a `bug` + `needs-triage`
   ticket and do not fix it in scope. If no, the change caused it: fix it.

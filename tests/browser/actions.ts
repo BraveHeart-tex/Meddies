@@ -314,3 +314,28 @@ export async function toastTransitionProperties(message: Locator) {
   )
   return value.split(', ')
 }
+
+/** Ids held by more than one element in the document, with their counts. Runs in the page. */
+export function duplicateIds(): [id: string, count: number][] {
+  const counts = new Map<string, number>()
+  for (const element of document.querySelectorAll('[id]'))
+    counts.set(element.id, (counts.get(element.id) ?? 0) + 1)
+  return [...counts].filter(([, count]) => count > 1)
+}
+
+/**
+ * A re-render that reaches a streamed Suspense boundary while it still hydrates can leave a
+ * hidden second copy of its content (#685); repeated ids are its cheapest trace. Hidden
+ * elements have no user-facing API, so the whole document is read in the page. The `page`
+ * fixture runs this after every journey except `@visual`, whose design-lab pages render
+ * several frames of one screen with the same ids.
+ */
+export async function expectNoDuplicateIds(page: Pick<Page, 'evaluate'>) {
+  const duplicates = await page.evaluate(duplicateIds)
+  if (duplicates.length)
+    throw new Error(
+      `Page holds duplicate element ids, often a streamed boundary rendered twice: ${duplicates
+        .map(([id, count]) => `#${id} (${count})`)
+        .join(', ')}`,
+    )
+}

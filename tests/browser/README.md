@@ -79,6 +79,9 @@ Each spec declares `test.use({ journey: { auth, storage, initialScheduleTime, se
 - **Auth** is a short-lived synthetic Auth.js session; no Google provider or real
   credentials. `app.api` and `page.request` act as the signed-in user; the `request`
   fixture stays anonymous.
+- **Duplicate ids:** the `page` fixture fails a journey, unless tagged `@visual`, when its
+  page ends with two elements sharing an id ([`actions.ts`](actions.ts)): the trace a
+  streamed boundary rendered twice leaves.
 - **Device registration:** `registerDevice(app)` in
   [`device-registration.ts`](device-registration.ts) registers a synthetic installation the
   contract parser accepts; never hand-write installation IDs or tokens.
