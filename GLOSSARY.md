@@ -123,8 +123,8 @@ same across reloads and devices.
 _Avoid_: slot, instance; write dose in UI copy
 
 **Dose outcome**:
-What the user recorded for an Occurrence: Taken or Skipped. Nothing records one except the user
-saving it.
+What the user recorded for an Occurrence: Taken or Skipped, until they Clear a dose. Nothing
+records one except the user saving it.
 _Avoid_: status, log entry; in UI copy, write what happened, or name Taken or Skipped
 
 **Taken**:
@@ -151,6 +151,12 @@ A dose the user records as taken with no Occurrence behind it, keeping its intak
 quantity. It is always Taken, never Skipped or Not logged, and never stands in for an Occurrence
 or moves later doses.
 _Avoid_: extra dose, PRN dose, unscheduled intake in new text; write dose in UI copy
+
+**Clear a dose**:
+Return a Taken or Skipped Occurrence to having no Dose outcome, after a confirm step. Its status
+follows the time again; stock treats it as never taken, its unsent reminders resume and its
+revisions stay on the server.
+_Avoid_: undo, unlog, delete, remove a scheduled dose
 
 **History date**:
 The day a dose was due, in Istanbul time; for an Unscheduled dose, the day it was taken. A

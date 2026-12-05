@@ -145,6 +145,9 @@ eligibility; all doses remain unconfirmed unless specified.
 - Original reminders due at the same instant for one owner go out as one reminder per Device
   registration, covering those without Taken or Skipped at processing time (#372). One recorded
   after its instant's reminder was submitted goes out on its own.
+- Taken or Skipped in these rules means the occurrence's latest outcome: a dose cleared before
+  processing gets its unsent reminders and Snoozes, and ones dropped while it was recorded stay
+  dropped (#594).
 - The reminder uses the generic wording in [copy](../copy.md#reminder-wording), never a medication
   name before the #37 opt-in. A reminder covering one occurrence carries its **Reminder link**; one
   covering several carries a Reminder link to their due instant.
