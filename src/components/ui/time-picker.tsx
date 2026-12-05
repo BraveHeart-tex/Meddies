@@ -131,12 +131,14 @@ export function TimePicker({
       onOpenChangeComplete={(open) => {
         if (!open) return
         // Wait for positioning and opening motion before revealing the target. This scroll
-        // never changes selection or highlight; an unchosen half stays unchosen.
+        // never changes selection or highlight; an unchosen half stays unchosen. It moves
+        // only the list: scrollIntoView would also scroll the page behind a Drawer.
         const target = openingTargets.current[part]
-        const option = Array.from(
-          popups.current[part]?.querySelectorAll('[role="option"]') ?? [],
-        ).find((item) => item.textContent?.trim() === target)
-        option?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' })
+        const popup = popups.current[part]
+        const option = Array.from(popup?.querySelectorAll('[role="option"]') ?? []).find(
+          (item) => item.textContent?.trim() === target,
+        )
+        if (popup && option) centerInList(popup, option)
       }}
       required={required}
       disabled={disabled}
@@ -172,4 +174,13 @@ export function TimePicker({
       {field('minute', MINUTES, optionLists.minute)}
     </div>
   )
+}
+
+/** Scrolls `list` so `option` sits at its vertical center, touching no other scroller. */
+function centerInList(list: HTMLElement, option: Element) {
+  const listBox = list.getBoundingClientRect()
+  const optionBox = option.getBoundingClientRect()
+  const optionCenter = optionBox.top + optionBox.height / 2
+  const listCenter = listBox.top + list.clientTop + list.clientHeight / 2
+  list.scrollTop += optionCenter - listCenter
 }

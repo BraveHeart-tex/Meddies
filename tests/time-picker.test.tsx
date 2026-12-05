@@ -103,9 +103,27 @@ test('opening reveals chosen parts and a fresh Istanbul hour without selecting i
   vi.stubEnv('TZ', 'Pacific/Kiritimati')
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2035-06-15T20:30:00Z'))
-  const scroll = vi.fn()
+  // Regression: scrollIntoView also scrolled the page behind the dose Drawer. Lay out rows
+  // 40px tall in a 200px list so only the list's own scrollTop can center the target.
+  const scrollIntoView = vi.fn()
   const original = Element.prototype.scrollIntoView
-  Element.prototype.scrollIntoView = scroll
+  Element.prototype.scrollIntoView = scrollIntoView
+  const listOf = (node: Element) => node.closest<HTMLElement>('[data-slot="select-content"]')
+  const box = (top: number, height: number) => ({ top, height }) as DOMRect
+  const layout = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    const list = listOf(this)
+    if (this === list) return box(100, 200)
+    if (!list || this.getAttribute('role') !== 'option') return box(0, 0)
+    const row = Array.from(list.querySelectorAll('[role="option"]')).indexOf(this)
+    return box(100 + row * 40 - list.scrollTop, 40)
+  })
+  const height = vi
+    .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.dataset.slot === 'select-content' ? 200 : 0
+    })
   const change = vi.fn()
   const user = userEvent.setup()
   const picker = (value: string) => (
@@ -121,13 +139,21 @@ test('opening reveals chosen parts and a fresh Istanbul hour without selecting i
   const hour = screen.getByRole('combobox', { name: 'Opening hour' })
   const minute = screen.getByRole('combobox', { name: 'Opening minute' })
   const open = async (trigger: HTMLElement, target: string, keyboard = false) => {
-    scroll.mockClear()
+    scrollIntoView.mockClear()
     if (keyboard) {
       trigger.focus()
       await user.keyboard('{Enter}')
     } else await user.click(trigger)
     const option = await screen.findByRole('option', { name: target })
-    await waitFor(() => expect(scroll.mock.contexts).toContain(option))
+    const list = listOf(option)!
+    const row = screen.getAllByRole('option').indexOf(option)
+    // Centered: the row's middle (row * 40 + 20) sits 100px down the 200px list.
+    await waitFor(() => expect(list.scrollTop).toBe(row * 40 + 20 - 100))
+    // Base UI may reveal a keyboard highlight with block 'nearest'; the picker's own
+    // centering never goes through scrollIntoView.
+    expect(scrollIntoView).not.toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+    for (let node = list.parentElement; node; node = node.parentElement)
+      expect(node.scrollTop).toBe(0)
   }
   const dismiss = async () => {
     await user.keyboard('{Escape}')
@@ -163,6 +189,8 @@ test('opening reveals chosen parts and a fresh Istanbul hour without selecting i
     expect(change).not.toHaveBeenCalled()
   } finally {
     Element.prototype.scrollIntoView = original
+    layout.mockRestore()
+    height.mockRestore()
     vi.unstubAllEnvs()
   }
 })
