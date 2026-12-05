@@ -85,6 +85,7 @@ scheduled time in the heading and names its actual Taken time and quantity separ
 - Unscheduled save or changed time: `{label} · Taken at {time}{day}, {amount}`. A
   quantity-only edit keeps `{label} {time}{day} · now {amount}`; dose removal keeps its
   existing receipt.
+- Clear dose: `{head} Cleared`.
 
 When Taken time falls on a different day, name that day. Use the date formats above, including
 the year when it differs from the current Istanbul year. Keep the existing delivery,
