@@ -14,35 +14,35 @@
           - paragraph
             - text: 400 mg · tablet
           - paragraph
-            - text: Every day · 08:00, 20:00
+            - text: Every day · 08:00, 20:00 · Next at 20:00
           - link "View details for Magnesium"
         - listitem
           - heading "Iron" [level=4]
           - paragraph
             - text: 400 mg · tablet
           - paragraph
-            - text: Every day · 22:00
+            - text: Every day · 22:00 · Next at 22:00
           - link "View details for Iron"
         - listitem
           - heading "Amoxicillin" [level=4]
           - paragraph
             - text: 250 mg/5 ml · liquid
           - paragraph
-            - text: Every day · 08:00, 20:00
+            - text: Every day · 08:00, 20:00 · Next at 20:00
           - link "View details for Amoxicillin"
         - listitem
           - heading "Salbutamol" [level=4]
           - paragraph
             - text: 100 mcg per puff · inhaler
           - paragraph
-            - text: Every day · 09:00, 14:00
+            - text: Every day · 09:00, 14:00 · Next at 14:00
           - link "View details for Salbutamol"
         - listitem
           - heading "Eye drops" [level=4]
           - paragraph
             - text: 0.5% · drops
           - paragraph
-            - text: Every day · 07:00
+            - text: Every day · 07:00 · Next Tue 10 Nov at 07:00
           - link "View details for Eye drops"
     - region "No schedule"
       - heading "No schedule" [level=3]

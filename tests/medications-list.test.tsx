@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest'
 import type { Medicine } from '../src/features/medicines/contract'
 import { MedicinePanel } from '../src/features/medicines/medicine-panel'
 import { medicineKeys } from '../src/features/medicines/queries'
+import type { DailySchedule } from '../src/features/schedules/contract'
 import { scheduleKeys } from '../src/features/schedules/queries'
 import { PrivateQueryHandoff } from '@/lib/private-query-handoff'
 import { createQueryClient } from '../src/lib/session-query-client'
@@ -31,6 +32,53 @@ vi.mock('next/navigation', () => ({
 }))
 
 setUpMedicationsClient()
+
+describe('Clock schedules in Medications', () => {
+  function renderClockRows(overrides: Partial<DailySchedule>[]) {
+    vi.setSystemTime(new Date(snapshot.now)) // Saturday 14 Nov, 11:00 in Istanbul.
+    const medicines = listOf(overrides.length)
+    const schedules = medicines.map<DailySchedule>((medicine, index) => ({
+      id: `schedule-${index}`,
+      medicineId: medicine.id,
+      confirmedAt: '2026-11-10T08:00:00.000Z',
+      startDate: '2026-11-10',
+      weekdays: [1, 3, 6],
+      times: [{ time: '11:00', quantity: 1 }],
+      ...overrides[index],
+    }))
+    cache(medicines)
+    client.setQueryData(scheduleKeys.snapshot(), { ...snapshot, schedules })
+    renderList()
+  }
+
+  test('keeps weekdays and times and adds the first future dose today or on a selected weekday', () => {
+    renderClockRows([
+      {
+        endDate: '2026-11-14',
+        times: [
+          { time: '11:00', quantity: 1 },
+          { time: '13:30', quantity: 1 },
+        ],
+      },
+      {},
+    ])
+    expect(screen.getByText('Mon, Wed, Sat · 11:00, 13:30 · Next at 13:30')).toBeVisible()
+    expect(screen.getByText('Mon, Wed, Sat · 11:00 · Next Mon 16 Nov at 11:00')).toBeVisible()
+  })
+
+  test('omits the next dose before start, while paused, when Ended or with none left on the Last day', () => {
+    renderClockRows([
+      { startDate: '2026-11-16' },
+      { pausedAt: '2026-11-13T12:00:00.000Z' },
+      { endDate: '2026-11-13' },
+      { endDate: '2026-11-14' },
+    ])
+    expect(screen.getAllByText('Mon, Wed, Sat · 11:00')).toHaveLength(2)
+    expect(screen.getByText('Paused since Fri 13 Nov')).toBeVisible()
+    expect(screen.getByText('Ended Fri 13 Nov')).toBeVisible()
+    expect(screen.queryByText(/\bNext\b/)).not.toBeInTheDocument()
+  })
+})
 
 describe('with a cached list', () => {
   test('names the list and its add link with medication', async () => {

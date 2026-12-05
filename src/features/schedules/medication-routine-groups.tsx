@@ -3,8 +3,9 @@
 import { useEffect, useRef } from 'react'
 import type { Medicine } from '@/features/medicines/contract'
 import { formatShortDay } from '@/lib/calendar-date'
+import { nextClockDose } from './clock-preview'
 import { currentSchedule, istanbulDate, type DailySchedule } from './contract'
-import { intervalRowSummary } from './interval-dose-list'
+import { intervalRowSummary, nextDoseLabel } from './interval-dose-list'
 import { intervalAnchor, intervalLabel, nextIntervalDoses } from './interval-preview'
 import { pausedSinceLine } from './clock-schedule-card'
 import { endedOn, pausedOn, untilLastDay } from './last-day'
@@ -12,7 +13,7 @@ import { MedicationRow } from './medication-row'
 import { useScheduleNow } from './use-schedule-now'
 import { ALL_WEEKDAYS, weekdaySummary } from './weekdays'
 
-/** A Medications row's schedule line; a paused one stays in On a schedule (233·A6). */
+/** A Medications row's routine and next eligible dose. Paused stays in On a schedule (233·A6). */
 export function routineSummary(schedule: DailySchedule, now: string) {
   const today = istanbulDate(new Date(now))
   const ended = endedOn(schedule, today)
@@ -27,10 +28,12 @@ export function routineSummary(schedule: DailySchedule, now: string) {
     const [due] = untilLastDay(next, schedule.endDate ?? null)
     return due ? intervalRowSummary(hours, due, today) : intervalLabel(hours)
   }
-  return [
+  const summary = [
     weekdaySummary(schedule.weekdays ?? ALL_WEEKDAYS, 'short'),
     schedule.times.map((slot) => slot.time).join(', '),
   ].join(' · ')
+  const dose = nextClockDose(schedule, now)
+  return dose ? `${summary} · ${nextDoseLabel(dose.instant, today)}` : summary
 }
 
 export function MedicationRoutineGroups({
