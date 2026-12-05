@@ -1,5 +1,5 @@
 import type { DoseSnooze } from '../../src/features/snoozes/contract'
-import { sql, type SQLWrapper } from 'drizzle-orm'
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { scheduledInstant } from '../../src/features/schedules/occurrences'
 import { doseRecords } from '../schema'
@@ -20,6 +20,35 @@ type OutcomeRow = {
   medicineLabel: string
   unit: string
 }
+
+// Drizzle 0.45's D1 batch fails on a raw `db.all` with parameters, so a batched raw read selects
+// every named column of its rows from the query as a subquery.
+function selectRows<Row extends Record<string, unknown>>(
+  db: DrizzleD1Database,
+  columns: Record<keyof Row & string, true>,
+  query: SQL,
+) {
+  const fields = Object.fromEntries(
+    Object.keys(columns).map((column) => [column, sql`${sql.identifier(column)}`]),
+  ) as { [K in keyof Row]: SQL<Row[K]> }
+  return db.select(fields).from(sql`(${query})`)
+}
+
+const outcomeColumns = {
+  scheduleId: true,
+  dueAt: true,
+  takenAt: true,
+  quantity: true,
+  outcome: true,
+  recordedAt: true,
+  revision: true,
+  actionId: true,
+  strengthRevisionId: true,
+  strength: true,
+  medicineLabel: true,
+  unit: true,
+} as const
+const snoozeColumns = { scheduleId: true, dueAt: true, targetAt: true, outcome: true } as const
 
 // Mutation receipts use the raw dose rows. Snapshot and History reads apply repairs
 // only to the exact dose revision they show, and read the amended Strength period.
@@ -46,11 +75,14 @@ export const takenColumns = {
 }
 
 // Effective latest outcome per occurrence; originals carry revision 0 and null
-// action/opposite-outcome fields.
-export async function listDoseOutcomes(db: DrizzleD1Database, ownerId: string, date: string) {
+// action/opposite-outcome fields. The snapshot batches this query; map rows with doseOutcome.
+export function doseOutcomesQuery(db: DrizzleD1Database, ownerId: string, date: string) {
   const start = scheduledInstant(date, '00:00')
   const end = new Date(Date.parse(start) + 86_400_000).toISOString()
-  const rows = await db.all<OutcomeRow>(sql`
+  return selectRows<OutcomeRow>(
+    db,
+    outcomeColumns,
+    sql`
     WITH outcomes AS (
     SELECT schedule_id AS scheduleId, due_at AS dueAt, taken_at AS takenAt,
       quantity, outcome, NULL AS recordedAt, 0 AS revision, NULL AS actionId, strength_revision_id AS strengthRevisionId, strength, medicine_label AS medicineLabel, unit
@@ -86,9 +118,13 @@ export async function listDoseOutcomes(db: DrizzleD1Database, ownerId: string, d
     FROM outcomes o JOIN daily_schedules s ON s.owner_id=${ownerId} AND s.id=o.scheduleId
     LEFT JOIN medicine_strength_revisions r ON r.owner_id=s.owner_id AND r.medicine_id=s.medicine_id
       AND r.id=o.strengthRevisionId
-  `)
-  // Keep the historical null fields and zero revision on original snapshot rows.
-  return rows.map((row) => ({
+  `,
+  )
+}
+
+// Keep the historical null fields and zero revision on original snapshot rows.
+export function doseOutcome(row: OutcomeRow) {
+  return {
     strengthRevisionId: row.strengthRevisionId,
     strength: row.strength,
     medicineLabel: row.medicineLabel,
@@ -101,19 +137,18 @@ export async function listDoseOutcomes(db: DrizzleD1Database, ownerId: string, d
     recordedAt: row.recordedAt,
     revision: row.revision,
     actionId: row.actionId,
-  }))
+  }
 }
 
 // Reads never settle reminders. Only the latest reservation can describe the current result;
 // a drop at acceptance is the Quiet hours receipt, never a later scheduler drop (#396).
-export async function listDoseSnoozes(
-  db: DrizzleD1Database,
-  ownerId: string,
-  date: string,
-): Promise<DoseSnooze[]> {
+export function doseSnoozesQuery(db: DrizzleD1Database, ownerId: string, date: string) {
   const start = scheduledInstant(date, '00:00')
   const end = new Date(Date.parse(start) + 86_400_000).toISOString()
-  return db.all<DoseSnooze>(sql`
+  return selectRows<DoseSnooze>(
+    db,
+    snoozeColumns,
+    sql`
     SELECT s.schedule_id AS scheduleId, s.due_at AS dueAt, s.target_at AS targetAt,
       CASE WHEN s.state = 'pending' THEN 'pending' ELSE 'quietHours' END AS outcome
     FROM snoozes s
@@ -124,5 +159,6 @@ export async function listDoseSnoozes(
           AND newer.schedule_id = s.schedule_id AND newer.due_at = s.due_at
           AND newer.reminder > s.reminder
       )
-  `)
+  `,
+  )
 }
