@@ -12,6 +12,7 @@ import {
   type WorkerProxy,
 } from './worker-proxy'
 
+import { expectNoDuplicateIds } from './actions'
 import { cleanupJourney, JourneyService } from './journey-server'
 import { startJourneyWorker, type JourneyDatabase, type JourneyWorker } from './journey-worker'
 
@@ -234,6 +235,17 @@ export const test = base.extend<
   },
 
   baseURL: async ({ server }, use) => use(server.origin),
+
+  // Fails a passing journey whose page ends with duplicate element ids; `@visual` is exempt.
+  page: async ({ page }, use, testInfo) => {
+    await use(page)
+    if (
+      testInfo.status === testInfo.expectedStatus &&
+      !testInfo.tags.includes('@visual') &&
+      !page.isClosed()
+    )
+      await expectNoDuplicateIds(page)
+  },
 
   context: async ({ context, server }, use) => {
     if (server.token)
