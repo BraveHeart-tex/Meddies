@@ -65,3 +65,130 @@ test('Verify gates the merge check on every job and Release on Verify', () => {
   expect(release).toContain('uses: ./.github/workflows/verify.yml')
   expect(release).toMatch(/needs: verify\n\s+if: needs\.verify\.outputs\.eligible == 'true'\n/)
 })
+
+// Evaluates Verify's GitHub expressions against event contexts. GitHub's operators match
+// JavaScript's for these expressions; property access on a missing object yields null.
+function verifyRouting(github: Record<string, unknown>) {
+  const verify = readFileSync('.github/workflows/verify.yml', 'utf8')
+  const evaluate = (expression: string) => {
+    const js = expression
+      .replace(
+        /\b(github|needs)((?:\.\w+)+)/g,
+        (_, root, path) => root + path.replaceAll('.', '?.'),
+      )
+      .replaceAll('==', '===')
+    return new Function('github', 'needs', 'startsWith', 'always', `return (${js})`)(
+      github,
+      {},
+      (value: unknown, prefix: string) => typeof value === 'string' && value.startsWith(prefix),
+      () => true,
+    )
+  }
+  const interpolate = (value: string) =>
+    value.replace(/\$\{\{ (.+?) \}\}(?=$|[^}])/g, (_, expression) => String(evaluate(expression)))
+  const field = (block: string, key: string) =>
+    block.match(new RegExp(`^ +${key}: (.+)$`, 'm'))?.[1]
+  const job = (id: string) => verify.split(`\n  ${id}:\n`)[1]!.split(/\n {2}[a-z-]+:\n/)[0]!
+  const runs = (id: string) => {
+    const condition = field(job(id), 'if')
+    if (!condition) return true
+    return Boolean(
+      condition.startsWith('${{') ? evaluate(condition.slice(4, -3)) : evaluate(condition),
+    )
+  }
+  const concurrency = verify.split('\nconcurrency:\n')[1]!
+  return {
+    group: interpolate(field(concurrency, 'group')!),
+    cancel: interpolate(field(concurrency, 'cancel-in-progress')!),
+    eligibility: runs('eligibility'),
+    metadata: runs('pr-metadata'),
+    mergeCheck: runs('merge-check'),
+    mergeCheckName: interpolate(field(job('merge-check'), 'name')!),
+  }
+}
+
+const repository = 'BraveHeart-tex/Meddies'
+const pullRequestEvent = (action: string, overrides: Record<string, unknown> = {}) => {
+  const pullRequest = {
+    draft: true,
+    user: { login: 'mergify[bot]', type: 'Bot' },
+    head: { repo: { full_name: repository } },
+    ...overrides,
+  }
+  return {
+    event_name: 'pull_request',
+    event: { action, pull_request: pullRequest },
+    head_ref: 'mergify/merge-queue/349dacb09d',
+    ref: 'refs/pull/665/merge',
+    repository,
+    run_id: '47520303495',
+  }
+}
+const fullRun = {
+  group: 'verify-refs/pull/665/merge',
+  cancel: 'true',
+  eligibility: true,
+  metadata: true,
+  mergeCheck: true,
+  mergeCheckName: 'Merge check',
+}
+
+test('ordinary pull requests share one cancelling group per pull request for every action', () => {
+  for (const action of ['opened', 'synchronize', 'reopened', 'edited']) {
+    expect(
+      verifyRouting(
+        pullRequestEvent(action, { draft: false, user: { login: 'someone', type: 'User' } }),
+      ),
+    ).toEqual(fullRun)
+  }
+})
+
+test('a Mergify queue draft runs full verification in its pull request group', () => {
+  for (const action of ['opened', 'synchronize', 'reopened']) {
+    expect(verifyRouting(pullRequestEvent(action))).toEqual(fullRun)
+  }
+})
+
+// Regression (#668): Mergify's description rewrite cancelled the draft's queue run. The edit
+// run gets its own group, runs nothing, and never reports a check named `Merge check`.
+test('a Mergify queue-draft edit cancels nothing and runs no job', () => {
+  expect(verifyRouting(pullRequestEvent('edited'))).toEqual({
+    group: 'verify-47520303495',
+    cancel: 'true',
+    eligibility: false,
+    metadata: false,
+    mergeCheck: false,
+    mergeCheckName: 'Merge check (queue draft edit)',
+  })
+})
+
+test('edits that only resemble a Mergify queue draft keep full verification', () => {
+  const base = pullRequestEvent('edited')
+  for (const github of [
+    pullRequestEvent('edited', { draft: false }),
+    pullRequestEvent('edited', { user: { login: 'someone', type: 'User' } }),
+    pullRequestEvent('edited', { head: { repo: { full_name: 'fork/Meddies' } } }),
+    { ...base, head_ref: 'feature/mergify/merge-queue/x' },
+  ]) {
+    expect(verifyRouting(github)).toEqual(fullRun)
+  }
+})
+
+test('Release calls get a per-run group, run every release job and skip the merge check', () => {
+  expect(
+    verifyRouting({
+      event_name: 'push',
+      event: { ref: 'refs/heads/main' },
+      ref: 'refs/heads/main',
+      repository,
+      run_id: '1',
+    }),
+  ).toEqual({
+    group: 'verify-1',
+    cancel: 'false',
+    eligibility: true,
+    metadata: false,
+    mergeCheck: false,
+    mergeCheckName: 'Merge check',
+  })
+})
