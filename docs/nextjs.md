@@ -70,6 +70,10 @@ Lessons from Today:
   uncached reads so navigation never waits on them.
 - Each streamed section has an error path that keeps the shell and other sections usable
   and offers a retry.
+- A client provider that sets state after hydration wraps only the subtree that needs it,
+  never page content: its re-render can reach a streamed boundary that is still hydrating
+  and leave a hidden second copy of it. Journeys fail on the duplicate element ids that
+  copy leaves.
 
 ## Cache, prefetch and freshness
 
