@@ -4,6 +4,7 @@ import '@/global.css'
 import localFont from 'next/font/local'
 import { cn } from '@/lib/utils'
 import { Toaster } from '@/components/ui/toast'
+import { markViewportSettling } from '@/lib/viewport-settling'
 
 const nunito = localFont({
   src: './fonts/nunito-variable.ttf',
@@ -42,8 +43,20 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={cn('font-sans', nunito.variable)}>
+    // The settling script marks <html> before hydration.
+    <html lang="en" className={cn('font-sans', nunito.variable)} suppressHydrationWarning>
+      <head>
+        <script
+          // Runs before the first paint, so the tab bar never paints in iOS's first layout.
+          dangerouslySetInnerHTML={{ __html: `(${markViewportSettling.toString()})()` }}
+        />
+      </head>
       <body>
+        <div
+          data-viewport-edge
+          aria-hidden
+          className="pointer-events-none invisible fixed bottom-0"
+        />
         <Toaster>{children}</Toaster>
       </body>
     </html>
