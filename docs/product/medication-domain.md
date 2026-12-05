@@ -126,6 +126,32 @@ Due now and Up next windows present doses; they are not medical guidance.
 | Day before         | At Nov 14 00:20, record the Nov 14 00:15 dose as taken Nov 13 23:50 | Accepted; it shows on the Nov 14 History, taken on Nov 13.                                                          |
 | Earlier saved time | Nov 10 dose saved before these rules as taken Nov 14 10:00          | Changing only its quantity is accepted. Changing its time to Nov 14 11:00 is rejected.                              |
 
+### #594 - Approved Clear dose rules (December 5, 2026)
+
+See **Clear a dose** (GLOSSARY.md).
+
+- The dose drawer of a Taken or Skipped scheduled dose, on Today or History, offers Clear dose
+  after a confirm step, like Remove dose for an Unscheduled dose. It follows the correction rules:
+  it names the expected outcome and revision, has its own action ID, and an identical retry
+  returns the saved result.
+- A cleared dose has no Dose outcome: Today, History, Dose history, Up next and reminders treat it
+  as never recorded, and it can be logged again Taken or Skipped through the same drawer. The
+  server keeps every revision for retry safety and export.
+- Stock treats a cleared Taken dose as never taken (#47); clearing a Skipped dose changes no stock.
+- Unsent Original and Follow-up reminders and Snoozes of a cleared dose resume under
+  [topic 04](./reminders.md); one dropped while the dose was recorded stays dropped and nothing
+  catches up.
+- A cleared dose that its Schedule version kept only because it was recorded, such as one logged
+  early before a schedule edit, leaves Today and History and cannot be logged again.
+
+| Example          | Setup                                                                    | Expected                                                               |
+| ---------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Clear Taken      | Daily 08:00 Taken 08:05, 1 tablet, 29 tablets left; clear at 08:30       | 08:00 shows Not logged; 30 tablets left; the 08:40 follow-up goes out. |
+| Clear early      | 08:00 logged Taken at 07:50 by mistake; clear at 07:55                   | 08:00 shows Scheduled; its 08:00 Original reminder goes out.           |
+| Clear Skipped    | 08:00 Skipped; clear at 09:00                                            | 08:00 shows Not logged; stock unchanged.                               |
+| Log again        | Clear the 08:00 Taken dose, then log it Taken at 09:10                   | Saved Taken at 09:10; stock lowers once.                               |
+| Replaced version | Daily 20:00 logged Taken at 19:50; at 19:55 edited to 21:00; clear 20:00 | 20:00 leaves Today and History; 21:00 stays.                           |
+
 ### #275 - Approved medicine record rules (November 14, 2026)
 
 See **Detail correction**, **Strength change** and **Archived medicine** (GLOSSARY.md).
