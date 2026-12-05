@@ -15,7 +15,7 @@ import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { earlierTime, pickTakenTime } from './helpers/taken-time'
 
-// Logging Liquid doses in ml (#265): the dose drawers step by 0.1 ml, save decimals and
+// Logging Liquid doses in ml (#265): the dose drawers step by 1 ml (#582), save decimals and
 // word them in ml. Catches a drawer that steps, saves or words a Liquid amount outside the
 // shared quantity policy.
 
@@ -127,7 +127,7 @@ async function pickTime(user: ReturnType<typeof userEvent.setup>, time: string) 
   }
 }
 
-test('a scheduled Liquid dose saves as taken and changes in 0.1 ml steps', async () => {
+test('a scheduled Liquid dose saves as taken and changes in 1 ml steps', async () => {
   const { writes } = api({ schedules: [schedule] })
   const user = renderWith(<SchedulePanel mode="today" initialNow={now} />)
   await user.click(await screen.findByRole('button', { name: 'I took it, Amoxicillin at 14:00' }))
@@ -136,18 +136,18 @@ test('a scheduled Liquid dose saves as taken and changes in 0.1 ml steps', async
   expect(amount).toHaveValue('5')
   expect(amount).toHaveAccessibleDescription('ml')
   await user.click(within(drawer).getByRole('button', { name: 'Fewer: Amount' }))
-  expect(amount).toHaveValue('4.9')
+  expect(amount).toHaveValue('4')
   await user.click(within(drawer).getByRole('button', { name: 'Save as taken' }))
   await waitFor(() => expect(writes).toHaveLength(1))
-  expect(writes[0]).toMatchObject({ outcome: 'Taken', quantity: 4.9 })
+  expect(writes[0]).toMatchObject({ outcome: 'Taken', quantity: 4 })
   const list = await screen.findByRole('list', { name: "Today's doses" })
-  await waitFor(() => expect(list).toHaveTextContent('took 4.9 ml'))
+  await waitFor(() => expect(list).toHaveTextContent('took 4 ml'))
 
   await user.click(screen.getByRole('button', { name: /^Review dose for Amoxicillin/ }))
   const review = await screen.findByRole('dialog', { name: 'Amoxicillin' })
   await openAmountCorrection(user, review)
   const change = within(review).getByLabelText(/^Amount/)
-  expect(change).toHaveValue('4.9')
+  expect(change).toHaveValue('4')
   await user.click(screen.getByRole('button', { name: 'More: Amount' }))
   expect(change).toHaveValue('5')
   expect(change).toHaveAccessibleDescription('ml')
@@ -184,7 +184,7 @@ test('an Unscheduled Liquid dose saves in ml and shows both ml errors', async ()
   expect(writes[0]).toMatchObject({ medicineId: syrup.id, quantity: 0.5 })
 })
 
-test('changing an Unscheduled Liquid dose reads "Taken at 13:10, 2.5 ml"', async () => {
+test('changing an Unscheduled Liquid dose reads "Taken at 13:10, 2.4 ml"', async () => {
   const { writes } = api({ doses: [noonDose] })
   const user = renderWith(<SchedulePanel mode="today" initialNow={now} />)
   await user.click(
@@ -198,15 +198,16 @@ test('changing an Unscheduled Liquid dose reads "Taken at 13:10, 2.5 ml"', async
   expect(amount).toHaveAccessibleDescription('ml')
   await pickTakenTime(user, earlierTime, drawer)
   await pickTime(user, '13:10')
+  await user.click(within(drawer).getByRole('button', { name: 'More: Amount' }))
+  expect(amount).toHaveValue('1')
+  // #582: typing keeps the 0.1 ml grid even though presses move by whole ml.
   await user.clear(amount)
   await user.paste('2.4')
-  await user.click(within(drawer).getByRole('button', { name: 'More: Amount' }))
-  expect(amount).toHaveValue('2.5')
   await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await screen.findByText('Amoxicillin · Taken at 13:10, 2.5 ml')).toBeVisible()
+  expect(await screen.findByText('Amoxicillin · Taken at 13:10, 2.4 ml')).toBeVisible()
   expect(writes[0]).toMatchObject({
     doseId: noonDose.id,
     takenAt: '2026-11-14T10:10:00.000Z',
-    quantity: 2.5,
+    quantity: 2.4,
   })
 })
