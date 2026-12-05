@@ -16,7 +16,7 @@ import { scheduledInstant } from '../../src/features/schedules/occurrences'
 import { projectedDoseQuantity } from './queries'
 
 type Row = typeof unscheduledDoses.$inferSelect
-function record(row: Row): UnscheduledDose {
+export function record(row: Row): UnscheduledDose {
   return {
     strengthRevisionId: row.strengthRevisionId!,
     strength: row.strength,
@@ -33,9 +33,10 @@ function record(row: Row): UnscheduledDose {
   }
 }
 
-export async function listUnscheduledDoses(db: DrizzleD1Database, ownerId: string, date: string) {
+// The snapshot batches this query; map rows with record.
+export function unscheduledDosesQuery(db: DrizzleD1Database, ownerId: string, date: string) {
   const periods = medicineStrengthRevisions
-  const rows = await db
+  return db
     .select({
       ...getTableColumns(unscheduledDoses),
       quantity: projectedDoseQuantity(
@@ -68,7 +69,6 @@ export async function listUnscheduledDoses(db: DrizzleD1Database, ownerId: strin
       ),
     )
     .orderBy(unscheduledDoses.takenAt, unscheduledDoses.id)
-  return rows.map(record)
 }
 
 export async function writeUnscheduledDose(

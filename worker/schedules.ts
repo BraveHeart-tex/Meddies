@@ -17,7 +17,7 @@
 //   `archiveStop: true`, so a restored Medicine reads "No schedule" (#328).
 // - Resume requires a paused, non-Ended version and keeps its routine and Last day.
 //   Resume keeps its start date; Interval requires a new Anchor date/time, today or later.
-import { listUnscheduledDoses } from './doses/unscheduled'
+import { record as unscheduledDose, unscheduledDosesQuery } from './doses/unscheduled'
 import { isWritableQuantity } from '../src/lib/quantity-policy'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
@@ -32,7 +32,7 @@ import {
 } from '../src/features/schedules/contract'
 import { ApplicationError } from '../src/lib/application-error'
 import { dailySchedules, userMedications } from './schema'
-import { listDoseOutcomes, listDoseSnoozes } from './doses/queries'
+import { doseOutcome, doseOutcomesQuery, doseSnoozesQuery } from './doses/queries'
 
 const scheduleColumns = {
   id: dailySchedules.id,
@@ -62,8 +62,8 @@ const scheduleReceiptColumns = {
   ),
 }
 
-async function listSchedules(db: DrizzleD1Database, ownerId: string): Promise<DailySchedule[]> {
-  const rows = await db
+function schedulesQuery(db: DrizzleD1Database, ownerId: string) {
+  return db
     .select({
       ...scheduleColumns,
       archiveStop: sql<
@@ -73,16 +73,23 @@ async function listSchedules(db: DrizzleD1Database, ownerId: string): Promise<Da
     .from(dailySchedules)
     .where(eq(dailySchedules.ownerId, ownerId))
     .orderBy(asc(dailySchedules.id))
-  return rows.map(({ archiveStop, ...row }) => (archiveStop ? { ...row, archiveStop: true } : row))
 }
 
+// One D1 batch, so Today's read is one round trip (#647).
 export async function listOutcomeSnapshot(db: DrizzleD1Database, ownerId: string, date: string) {
-  const records = await listDoseOutcomes(db, ownerId, date)
+  const [records, schedules, unscheduledDoses, snoozes] = await db.batch([
+    doseOutcomesQuery(db, ownerId, date),
+    schedulesQuery(db, ownerId),
+    unscheduledDosesQuery(db, ownerId, date),
+    doseSnoozesQuery(db, ownerId, date),
+  ])
   return {
-    records,
-    schedules: await listSchedules(db, ownerId),
-    unscheduledDoses: await listUnscheduledDoses(db, ownerId, date),
-    snoozes: await listDoseSnoozes(db, ownerId, date),
+    records: records.map(doseOutcome),
+    schedules: schedules.map(({ archiveStop, ...row }): DailySchedule =>
+      archiveStop ? { ...row, archiveStop: true } : row,
+    ),
+    unscheduledDoses: unscheduledDoses.map(unscheduledDose),
+    snoozes,
   }
 }
 
