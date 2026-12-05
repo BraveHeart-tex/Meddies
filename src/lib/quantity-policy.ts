@@ -6,6 +6,8 @@
 // Each entry stores amounts on a grid of `1 / scale` (halves for tablets, tenths for ml, wholes
 // for counted units) and checks them by rounding to whole grid steps, so decimals like 0.3 stay
 // exact. `max` keeps grid arithmetic inside safe integers; there is no medical maximum.
+// Stepper presses move by `press` grid steps (one grid step unless set; whole ml for Liquid)
+// and snap to that coarser grid, while typed amounts keep the fine grid.
 // Amount labels join number and unit with a no-break space so they never wrap apart.
 //
 // Access: every entry is readable, so read contracts accept stored amounts for it; only
@@ -25,6 +27,8 @@ export type QuantityEntry = {
   plural: string
   /** Grid steps per whole unit: the step and minimum are `1 / scale`. */
   scale: number
+  /** Grid steps per stepper press, when more than one. */
+  press?: number
   /** The largest amount whose grid arithmetic stays exact. */
   max: number
   /** A new dose's amount. */
@@ -90,6 +94,7 @@ const medicineTypes = {
     unit: 'ml',
     plural: 'ml',
     scale: 10,
+    press: 10,
     max: Math.floor(Number.MAX_SAFE_INTEGER / 10),
     initial: 1,
     format: (value) => String(Math.round(value * 10) / 10),
@@ -248,28 +253,28 @@ export function quantityLabel(value: number, quantity: Quantity): string {
   return `${formatQuantity(value, quantity)}\u00a0${unitName(value, quantity)}`
 }
 
-/** The text after one stepper press: snaps to the unit's grid, never below its minimum, or below
- * zero with `zero` (a stock count). */
+/** The text after one stepper press: moves one press (`press` grid steps), snapping off-press
+ * amounts to the press grid in that direction, never below the minimum, or below zero with `zero`
+ * (a stock count). Blank or unreadable text becomes one press. */
 export function stepQuantity(
   text: string,
   quantity: Quantity,
   direction: 1 | -1,
   zero = false,
 ): string {
-  const { scale } = entry(quantity)
+  const { scale, press = 1 } = entry(quantity)
   const value = parseQuantity(text)
-  if (value === null || Number.isNaN(value)) return formatQuantity(1 / scale, quantity)
-  const units = value * scale
-  const nearest = Math.round(units)
-  const onGrid = nearest / scale === value
-  const next =
-    direction === 1
-      ? onGrid
-        ? nearest + 1
-        : Math.ceil(units)
-      : onGrid
-        ? nearest - 1
-        : Math.floor(units)
+  if (value === null || Number.isNaN(value)) return formatQuantity(press / scale, quantity)
+  const nearest = Math.round(value * scale)
+  // On the fine grid, use the exact step count so float drift (0.7 * 10) cannot skip a press.
+  const units = nearest / scale === value ? nearest : value * scale
+  const presses = units / press
+  const whole = Number.isInteger(presses)
+    ? presses + direction
+    : direction === 1
+      ? Math.ceil(presses)
+      : Math.floor(presses)
+  const next = whole * press
   return formatQuantity(Math.max(zero ? 0 : 1, next) / scale, quantity)
 }
 
