@@ -16,10 +16,15 @@ Use these settings when configuring the production project:
 | Install command   | `pnpm install --frozen-lockfile`              |
 | Build command     | `pnpm build`                                  |
 | Output directory  | Next.js default `.next`; leave override unset |
+| Function region   | `fra1` (Frankfurt), set in `vercel.json`      |
 
 With Corepack enabled, Vercel selects the exact pnpm version from `packageManager`
 ([Vercel guidance](https://vercel.com/docs/builds/configure-a-build#corepack)). Local production serving
 uses `pnpm start`; Vercel uses its Next.js integration.
+
+Functions run in Frankfurt, near D1 in Eastern Europe: the Worker serves each dose read from
+the Cloudflare location nearest its caller, so the function region decides how far each D1
+query travels. Preview deployments use the same region.
 
 Configure private authentication variables and callbacks using [Authentication](authentication.md).
 
