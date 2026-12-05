@@ -42,15 +42,20 @@ Work **lean** throughout:
 
 1. **Load the issue.** Set `issue_file=$(mktemp)` and run
    `node scripts/start-issue.mjs <n|url> > "$issue_file"`
-   ([tickets](../../../docs/tickets.md#selecting-work)): it prints the issue, its relations
-   and the review baseline, and sets Project Status to In progress. Read the issue text
-   with `jq -r .issue.body "$issue_file"` and everything else with
-   `jq 'del(.issue.body)' "$issue_file"`. Record `base=<its base>` and state the issue
-   title. Open reference frames at their `images` paths. Keep `issue_file` for step 8.
-   _Done when_ the script exits 0, the title is stated and `base` is recorded. A refusal
-   (closed issue or open blocker) stops the run: report it and ask. A design ticket
-   (`design: true`) leaves this skill here and runs the `design-ticket` skill instead; its
-   approval comment is the evidence.
+   ([tickets](../../../docs/tickets.md#selecting-work)): it prints the issue and its
+   relations, and sets Project Status to In progress. Read the issue text with
+   `jq -r .issue.body "$issue_file"` and everything else with
+   `jq 'del(.issue.body)' "$issue_file"`, state the issue title, open reference frames at
+   their `images` paths, and keep `issue_file` for step 8. A refusal (closed issue or open
+   blocker) stops the run: report it and ask. A design ticket (`design: true`) leaves this
+   skill here and runs the `design-ticket` skill instead; its approval comment is the
+   evidence. Otherwise branch from current main:
+   `git fetch origin main && git switch -c <n>-<slug> origin/main` (or a worktree on that
+   branch when asked), then record `base=$(git merge-base HEAD origin/main)`, not the
+   script's `base`, so commits main gains later stay out of the review diff and lint.
+   Record it again after a rebase.
+   _Done when_ the script exits 0, the title is stated, the branch exists and `base` is
+   recorded.
 
 2. **Check the size.** Before reading docs or code, count the issue against the
    [size limits](../../../docs/tickets.md#size), from its Size line or from its body. Over a
@@ -85,7 +90,7 @@ Work **lean** throughout:
 5. **Build.** For UI work, first follow [UI build routing](#ui-build-routing).
    Test-first only for the new tests step 4 requires (use the `tdd` skill).
    While iterating, run `pnpm test:related <changed files>`, `pnpm typecheck` and
-   `pnpm lint:changed <base>` as relevant, using the base recorded in step 1. Check changed-file
+   `pnpm lint:changed "$base"` as relevant, using the base recorded in step 1. Check changed-file
    lint before broad verification. Work that touches a design-critical screen follows
    [built frames](../../../docs/design/README.md#built-frames): a design's build ticket
    moves its frames for design-critical screens to `built/` and deletes the rest, and a
@@ -115,9 +120,8 @@ Work **lean** throughout:
    proof instead of handing off.
    _Done when_ the final local checks exit 0 on the final code or docs.
 
-8. **Open the PR.** Work on a branch from current `origin/main` (`git switch -c
-<n>-<slug> origin/main` before the first commit). Commit per
-   [commits](../../../docs/commits.md) and push the branch. Set `body_file=$(mktemp)` and run
+8. **Open the PR.** On the step 1 branch, commit per [commits](../../../docs/commits.md)
+   and push the branch. Set `body_file=$(mktemp)` and run
    `node scripts/generate-pr-evidence.mjs "$issue_file" "$body_file"` to generate the
    [PR description](../../../docs/commits.md#pr-descriptions). Replace every `TODO` in
    the Result column and add the other required [evidence](../../../docs/verification.md#evidence)

@@ -18,7 +18,9 @@ pnpm dev:stack stop
 
 `start` returns once both services are ready and prints their URLs and log paths.
 If startup fails, check the reported stage and its log, fix the cause, and rerun
-`start`. Run `stop` when finished.
+`start`. Run `stop` when finished. `start` and `stop` clear leftover state whose
+recorded process is gone while ports 3000 and 8787 are free; they refuse, signaling
+nothing, while that process is alive or either port is bound.
 
 The stack uses `http://127.0.0.1:3000` for Next.js and
 `http://127.0.0.1:8787` for Wrangler. It applies migrations to the checkout's

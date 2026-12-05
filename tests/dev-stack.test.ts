@@ -223,18 +223,80 @@ test(
   },
 )
 
-test('stale state is explicit and stop never signals it', budget({ commands: 3 }), async (t) => {
-  const { cwd, env } = await fixture(t)
-  await mkdir(path.join(cwd, '.dev-stack'))
+const deadPid = 2147483646
+
+async function writeState(cwd: string, pid: number) {
+  await mkdir(path.join(cwd, '.dev-stack'), { recursive: true })
   await writeFile(
     path.join(cwd, '.dev-stack/state.json'),
-    JSON.stringify({ pid: 2147483646, token: 'stale', stage: 'app' }),
+    JSON.stringify({ pid, token: 'stale', stage: 'app' }),
   )
-  const status = await run(['status'], cwd, env)
-  assert.notEqual(status.code, 0)
-  assert.match(status.output, /stale or ownership is ambiguous/)
-  const stopped = await run(['stop'], cwd, env)
-  assert.notEqual(stopped.code, 0)
-  assert.match(stopped.output, /No process was signaled/)
-  await access(path.join(cwd, '.dev-stack/state.json'))
-})
+}
+
+// Catches: stop deleting state whose PID still runs, or a fresh start over a live runner.
+test(
+  'state with a live PID stays ambiguous and is never signaled',
+  budget({ commands: 4 }),
+  async (t) => {
+    const { cwd, env } = await fixture(t)
+    // The test runner's PID: alive, but not a stack runner, as a reused PID would be.
+    await writeState(cwd, process.pid)
+    const status = await run(['status'], cwd, env)
+    assert.notEqual(status.code, 0)
+    assert.match(status.output, /stale or ownership is ambiguous/)
+    for (const action of ['stop', 'start']) {
+      const result = await run([action], cwd, env)
+      assert.notEqual(result.code, 0, result.output)
+      assert.match(result.output, /Ambiguous lifecycle state.*No process was signaled/)
+    }
+    await access(path.join(cwd, '.dev-stack/state.json'))
+  },
+)
+
+// Catches: clearing a dead runner's state while something still holds a stack port.
+test(
+  'state with a dead PID stays while a stack port is bound',
+  budget({ commands: 3 }),
+  async (t) => {
+    const server = net.createServer()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(8787, '127.0.0.1', resolve)
+      })
+    } catch {
+      unavailablePort(t, 8787)
+      return
+    }
+    t.onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())))
+    const { cwd, env } = await fixture(t)
+    await writeState(cwd, deadPid)
+    for (const action of ['stop', 'start']) {
+      const result = await run([action], cwd, env)
+      assert.notEqual(result.code, 0, result.output)
+      assert.match(result.output, /Ambiguous lifecycle state/)
+    }
+    await access(path.join(cwd, '.dev-stack/state.json'))
+    assert.equal(server.listening, true)
+  },
+)
+
+// Catches: a leftover state.json from a dead runner blocking start or stop until deleted by hand.
+test(
+  'stop and start clear state whose PID is gone and whose ports are free',
+  budget({ starts: 1, commands: 2 }),
+  async (t) => {
+    await requirePorts(t)
+    const { cwd, env } = await fixture(t)
+    await writeState(cwd, deadPid)
+    const stopped = await run(['stop'], cwd, env)
+    assert.equal(stopped.code, 0, stopped.output)
+    assert.match(stopped.output, /Cleared stale lifecycle state/)
+    await assert.rejects(access(path.join(cwd, '.dev-stack/state.json')))
+    await writeState(cwd, deadPid)
+    const started = await run(['start'], cwd, env, startDeadline)
+    assert.equal(started.code, 0, started.output)
+    assert.match(started.output, /Cleared stale lifecycle state/)
+    assert.match(started.output, /Local stack ready/)
+  },
+)

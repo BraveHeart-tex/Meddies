@@ -78,13 +78,11 @@ async function probe(url, expected) {
   await response.body?.cancel().catch(() => {})
   return result
 }
-async function checkPort(port) {
+async function checkPort(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const server = createServer()
     server.once('error', (error) => resolve({ available: false, code: error.code || 'UNKNOWN' }))
-    server.listen({ host: '127.0.0.1', port }, () =>
-      server.close(() => resolve({ available: true })),
-    )
+    server.listen({ host, port }, () => server.close(() => resolve({ available: true })))
   })
 }
 async function localConfig() {
@@ -139,6 +137,28 @@ function inspectOwned(state) {
     return false
   }
 }
+// State is stale only when its runner PID no longer exists and neither stack port is bound on
+// loopback or every interface (`pnpm dev` binds every interface). A live PID, ours or reused,
+// or a bound port keeps it ambiguous.
+async function clearStale(state) {
+  if (state.pid < 2) return false
+  try {
+    process.kill(state.pid, 0)
+    return false
+  } catch (error) {
+    if (error.code !== 'ESRCH') return false
+  }
+  for (const port of [3000, 8787])
+    for (const host of ['127.0.0.1', undefined])
+      if (!(await checkPort(port, host)).available) return false
+  await rm(stateFile, { force: true })
+  console.log(
+    `Cleared stale lifecycle state: PID ${state.pid} is gone and ports 3000 and 8787 are free.`,
+  )
+  return true
+}
+const ambiguousState =
+  'Ambiguous lifecycle state: its PID is alive or a stack port is bound. No process was signaled. Inspect state and logs before removing it.'
 function validState(result) {
   return (
     result.present &&
@@ -253,17 +273,16 @@ async function start() {
         throw Error(
           'Stale or malformed lifecycle state. No process was signaled. Inspect .dev-stack/state.json.',
         )
-      if (!inspectOwned(loaded.value))
+      if (inspectOwned(loaded.value)) {
+        if (await report()) {
+          console.log(`Reusing stack. Logs: ${loaded.value.logs.runner}`)
+          return
+        }
         throw Error(
-          'Stale or ambiguous lifecycle state. No process was signaled. Inspect state and logs before removing it.',
+          'Owned stack is unhealthy or still starting. Run status, then stop if it cannot recover.',
         )
-      if (await report()) {
-        console.log(`Reusing stack. Logs: ${loaded.value.logs.runner}`)
-        return
       }
-      throw Error(
-        'Owned stack is unhealthy or still starting. Run status, then stop if it cannot recover.',
-      )
+      if (!(await clearStale(loaded.value))) throw Error(ambiguousState)
     }
     for (const port of [3000, 8787]) {
       const result = await checkPort(port)
@@ -562,10 +581,11 @@ async function stop() {
         'Malformed lifecycle state is ambiguous. No process was signaled. Inspect .dev-stack/state.json.',
       )
     const state = loaded.value
-    if (!inspectOwned(state))
-      throw Error(
-        'Stale or ambiguous lifecycle state found. No process was signaled. Inspect state and logs before removing it.',
-      )
+    if (!inspectOwned(state)) {
+      if (!(await clearStale(state))) throw Error(ambiguousState)
+      console.log('Local stack is stopped.')
+      return
+    }
     await stopOwned(state)
     await rm(stateFile, { force: true })
     console.log(`Local stack stopped. Logs: ${Object.values(state.logs || {}).join(', ')}`)
