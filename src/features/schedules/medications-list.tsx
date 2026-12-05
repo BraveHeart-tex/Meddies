@@ -27,7 +27,7 @@ export function MedicationsList({
 }: {
   medicinesRead: MedicinesRead
   schedulesRead: SchedulesRead
-  /** The server scheduling time, for an Interval schedule's next dose. */
+  /** The server scheduling time for the rows' next doses. */
   now: string
   focusMedicineId?: string | null
   onMedicineFocused?: () => void
