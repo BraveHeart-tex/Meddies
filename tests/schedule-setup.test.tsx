@@ -80,18 +80,19 @@ test('tablets step by half, stop at half and name the unit', async () => {
   expect(posted).toEqual([])
 })
 
-// #265: catches a Clock row that steps, validates or saves Liquid off the 0.1 ml grid.
-test('Liquid steps by 0.1 ml, shows both ml errors and saves decimal amounts (#265)', async () => {
+// #265, #582: catches a Clock row that steps Liquid by other than 1 ml, or validates or saves
+// it off the 0.1 ml grid.
+test('Liquid steps by 1 ml, shows both ml errors and saves decimal amounts (#265)', async () => {
   const { posted } = api(syrup)
   const { user, onSaved } = await openSetup(syrup.id)
   expect(quantity(1)).toHaveValue('1')
   expect(quantity(1)).toHaveAccessibleDescription('ml')
   await user.click(step(1, 'Fewer'))
-  expect(quantity(1)).toHaveValue('0.9')
-  await typeQuantity(user, 1, '0.1')
+  expect(quantity(1)).toHaveValue('0.1')
   expect(step(1, 'Fewer')).toBeDisabled()
   await user.click(step(1, 'More'))
-  expect(quantity(1)).toHaveValue('0.2')
+  expect(quantity(1)).toHaveValue('1')
+  await typeQuantity(user, 1, '0.2')
   await pickTime(user, 1, '08:00')
   await user.click(addTime())
   await pickTime(user, 2, '20:00')
