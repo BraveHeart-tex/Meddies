@@ -176,7 +176,7 @@ export function TakenTimeRow({
           <Collapsible open={selected === 'earlier' || !nowAllowed}>
             <CollapsibleContent>
               <div className="flex flex-col gap-3.5 px-4 pb-3.5">
-                <TakenOtherFields id={id} form={form} days={days} today={today} saving={saving} />
+                <TakenOtherFields id={id} form={form} days={days} now={now} saving={saving} />
               </div>
             </CollapsibleContent>
           </Collapsible>

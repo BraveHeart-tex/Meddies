@@ -113,7 +113,8 @@ export function TakenForm({
   const changedSinceSave =
     uncertain && submitted !== JSON.stringify(schema.safeParse(values).data ?? null)
 
-  const beforeScheduled = now < scheduled
+  // Only Now saves an early dose; another chosen time shows its own offset instead.
+  const earlyNow = values.when === 'now' && now < scheduled
   const today = now.slice(0, 10)
   const nowAllowed = isTakenDateAllowed(today, dose.dueAt)
   const takenAt = values.when === 'now' && !nowAllowed ? null : takenAtLocal(values, now, scheduled)
@@ -159,7 +160,7 @@ export function TakenForm({
           {draft.restored && (
             <p className="text-body-sm text-muted-foreground">{saveMessages.draftRestored}</p>
           )}
-          {beforeScheduled && (
+          {earlyNow && (
             <Alert>
               <InfoIcon aria-hidden="true" />
               <AlertDescription>Saving now records an early dose.</AlertDescription>
