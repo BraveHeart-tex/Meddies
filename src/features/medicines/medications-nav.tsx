@@ -88,13 +88,31 @@ export function showMedicationsView(
 const fromKey = 'medicationsFrom'
 const fromBeforeKey = 'medicationsFromBefore'
 
-/**
- * Next.js rewrites the current entry after some router updates, such as a retry after Back or
- * Forward, without the custom state it holds (#471). Carry the origin across a Next.js write
- * (`__NA`) that keeps the same URL; a write to another URL is a new view and starts without it.
- */
-function keepOriginAcrossNextRewrites() {
+/** Record the actual Today-to-Set schedule push and keep an entry's origin across rewrites. */
+function trackMedicationsOrigin() {
   if (typeof window === 'undefined') return
+  const pushState = window.history.pushState.bind(window.history)
+  window.history.pushState = function (data: unknown, unused: string, url?: string | URL | null) {
+    if (
+      window.location.pathname === '/' &&
+      url &&
+      data &&
+      typeof data === 'object' &&
+      '__NA' in data
+    ) {
+      const target = new URL(url, window.location.href)
+      if (
+        target.pathname === '/medications' &&
+        parseMedicationsView(target.searchParams).mode === 'setup'
+      ) {
+        data = { ...data, [fromKey]: '/' }
+      }
+    }
+    return pushState(data, unused, url)
+  }
+
+  // Next.js can replace the entry's custom state after Back or Forward (#471).
+  // Keep its origin on a same-URL rewrite.
   const replaceState = window.history.replaceState.bind(window.history)
   window.history.replaceState = function (
     data: unknown,
@@ -118,7 +136,7 @@ function keepOriginAcrossNextRewrites() {
     return replaceState(data, unused, url)
   }
 }
-keepOriginAcrossNextRewrites()
+trackMedicationsOrigin()
 
 /**
  * Returns from a schedule form after saving or an explicit unsaved exit (DESIGN.md "Components").
@@ -138,6 +156,12 @@ export function returnToMedicationPage(medicineId: string) {
   else if (from === medicationManageHref(medicineId) && read(fromBeforeKey) === href)
     window.history.go(-2)
   else showMedicationsView(href, 'replace')
+}
+
+/** Cancel and Discard from Today's Set schedule return to Today's own history entry. */
+export function returnFromScheduleSetup(medicineId: string) {
+  if (window.history.state?.[fromKey] === '/') window.history.back()
+  else returnToMedicationPage(medicineId)
 }
 
 /** After a view change, does what a link would: scroll to its fragment, else to the top. */
