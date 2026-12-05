@@ -152,6 +152,15 @@ gh api repos/BraveHeart-tex/Meddies/branches/main/protection \
   --jq '{checks: .required_status_checks, reviews: .required_pull_request_reviews.required_approving_review_count, admins: .enforce_admins.enabled}'
 ```
 
+A new run for the same pull request cancels its in-progress run. Mergify's merge queue
+tests a queued PR through a draft PR it opens on a `mergify/merge-queue/` branch; Verify
+runs on it in full and its `Merge check` decides the queue. `PR metadata` passes that draft
+without validation, because main squash-merges the queued PR, whose own `Merge check`
+validated its metadata. Mergify rewrites the draft's description as the queue moves; that
+edit runs in its own concurrency group, so it cancels nothing, and skips every job, with the
+merge check named `Merge check (queue draft edit)` so Mergify never reads a skipped
+`Merge check`.
+
 Verify and Release restore installed `node_modules` with an exact cache key: OS,
 architecture, resolved Node version, and hashes of the lockfile, package manifest and pnpm
 install policy. A miss runs a frozen install; there are no prefix restores. Only main runs

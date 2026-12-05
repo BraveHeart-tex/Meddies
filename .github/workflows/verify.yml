@@ -13,13 +13,17 @@ permissions:
   contents: read
 
 # Release owns cancellation for main. A per-run group keeps its calls from queueing here.
+# Mergify rewrites its merge queue draft's description as the queue moves; each rewrite is an
+# `edited` event on the draft's unchanged head. That queue-draft edit gets a per-run group so it
+# never cancels the draft's queue run, and every job below skips it.
 concurrency:
-  group: verify-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: verify-${{ github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository) && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   eligibility:
     name: Release eligibility
+    if: ${{ !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -139,7 +143,7 @@ jobs:
 
   pr-metadata:
     name: PR metadata
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -151,10 +155,11 @@ jobs:
 
   # The required check for main. GitHub passes a skipped required check, so this job always runs
   # on pull requests and fails unless every job above succeeded. Release gates on `needs` instead.
+  # Mergify also passes a skipped `Merge check`, so the skipped queue-draft edit run names it apart.
   merge-check:
-    name: Merge check
+    name: ${{ (github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository) && 'Merge check (queue draft edit)' || 'Merge check' }}
     needs: [eligibility, vitest, journeys, pr-metadata]
-    if: always() && github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

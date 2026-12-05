@@ -56,3 +56,36 @@ test('rejects standalone attribution lines and accepts inline quoted examples', 
     expect(result.stderr).toContain('standalone attribution')
   }
 }, 15_000)
+
+// Regression (#668): Mergify's merge queue draft carries Mergify's own title, so validating it
+// failed every queue run. Only Mergify's draft on its queue branch in this repository is exempt.
+test('accepts only Mergify merge queue drafts from this repository without validation', () => {
+  const repo = { full_name: 'BraveHeart-tex/Meddies' }
+  const draft = {
+    title: 'merge queue: checking #663 on main (cf20805)',
+    body: null,
+    draft: true,
+    user: { login: 'mergify[bot]', type: 'Bot' },
+    head: { ref: 'mergify/merge-queue/349dacb09d', repo },
+    base: { ref: 'main', repo },
+  }
+  const run = (pullRequest: object) =>
+    spawnSync(process.execPath, ['scripts/pr-metadata.mjs'], {
+      input: JSON.stringify({ pull_request: pullRequest }),
+      encoding: 'utf8',
+    })
+  expect(run(draft).status).toBe(0)
+
+  for (const lookalike of [
+    { ...draft, draft: false },
+    { ...draft, user: { login: 'someone', type: 'User' } },
+    { ...draft, user: { login: 'mergify[bot]', type: 'User' } },
+    { ...draft, head: { ...draft.head, ref: 'feature/mergify/merge-queue/x' } },
+    { ...draft, head: { ...draft.head, repo: { full_name: 'fork/Meddies' } } },
+    { ...draft, head: { ...draft.head, repo: null }, base: { ...draft.base, repo: null } },
+  ]) {
+    const result = run(lookalike)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('commitlint')
+  }
+}, 15_000)
