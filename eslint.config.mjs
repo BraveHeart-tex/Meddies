@@ -53,7 +53,7 @@ const routeLinkSyntax = {
 }
 // "Now" comes from the server scheduling clock, so journeys can freeze it. `new Date(value)` is fine.
 const wallClockMessage =
-  'Do not read the wall clock. Use schedulingNow() on the server or useSchedulingClock() in the client.'
+  'Do not read the wall clock. Use schedulingNow() on the server or useSchedulingClock() in the client; for elapsed browser time that is not scheduling time, such as animation frames, use performance.now().'
 const wallClockSyntax = [
   { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: wallClockMessage },
   {

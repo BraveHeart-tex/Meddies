@@ -16,6 +16,16 @@ test('argless new Date() and Date.now() fail in application code', async () => {
   assert.equal(await clockErrors('export const a = Date.now()\n', 'src/features/x.tsx'), 1)
 })
 
+// Catches: the message leaving elapsed browser timing with only scheduling-clock options.
+test('the clock message names performance.now() for elapsed browser time', async () => {
+  const [result] = await eslint.lintText('export const a = Date.now()\n', {
+    filePath: 'src/features/x.tsx',
+  })
+  const message = result.messages.find((m) => /wall clock/.test(m.message))?.message ?? ''
+  assert.match(message, /schedulingNow\(\).*useSchedulingClock\(\)/)
+  assert.match(message, /elapsed browser time.*performance\.now\(\)/)
+})
+
 test('a Date built from a value stays allowed', async () => {
   assert.equal(await clockErrors('export const a = new Date(0)\n', 'src/features/x.ts'), 0)
 })
