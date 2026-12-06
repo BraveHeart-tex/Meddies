@@ -299,8 +299,8 @@ completed across several PRs, record the same evidence in an issue comment
 
 An agent works on its own branch from current main, never on main, and hands off a PR:
 
-1. Commit per [commits](commits.md), push the branch and open the PR to main with
-   `gh pr create`. Its title is the squash commit header; its description follows
+1. Commit per [commits](commits.md), push the branch and open the PR to main as a draft with
+   `gh pr create --draft`; Mergify queues every ready PR whose `Merge check` passes. Its title is the squash commit header; its description follows
    [PR descriptions](commits.md#pr-descriptions).
 2. Wait for Verify with one background command (Claude Code's `run_in_background`, or a
    Codex exec session waited on with its longest yield), run from the PR's branch:
@@ -322,5 +322,6 @@ An agent works on its own branch from current main, never on main, and hands off
    Report the PR link, each criterion's evidence and anything unverified. If required proof
    is blocked, say so instead of handing off.
 
-The maintainer reviews and squash-merges; no approval is required. Merging runs Release on
-main and closes the declared issue ([closing](tickets.md#closing)).
+The maintainer reviews and marks the PR ready for review; no approval is required. Mergify then
+queues and squash-merges it ([merge queue](deployment.md#verify-workflow)). Merging runs Release
+on main and closes the declared issue ([closing](tickets.md#closing)).

@@ -126,7 +126,7 @@ Work **lean** throughout:
    [PR description](../../../docs/commits.md#pr-descriptions). Replace every `TODO` in
    the Result column and add the other required [evidence](../../../docs/verification.md#evidence)
    to the same file. Run
-   `scripts/gh.sh pr create --base main --title "<type(#n): subject>" --body-file "$body_file"`,
+   `scripts/gh.sh pr create --draft --base main --title "<type(#n): subject>" --body-file "$body_file"`,
    adding `--attach <png>` per reviewed screenshot when visual checks are evidence. Read
    the saved body back.
    _Done when_ the PR exists with the declaration and evidence for every criterion.
