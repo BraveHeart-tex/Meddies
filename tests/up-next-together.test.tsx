@@ -55,7 +55,7 @@ const headings = (list: HTMLElement) =>
     .map((heading) => heading.textContent)
 
 // Catches a dose named both in the card and below it, and an emptied To log staying on screen.
-test('592·A1: the card names each dose due together and the lists leave them out', async () => {
+test('238·A1: the card names each dose due together and the lists leave them out', async () => {
   const { list } = await today({ Zinc: '09:00', Cetirizine: '09:00', Iron: '20:00' })
   expect(headings(list)).toEqual([
     'Up next',
@@ -67,7 +67,7 @@ test('592·A1: the card names each dose due together and the lists leave them ou
   expect(trigger('Zinc')).toHaveAccessibleDescription('Due now · 09:00')
 })
 
-test("592·A4: a dose's row in the card opens its own drawer and gets focus back", async () => {
+test("238·A1: a dose's row in the card opens its own drawer and gets focus back", async () => {
   const { user } = await today({ Zinc: '09:00', Cetirizine: '09:00' })
   await user.click(trigger('Cetirizine'))
   const dialog = await screen.findByRole('dialog', { name: 'Cetirizine' })

@@ -45,6 +45,8 @@ export type DoseSaveRequest = {
   form?: AttemptForm
   medicine: DoseSave['medicine']
   today: () => string
+  /** A group Save owns its receipt even while individual dose rows are mounted. */
+  receiptOwner?: 'request'
   /** Presentation only; persistence never depends on this callback. */
   onRecorded?: (record: DoseOutcomeRecord, superseded: boolean) => void
 }

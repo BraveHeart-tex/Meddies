@@ -15,7 +15,7 @@ export function greeting(instant: string, givenName?: string) {
   return name ? `${timeGreeting}, ${name}` : timeGreeting
 }
 
-/** Up next's eyebrow, with the status and due time its doses share (592·A1). */
+/** Up next's eyebrow, with the status and due time its doses share (238·A1). */
 export function UpNextHeader({
   dose,
   pending,
@@ -54,7 +54,7 @@ export function UpNextHeader({
   )
 }
 
-/** Up next with a single dose; doses due together are rows in Today's list (592·A1). */
+/** Up next with a single dose; doses due together are rows in Today's list (238·A1). */
 export function NextDose({
   dose,
   pending,

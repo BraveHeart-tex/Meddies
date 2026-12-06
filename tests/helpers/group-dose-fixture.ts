@@ -1,8 +1,8 @@
 import type { Medicine } from '@/features/medicines/contract'
-import type { DailySchedule, DoseOccurrence, DoseRecord } from '@/features/schedules/contract'
+import type { DailySchedule } from '@/features/schedules/contract'
 import { scheduleToday } from '@/features/schedules/occurrences'
-import type { QueryFixtures } from '../fixture-query'
-import { ironSchedule, magnesium, NOW, routine } from '../lab-fixtures'
+import type { QueryFixtures } from '../../src/features/design-lab/fixture-query'
+import { ironSchedule, magnesium, NOW, routine } from '../../src/features/design-lab/lab-fixtures'
 
 const zinc: Medicine = {
   ...magnesium,
@@ -35,18 +35,8 @@ const dueTogether: DailySchedule[] = [zinc, cetirizine, omega3].map((medicine) =
 const schedules = [...routine.snapshot.schedules, ...dueTogether]
 const medicines = [...routine.medicines, zinc, cetirizine, omega3]
 
-/** Saved as taken at 10:00. */
-const taken = ({ id }: DailySchedule): DoseRecord => ({
-  outcome: 'Taken',
-  scheduleId: id,
-  dueAt: '2026-11-09T06:55:00.000Z',
-  takenAt: NOW,
-  quantity: 1,
-  revision: 1,
-})
-
-function day(saved: DoseRecord[]) {
-  const records = [...routine.snapshot.records, ...saved]
+function day() {
+  const records = routine.snapshot.records
   const doses = scheduleToday(schedules, new Date(NOW), records).doses
   return {
     fixtures: {
@@ -60,15 +50,5 @@ function day(saved: DoseRecord[]) {
   }
 }
 
-export type UpNextDay = ReturnType<typeof day>
-
-/** Zinc, Cetirizine and Omega 3 due at 09:55, none logged. */
-export const threeDue = day([])
-/** Zinc and Omega 3 saved; Cetirizine didn't. */
-export const oneLeft = day([taken(dueTogether[0]!), taken(dueTogether[2]!)])
-
-export const isDue = (dose: DoseOccurrence) =>
-  dose.status === 'Due now' || dose.status === 'Not logged'
-
-export const medicineOf = (dose: DoseOccurrence) =>
-  medicines.find(({ id }) => id === dose.medicineId)!
+/** Zinc, Cetirizine and Omega 3 due at 09:55, none logged; moved from the approved lab. */
+export const threeDue = day()

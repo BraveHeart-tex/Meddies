@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
-import type { Ref } from 'react'
+import type { Ref, ReactNode } from 'react'
 import { rowPressClassName } from '@/components/ui/press-feedback'
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
 import type { Medicine } from '@/features/medicines/contract'
@@ -28,7 +28,7 @@ const upNextStatusId = 'up-next-status'
 /**
  * The Up next card for doses due together is a run of items in Today's list, each painting its
  * slice of the card, so a dose moving between the card and a group keeps its row mounted: its
- * drawer stays open and its focus stays put (592·A1). The slices touch: each row cancels the
+ * drawer stays open and its focus stays put (238·A1). The slices touch: each row cancels the
  * list's gap.
  */
 const cardSlice = 'border-x border-transparent bg-accent'
@@ -46,8 +46,13 @@ export function UpNextTop({ dose, date }: { dose: DoseOccurrence; date: string }
 }
 
 /** The card's bottom edge. */
-export const UpNextBottom = () => (
-  <li role="presentation" className={cn(cardSlice, '-mt-2.5 h-5 rounded-b-3xl border-b')} />
+export const UpNextBottom = ({ children }: { children?: ReactNode }) => (
+  <li
+    role="presentation"
+    className={cn(cardSlice, '-mt-2.5 rounded-b-3xl border-b', children ? 'px-5 pt-3 pb-5' : 'h-5')}
+  >
+    {children}
+  </li>
 )
 
 /** A scheduled dose on Today: a card in its group, or a row in the Up next card (`upNext`). */
@@ -141,7 +146,7 @@ export function TodayDoseRow({
           ) : (
             <DoseFacts strength={medicine?.strength} amount={amount} changed={changed} />
           )}
-          {/* The card's header already says the status; a save says its own (592·A1). */}
+          {/* The card's header already says the status; a save says its own (238·A1). */}
           {upNext && pending && badge}
         </ItemContent>
         {upNext ? (

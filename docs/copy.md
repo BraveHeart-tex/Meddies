@@ -85,6 +85,10 @@ scheduled time in the heading and names its actual Taken time and quantity separ
 - Unscheduled save or changed time: `{label} · Taken at {time}{day}, {amount}`. A
   quantity-only edit keeps `{label} {time}{day} · now {amount}`; dose removal keeps its
   existing receipt.
+- Doses saved together: `{count} doses {scheduled time} · Taken at {time}{day}` or
+  `{count} doses {scheduled time} Skipped`, with no amounts. Count only the doses confirmed
+  by that Save; the Alert names the rest. With one confirmed dose, use its ordinary
+  single-dose receipt. Name the scheduled day when it differs from today.
 - Clear dose: `{head} Cleared`.
 
 When Taken time falls on a different day, name that day. Use the date formats above, including
