@@ -186,6 +186,51 @@ test('Log a dose saves a quick time', async () => {
   expect(state.writes[0]).toMatchObject({ takenAt: '2026-11-14T06:50:00.000Z', quantity: 1 })
 })
 
+// Regression #593: choosing Not on a schedule must keep the separate Unscheduled dose save.
+test('Not on a schedule logs Now without recording the offered scheduled dose', async () => {
+  const state = api({ doses: [] })
+  const user = renderDetail(magnesium)
+  await user.click(await screen.findByRole('button', { name: 'Log a dose' }))
+  await user.click(screen.getByRole('button', { name: 'Not on a schedule' }))
+  const drawer = screen.getByRole('dialog', { name: 'Magnesium' })
+  expect(drawer).toHaveTextContent('Not on a schedule')
+  expect(within(drawer).queryByText('Which dose did you take?')).not.toBeInTheDocument()
+  await user.click(within(drawer).getByRole('button', { name: 'Save as taken' }))
+  expect(await screen.findByText('Magnesium · Taken at 10:00, 1 tablet')).toBeVisible()
+  expect(state.writes).toEqual([
+    expect.objectContaining({
+      medicineId: magnesium.id,
+      takenAt: now,
+      quantity: 1,
+    }),
+  ])
+})
+
+// Pausing or ending a schedule must not offer its earlier unresolved doses.
+test.each(['all logged', 'paused', 'Ended', 'tomorrow'] as const)(
+  'Log a dose skips the choice when the schedule is %s',
+  async (state) => {
+    api({
+      schedules: [
+        {
+          ...schedule,
+          times: [{ time: '08:00', quantity: 1 }],
+          ...(state === 'paused' ? { pausedAt: '2026-11-14T06:00:00.000Z' } : {}),
+          ...(state === 'Ended' ? { stoppedAt: '2026-11-14T06:00:00.000Z' } : {}),
+          ...(state === 'tomorrow' ? { startDate: '2026-11-15' } : {}),
+        },
+      ],
+      ...(state === 'all logged' ? {} : { records: [] }),
+    })
+    const user = renderDetail(magnesium)
+    await user.click(await screen.findByRole('button', { name: 'Log a dose' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Magnesium' })
+    expect(drawer).toHaveTextContent('Not on a schedule')
+    expect(within(drawer).queryByText('Which dose did you take?')).not.toBeInTheDocument()
+    expect(within(drawer).getByRole('button', { name: 'Save as taken' })).toBeEnabled()
+  },
+)
+
 test('a lost response keeps the details and retries the same attempt, so one dose is saved', async () => {
   const state = api({ doses: [], replies: ['lost', 'ok'] })
   const user = renderDetail()
