@@ -30,6 +30,7 @@ function refreshEvidenceHead(selector) {
     )
   }
   const [index] = matches
+  if (lines[index].trim() === `Head commit: ${pr.headRefOid}`) return
   lines[index] = lines[index].replace(
     headLine,
     (_, prefix, suffix) => prefix + pr.headRefOid + suffix,

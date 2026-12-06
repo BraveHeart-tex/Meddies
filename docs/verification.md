@@ -3,8 +3,8 @@
 ## Required checks
 
 Main accepts only a squash-merged PR whose head contains current main and whose
-`Merge check` passed; admins included. `Merge check` passes only when every
-[Verify](deployment.md#verify-workflow) job succeeded, so CI Verify is the full gate. Locally,
+`Merge check` passed; admins included. `Merge check` passes only when current-head metadata
+and every [Verify](deployment.md#verify-workflow) code job succeeded. Locally,
 run the targeted checks and the issue's own proof (validation order below).
 
 ```sh
@@ -302,15 +302,24 @@ An agent works on its own branch from current main, never on main, and hands off
 1. Commit per [commits](commits.md), push the branch and open the PR to main as a draft with
    `gh pr create --draft`; Mergify queues every ready PR whose `Merge check` passes. Its title is the squash commit header; its description follows
    [PR descriptions](commits.md#pr-descriptions).
-2. Wait for Verify with one background command (Claude Code's `run_in_background`, or a
+   Prepare complete evidence before `gh pr create`. For a PR completing an issue, validate its
+   body and title with `generate-pr-evidence.mjs --validate` (see the implement-issue skill).
+   Use a valid checks
+   URL or the generator's final checks-panel wording, which needs no follow-up edit.
+   While CI runs, `gh pr edit` is only for evidence after a new push, including
+   `refresh-pr-evidence-head.mjs`. Cosmetic edits wait until verification finishes.
+
+2. Wait for verification with one background command (Claude Code's `run_in_background`, or a
    Codex exec session waited on with its longest yield), run from the PR's branch:
 
    ```sh
    node scripts/wait-pr.mjs <n>
    ```
 
-   It waits on GitHub events and prints one JSON line when every workflow run on the pushed
-   HEAD has finished; never watch or re-read the checks yourself. Act on `result`:
+   Yield to that command without manual polling or repeated status updates. It waits on GitHub
+   events, reports check state changes and a single-line heartbeat every 75 seconds to stderr,
+   then prints one JSON line to stdout when every workflow run on the pushed HEAD has finished.
+   Act on `result`:
    - `passed`: hand off, unless `mergeState` is `BEHIND`.
    - `failed`: fix each check in `failed` and push again.
    - `conflict`, or `mergeState` `BEHIND`: main moved. Rebase on it and push, so the PR head

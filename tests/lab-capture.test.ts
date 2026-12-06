@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { PNG } from 'pngjs'
 import { afterEach, expect, test, vi } from 'vitest'
+import { labCaptureSelection } from '../scripts/lab-capture-selection.mjs'
 
 const { launch, spawnSync } = vi.hoisted(() => ({ launch: vi.fn(), spawnSync: vi.fn() }))
 vi.mock('@playwright/test', () => ({ chromium: { launch } }))
@@ -58,10 +59,7 @@ test('successful preflight closes Chromium before continuing the existing captur
   expect(launch).toHaveBeenCalledWith({ headless: true })
   expect(spawnSync.mock.calls.map(([command, args]) => [command, args])).toEqual([
     ['pnpm', ['worker:build']],
-    [
-      'pnpm',
-      ['exec', 'playwright', 'test', 'browser/lab-capture', '--project=phone', '--grep=@visual'],
-    ],
+    ['pnpm', ['exec', 'playwright', 'test', ...labCaptureSelection('109-')]],
   ])
   expect(close.mock.invocationCallOrder[0]).toBeLessThan(spawnSync.mock.invocationCallOrder[0])
   expect(spawnSync.mock.calls[1][2].env).toMatchObject({
@@ -70,6 +68,37 @@ test('successful preflight closes Chromium before continuing the existing captur
     MEDDIES_LAB_SCALE: '',
   })
   expect(status).toHaveBeenCalledWith(0)
+})
+
+test.each(['238-a4', '238-', '193-b-drawer', '193-', '1'])(
+  'routes %s to only frame cases',
+  (prefix) => {
+    const [spec, project, grep] = labCaptureSelection(prefix)
+    expect(new RegExp(spec).test('browser/lab-capture.spec.ts')).toBe(true)
+    expect(new RegExp(spec).test('browser/lab-capture-scanner.spec.ts')).toBe(false)
+    expect(project).toBe('--project=phone')
+    const selection = new RegExp(grep.slice('--grep='.length))
+    expect(selection.test('@visual @lab-frame')).toBe(true)
+    expect(selection.test('@visual @lab-scanner')).toBe(false)
+    expect(selection.test('@visual @lab-review')).toBe(false)
+  },
+)
+
+test.each(['515-', '515-a1', '5'])('keeps all existing review interactions for %s', (prefix) => {
+  const selection = new RegExp(labCaptureSelection(prefix)[2].slice('--grep='.length))
+  expect(selection.test('@visual @lab-review')).toBe(true)
+  expect(selection.test('@visual @lab-frame')).toBe(true)
+  expect(selection.test('@visual @lab-scanner')).toBe(false)
+})
+
+test('scanner captures select their spec and frame without unrelated review fixtures', () => {
+  const [spec, , grep] = labCaptureSelection('193-b-scanner')
+  expect(new RegExp(spec).test('browser/lab-capture-scanner.spec.ts')).toBe(true)
+  expect(new RegExp(spec).test('browser/lab-capture.spec.ts')).toBe(true)
+  const selection = new RegExp(grep.slice('--grep='.length))
+  expect(selection.test('@visual @lab-scanner')).toBe(true)
+  expect(selection.test('@visual @lab-frame')).toBe(true)
+  expect(selection.test('@visual @lab-review')).toBe(false)
 })
 
 test('a probe failure after launch closes Chromium and stops builds and services', async () => {

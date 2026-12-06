@@ -13,6 +13,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { checkProgress } from './pr-check-progress.mjs'
 
 const gh = fileURLToPath(new URL('./gh.sh', import.meta.url))
 const events = ['check_suite.status.changed', 'head.changed', 'state.changed', 'merge_conflict']
@@ -88,6 +89,9 @@ function judge(pr, commit) {
 
 async function waitForPr(url, head, seconds) {
   const started = Date.now()
+  const progress = checkProgress()
+  const heartbeat = setInterval(() => progress.heartbeat(), 75_000)
+  heartbeat.unref()
   const left = () => started + seconds * 1000 - Date.now()
   let listener
   let signalled = false
@@ -145,6 +149,7 @@ async function waitForPr(url, head, seconds) {
       const { commit } = pr.commits.nodes[0]
       if (commit.oid === head || pr.state !== 'OPEN') {
         seenHead = true
+        progress.update(commit)
         outcome = judge(pr, commit)
       } else if (seenHead || Date.now() - started > 60_000) {
         outcome = { result: 'head-changed', current: commit.oid }
@@ -156,7 +161,10 @@ async function waitForPr(url, head, seconds) {
       soon = true
     }
     if (outcome.result === 'pending' && left() <= 0) outcome = { result: 'timeout' }
-    if (outcome.result !== 'pending') return { ...outcome, url, head, mergeState }
+    if (outcome.result !== 'pending') {
+      clearInterval(heartbeat)
+      return { ...outcome, url, head, mergeState }
+    }
     woken = await pause(soon ? SOON : listener ? LISTENING : NOT_LISTENING)
   }
 }

@@ -1,8 +1,8 @@
 /**
  * The required PR check for main (docs/deployment.md "Verify workflow"). GitHub counts a skipped
- * required check as passing, so Verify's `Merge check` job runs after every other job whatever
- * their outcome and passes only when each one succeeded: a failed, skipped or cancelled job, or
- * a missing result, fails it.
+ * required check as passing, so the metadata workflow's `Merge check` runs whatever its job's
+ * outcome. This validates local job results; wait-code-checks.mjs requires exact-head Verify
+ * success. A failed, skipped, cancelled or missing job result fails this half of the gate.
  *
  * Usage: NEEDS='${{ toJSON(needs) }}' node scripts/merge-check.mjs <job>...
  */

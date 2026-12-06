@@ -6,6 +6,7 @@ import { captureCases, hideDevOverlay } from './capture'
 import { expect, test } from './fixtures'
 
 test.use({ journey: { auth: false, storage: false } })
+const captureTags = { tag: ['@visual', '@lab-scanner'] }
 
 // The Scanner from Add medicine at the default viewport: the Scan row, framing, a stalled read,
 // camera unavailable, No match and Barcode read, and the manual fallback back to the Drawer.
@@ -113,7 +114,7 @@ async function openScannerFrame(page: Page, camera: ScannerCamera) {
   }
 }
 
-test('capture the Scan row in Add medicine', { tag: '@visual' }, async ({ page }) => {
+test('capture the Scan row in Add medicine', captureTags, async ({ page }) => {
   const out = scannerCapture()
   await mkdir(out, { recursive: true })
   const { drawer, capture } = await openScannerFrame(page, 'none')
@@ -122,30 +123,26 @@ test('capture the Scan row in Add medicine', { tag: '@visual' }, async ({ page }
 })
 
 for (const { state, camera, text, ...scan } of scannerStates)
-  test(
-    `capture the Scanner ${state} and its manual fallback`,
-    { tag: '@visual' },
-    async ({ page }) => {
-      const out = scannerCapture()
-      await mkdir(out, { recursive: true })
-      const { drawer, scanner, capture } = await openScannerFrame(page, camera)
-      await drawer.getByRole('button', { name: 'Scan the pack' }).click()
-      await expect(scanner.getByRole('heading', { name: 'Scan the pack' })).toBeVisible()
-      await expect(scanner.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 })
-      const manual = scanner.getByRole('button', {
-        name: 'manual' in scan ? scan.manual : 'Type it in instead',
-        exact: true,
-      })
-      await manual.scrollIntoViewIfNeeded()
-      await expect(manual).toBeInViewport()
-      await capture(out, state)
-      await manual.click()
-      await expect(scanner).toBeHidden()
-      await expect(drawer.getByRole('textbox', { name: 'Name' })).toHaveValue('')
-    },
-  )
+  test(`capture the Scanner ${state} and its manual fallback`, captureTags, async ({ page }) => {
+    const out = scannerCapture()
+    await mkdir(out, { recursive: true })
+    const { drawer, scanner, capture } = await openScannerFrame(page, camera)
+    await drawer.getByRole('button', { name: 'Scan the pack' }).click()
+    await expect(scanner.getByRole('heading', { name: 'Scan the pack' })).toBeVisible()
+    await expect(scanner.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 })
+    const manual = scanner.getByRole('button', {
+      name: 'manual' in scan ? scan.manual : 'Type it in instead',
+      exact: true,
+    })
+    await manual.scrollIntoViewIfNeeded()
+    await expect(manual).toBeInViewport()
+    await capture(out, state)
+    await manual.click()
+    await expect(scanner).toBeHidden()
+    await expect(drawer.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+  })
 
-test('capture Barcode read after a full match', { tag: '@visual' }, async ({ page }) => {
+test('capture Barcode read after a full match', captureTags, async ({ page }) => {
   const out = scannerCapture()
   await mkdir(out, { recursive: true })
   const { drawer, scanner, capture } = await openScannerFrame(page, 'ean-13')

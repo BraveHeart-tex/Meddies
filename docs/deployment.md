@@ -137,22 +137,24 @@ after the explicit typecheck;
 Vercel and local journey builds keep the check. ESLint and Prettier caches stay local in
 `.cache`.
 
-On pull requests, `PR metadata` validates the title and description
-([PR descriptions](commits.md#pr-descriptions)). Editing either field reruns Verify for the
-same head. A last job, `Merge check`, runs after the others whatever their outcome and
-passes only when every one succeeded (`scripts/merge-check.mjs`): GitHub counts a skipped
-required check as passing, so a failed, skipped or cancelled job must turn it red. It is
+On pull requests, `.github/workflows/pr-metadata.yml` validates the title and description
+([PR descriptions](commits.md#pr-descriptions)). Title/body edits rerun only this lightweight
+workflow, in a separate concurrency group; they never rerun or cancel code verification.
+Its `Merge check` requires successful metadata (`scripts/merge-check.mjs`) and waits for
+Verify's latest run on the exact head SHA, branch and repository (`scripts/wait-code-checks.mjs`).
+All three code jobs must succeed: missing, failed, skipped or cancelled jobs turn it red.
+GitHub counts a skipped required check as passing, so the aggregate always runs. It is
 main's only required status check, from the GitHub Actions app. Main's branch protection also
 requires a PR with zero approvals, a head up to date with main, linear history and enforcement
-for admins; the repository allows only squash merges, titled by the PR. Release skips
-`PR metadata` and `Merge check` and gates on Verify's release jobs directly. Read the protection back with:
+for admins; the repository allows only squash merges, titled by the PR. Release calls only
+Verify and gates on its release jobs directly. Read the protection back with:
 
 ```sh
 gh api repos/BraveHeart-tex/Meddies/branches/main/protection \
   --jq '{checks: .required_status_checks, reviews: .required_pull_request_reviews.required_approving_review_count, admins: .enforce_admins.enabled}'
 ```
 
-A new run for the same pull request cancels its in-progress run. Mergify
+A new run cancels the same pull request's in-progress run within its own workflow. Mergify
 ([.mergify.yml](../.mergify.yml)) queues every PR to main that is not a draft, lacks the
 `do-not-merge` label and passes main's branch protection, which Mergify injects as queue and
 merge conditions; it squash-merges with GitHub's squash settings. A push, a new draft state or
