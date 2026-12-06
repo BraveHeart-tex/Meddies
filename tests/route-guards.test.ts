@@ -84,6 +84,15 @@ const routes: Record<string, { body?: unknown; query?: string; worker?: false; r
       outcome: 'Skipped',
     },
   },
+  'schedules DELETE': {
+    body: {
+      scheduleId: id,
+      dueAt,
+      actionId: basedOnId,
+      expectedRevision: 0,
+      expectedOutcome: 'Taken',
+    },
+  },
   'schedules/edit POST': {
     body: { ...version, endDate: null, times: [{ time: '10:00', quantity: 1 }] },
   },
