@@ -40,6 +40,7 @@ import { ResumeScheduleAction } from './schedule-actions'
 import { endedOn, pausedOn } from './last-day'
 import type { SchedulesRead } from './queries'
 import { useScheduleNow } from './use-schedule-now'
+import { scheduleToday } from './occurrences'
 import { LogDose } from '../unscheduled-doses/log-dose'
 import { isArchived } from '@/features/medicines/contract'
 import { ArchivedMedicationDetail } from '@/features/medicines/archived-medications'
@@ -76,7 +77,8 @@ function MedicationRefreshAlert({
 /**
  * The `?medicine=ID` page (238·A3): a summary. The Back row and identity header above the
  * read-only schedule card with a running Clock schedule's next dose (#410), Resume under it while
- * paused, then Log a dose (241·A1, A2), one inset group of the Stock row (#409) and Dose history,
+ * paused, then Log a dose (241·A1, A2), offering today's doses from the shared snapshot (#593),
+ * one inset group of the Stock row (#409) and Dose history,
  * then Manage medication. A running schedule shows its
  * Last day, a paused one the day it paused, an Ended one the day it ended (227·A13, A14, A17;
  * 233·A4, A5). `manage` shows the Manage sub-screen (403·B14) instead, where every other change
@@ -221,6 +223,17 @@ export function MedicationDetail({
       )}
       <LogDose
         medicine={medicine}
+        disabled={loading || Boolean(loadError)}
+        doses={
+          !paused && !ended && schedulesRead.snapshot
+            ? scheduleToday(
+                schedulesRead.snapshot.schedules,
+                new Date(liveNow),
+                schedulesRead.snapshot.records,
+                schedulesRead.snapshot.snoozes,
+              ).doses.filter((dose) => dose.medicineId === medicine.id)
+            : []
+        }
         variant={unscheduled ? 'default' : paused ? 'outline' : 'soft'}
       />
       {unscheduled && (
