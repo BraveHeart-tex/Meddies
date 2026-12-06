@@ -1,3 +1,4 @@
+import { parseClearDose } from './clear-dose-contract'
 import { parseUnscheduledDose, parseUnscheduledDoseChange } from '../unscheduled-doses/contract'
 import { scheduleHistoryDay, scheduleToday } from './occurrences'
 import {
@@ -172,6 +173,24 @@ export function createScheduleOperations(dependencies: {
       )
         throw new ApplicationError('unavailable', 503)
       return saved
+    },
+    async clearDose(input: unknown) {
+      const user = await dependencies.requireUser()
+      const clear = parseClearDose(input)
+      const { cleared } = await dependencies.send({
+        operation: 'clearDose',
+        ownerId: user.id,
+        clear,
+      })
+      if (
+        !cleared ||
+        cleared.scheduleId !== clear.scheduleId ||
+        cleared.dueAt !== clear.dueAt ||
+        cleared.actionId !== clear.actionId ||
+        cleared.revision !== clear.expectedRevision + 1
+      )
+        throw new ApplicationError('unavailable', 503)
+      return cleared
     },
     async correctOutcome(input: unknown) {
       const user = await dependencies.requireUser()

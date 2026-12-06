@@ -1,3 +1,5 @@
+import type { ClearDoseInput, ClearedDoseRecord } from './clear-dose-contract'
+import { parseSaveAttempt, type SaveAttempt } from './save-attempt-contract'
 import type { DoseSnooze } from '../snoozes/contract'
 import { parseStrengthSnapshot, type StrengthSnapshot } from '../../lib/strength-snapshot'
 import type {
@@ -64,6 +66,7 @@ export type ScheduleEditInput = {
   anchorDate?: string
 }
 export type ScheduleCommand =
+  | { operation: 'clearDose'; ownerId: string; clear: ClearDoseInput }
   | { operation: 'saveUnscheduled'; ownerId: string; dose: UnscheduledDoseInput }
   | { operation: 'changeUnscheduled'; ownerId: string; change: UnscheduledDoseChange }
   | { operation: 'listOutcomes'; ownerId: string; date: string }
@@ -81,13 +84,14 @@ export type DoseCorrectionInput = DoseOccurrenceKey & {
   expectedRevision: number
   expectedOutcome: DoseOutcomeRecord['outcome']
 } & ({ outcome: 'Taken'; takenAt: string; quantity: number } | { outcome: 'Skipped' })
-export type TakenDoseInput = DoseOccurrenceKey & {
-  takenAt: string
-  quantity: number
-}
+export type TakenDoseInput = DoseOccurrenceKey &
+  SaveAttempt & {
+    takenAt: string
+    quantity: number
+  }
 export type DoseRecord = StrengthSnapshot &
   TakenDoseInput & { outcome: 'Taken'; revision?: number; actionId?: string }
-export type SkippedDoseInput = DoseOccurrenceKey
+export type SkippedDoseInput = DoseOccurrenceKey & SaveAttempt
 export type SkippedDoseRecord = StrengthSnapshot &
   SkippedDoseInput & {
     outcome: 'Skipped'
@@ -97,6 +101,7 @@ export type SkippedDoseRecord = StrengthSnapshot &
   }
 export type DoseOutcomeRecord = DoseRecord | SkippedDoseRecord
 export type ScheduleResponses = {
+  clearDose: { cleared: ClearedDoseRecord }
   saveUnscheduled: { unscheduledDoses: UnscheduledDose[] }
   changeUnscheduled: { unscheduledDoses: UnscheduledDose[] }
   listOutcomes: {
@@ -335,7 +340,11 @@ export function parseTakenDose(value: unknown, access: Access = 'write'): TakenD
   const { takenAt, quantity } = value as Record<string, unknown>
   if (!isInstant(takenAt) || !isDoseQuantity(quantity, access))
     throw new ApplicationError('validation', 400)
-  return { ...occurrence, takenAt, quantity }
+  return { ...occurrence, ...parseSaveAttempt(value), takenAt, quantity }
+}
+
+export function parseSkippedDose(value: unknown): SkippedDoseInput {
+  return { ...parseOccurrenceKey(value), ...parseSaveAttempt(value) }
 }
 
 export function parseDoseCorrection(value: unknown): DoseCorrectionInput {
@@ -373,8 +382,6 @@ export function parseDoseCorrection(value: unknown): DoseCorrectionInput {
     outcome: 'Skipped',
   }
 }
-
-export const parseSkippedDose = parseOccurrenceKey
 
 export function parseOccurrenceKey(value: unknown): DoseOccurrenceKey {
   if (!value || typeof value !== 'object') throw new ApplicationError('validation', 400)
@@ -418,15 +425,14 @@ export function parseDoseOutcomeRecord(value: unknown): DoseOutcomeRecord {
   throw new ApplicationError('validation', 400)
 }
 
-// Browser compatibility: omitted outcome means Taken; Skipped rejects extra fields.
+// Browser compatibility: omitted outcome means Taken; Skipped rejects fields beyond its action ID.
 export function parseDoseOutcome(value: unknown): 'Taken' | 'Skipped' {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new ApplicationError('validation', 400)
   const input = value as Record<string, unknown>
   if (input.outcome === 'Skipped') {
-    if (
-      Object.keys(input).some((key) => !['outcome', 'scheduleId', 'dueAt', 'ownerId'].includes(key))
-    )
+    const allowed = ['outcome', 'scheduleId', 'dueAt', 'ownerId', 'actionId']
+    if (Object.keys(input).some((key) => !allowed.includes(key)))
       throw new ApplicationError('validation', 400)
     return 'Skipped'
   }

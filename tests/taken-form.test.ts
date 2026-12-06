@@ -1,7 +1,11 @@
 import type { TakenFormOptions, TakenFormValues } from '../src/features/schedules/taken-form-schema'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { parseTakenDose } from '../src/features/schedules/contract'
+import {
+  parseDoseOutcome,
+  parseSkippedDose,
+  parseTakenDose,
+} from '../src/features/schedules/contract'
 import { takenFormSchema } from '../src/features/schedules/taken-form-schema'
 import {
   quickTakenTimes,
@@ -222,4 +226,26 @@ test('inline quantities share the Taken contract safe half-unit boundary', () =>
     if (valid) assert.doesNotThrow(parse)
     else assert.throws(parse)
   }
+})
+
+test('dose saves accept an optional action ID, lowercased, and reject a malformed one', () => {
+  const key = {
+    scheduleId: '6e0b55ee-2e10-4e00-80f2-a736c2f50f95',
+    dueAt: '2035-06-15T05:00:00.000Z',
+  }
+  const actionId = 'A7C2F1E4-0B3D-4E5F-8A9B-1C2D3E4F5A6B'
+  const taken = { ...key, takenAt: '2035-06-15T05:00:00.000Z', quantity: 1 }
+  assert.deepEqual(parseTakenDose({ ...taken, actionId }), {
+    ...taken,
+    actionId: actionId.toLowerCase(),
+  })
+  assert.deepEqual(parseSkippedDose({ ...key, actionId }), {
+    ...key,
+    actionId: actionId.toLowerCase(),
+  })
+  assert.deepEqual(parseSkippedDose(key), key)
+  assert.equal(parseDoseOutcome({ ...key, outcome: 'Skipped', actionId }), 'Skipped')
+  assert.throws(() => parseDoseOutcome({ ...key, outcome: 'Skipped', takenAt: taken.takenAt }))
+  assert.throws(() => parseTakenDose({ ...taken, actionId: 'attempt-1' }))
+  assert.throws(() => parseSkippedDose({ ...key, actionId: 7 }))
 })

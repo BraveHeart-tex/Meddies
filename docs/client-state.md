@@ -14,7 +14,8 @@ browser storage is used. Losing it on reload, app closure or browser eviction is
 - **One action ID per attempt.** The browser generates an action UUID per user attempt and
   reuses it, with the identical payload, on every retry, so Worker idempotency returns the
   original outcome instead of writing twice. Edited values start a new attempt with a new
-  ID. Corrections also send the expected revision. Attempts are never replayed after
+  ID. Dose saves send it too, so a re-log after Clear dose confirms from a revision bearing
+  that ID. Corrections also send the expected revision. Attempts are never replayed after
   reload.
 - **Lifetime.** Save tracking lives above routes. Pending saves and their failures survive
   unmount and navigation, stay visible app-wide, and are never cancelled by navigation.

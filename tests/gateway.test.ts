@@ -119,7 +119,7 @@ test('feature decoders answer unavailable for malformed medicine lists, actions 
   }
 })
 
-test('Taken-only decoding retains strength snapshots while outcome decoding also preserves revision metadata', async () => {
+test('scheduled dose decoding preserves re-log revisions, snapshots and Clear dose receipts', async () => {
   const record: DoseRecord = {
     scheduleId: '10000000-0000-4000-8000-000000000001',
     dueAt: '2026-11-06T06:00:00.000Z',
@@ -137,7 +137,7 @@ test('Taken-only decoding retains strength snapshots while outcome decoding also
   const { revision, actionId, ...legacy } = record
   assert.deepEqual(
     await scheduleSend({ operation: 'recordTaken', ownerId: list.ownerId, record: legacy }),
-    { records: [legacy] },
+    { records: [record] },
   )
   assert.deepEqual(await scheduleSend({ ...list, operation: 'listOutcomes', date: '2026-11-06' }), {
     schedules: [],
@@ -145,7 +145,28 @@ test('Taken-only decoding retains strength snapshots while outcome decoding also
     unscheduledDoses: [],
   })
   assert.equal(revision, 2)
-  assert.ok(actionId)
+  const cleared = {
+    scheduleId: record.scheduleId,
+    dueAt: record.dueAt,
+    actionId: actionId!,
+    revision: 3,
+    clearedAt: '2026-11-06T06:20:00.000Z',
+  }
+  globalThis.fetch = async () => Response.json({ cleared })
+  assert.deepEqual(
+    await scheduleSend({
+      operation: 'clearDose',
+      ownerId: list.ownerId,
+      clear: {
+        scheduleId: record.scheduleId,
+        dueAt: record.dueAt,
+        actionId: actionId!,
+        expectedRevision: 2,
+        expectedOutcome: 'Taken',
+      },
+    }),
+    { cleared },
+  )
 })
 
 test('transport uses a ten-second deadline and rejects missing or insecure configuration', async () => {
