@@ -116,6 +116,8 @@ export const doseRecords = sqliteTable(
     takenAt: text('taken_at').notNull(),
     quantity: real('quantity').notNull(),
     outcome: text('outcome', { enum: ['Taken'] }).notNull(),
+    // The saving attempt's action ID (migration 0043); null for older saves.
+    actionId: text('action_id'),
   },
   (table) => [
     primaryKey({ columns: [table.ownerId, table.scheduleId, table.dueAt] }),
@@ -141,6 +143,8 @@ export const skippedDoseRecords = sqliteTable(
     dueAt: text('due_at').notNull(),
     recordedAt: text('recorded_at').notNull(),
     outcome: text('outcome', { enum: ['Skipped'] }).notNull(),
+    // The saving attempt's action ID (migration 0043); null for older saves.
+    actionId: text('action_id'),
   },
   (table) => [
     primaryKey({ columns: [table.ownerId, table.scheduleId, table.dueAt] }),
@@ -153,6 +157,8 @@ export const skippedDoseRecords = sqliteTable(
   ],
 )
 
+/** Taken, Skipped and the internal cleared marker (RevisionOutcome). */
+const revisionOutcomes = ['Taken', 'Skipped', 'Cleared'] as const
 export const doseCorrections = sqliteTable(
   'dose_corrections',
   {
@@ -166,8 +172,8 @@ export const doseCorrections = sqliteTable(
     dueAt: text('due_at').notNull(),
     revision: integer('revision').notNull(),
     actionId: text('action_id').notNull(),
-    expectedOutcome: text('expected_outcome', { enum: ['Taken', 'Skipped', 'Cleared'] }).notNull(),
-    outcome: text('outcome', { enum: ['Taken', 'Skipped', 'Cleared'] }).notNull(),
+    expectedOutcome: text('expected_outcome', { enum: revisionOutcomes }).notNull(),
+    outcome: text('outcome', { enum: revisionOutcomes }).notNull(),
     takenAt: text('taken_at'),
     quantity: real('quantity'),
     recordedAt: text('recorded_at').notNull(),

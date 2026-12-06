@@ -1,12 +1,20 @@
 import { ApplicationError } from '../../lib/application-error'
-import { isInstant, parseOccurrenceKey, type DoseOccurrenceKey } from './contract'
+import {
+  isInstant,
+  parseOccurrenceKey,
+  type DoseOccurrenceKey,
+  type DoseOutcomeRecord,
+} from './contract'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A revision's outcome: Taken, Skipped or the internal cleared marker reads omit. */
+export type RevisionOutcome = DoseOutcomeRecord['outcome'] | 'Cleared'
 
 export type ClearDoseInput = DoseOccurrenceKey & {
   actionId: string
   expectedRevision: number
-  expectedOutcome: 'Taken' | 'Skipped'
+  expectedOutcome: DoseOutcomeRecord['outcome']
 }
 export type ClearedDoseRecord = DoseOccurrenceKey & {
   actionId: string

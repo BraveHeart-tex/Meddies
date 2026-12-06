@@ -115,3 +115,8 @@ CREATE TRIGGER dose_corrections_stock AFTER INSERT ON dose_corrections BEGIN
    WHERE s.owner_id=NEW.owner_id AND s.id=NEW.schedule_id AND m.stock_count IS NOT NULL)
    WHERE count_change<>0;
 END;
+
+-- A saving attempt's action ID on originals tells its late retry from a re-log after Clear dose.
+-- Older rows keep NULL: they predate the ID and only replay by payload before any revision.
+ALTER TABLE dose_records ADD COLUMN action_id TEXT;
+ALTER TABLE skipped_dose_records ADD COLUMN action_id TEXT;

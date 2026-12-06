@@ -25,11 +25,10 @@
 // also carries the current labels of the Medicines it covers, each once in label order; off, the
 // message has no labels at all, so a generic submission never receives one. A rename or a
 // preference change therefore applies to reminders already recorded but unsent.
-// Suppression reads the latest outcome, so unsent reminders resume after Clear dose;
-// settled dropped slots stay dropped. Suppression is that send-time recheck alone. Recording a
-// Dose outcome, a schedule change, a Quiet hours change or a Snooze writes no Original or
-// Follow-up reminder rows, and dropping a reminder
-// records no Dose outcome.
+// Suppression is the send-time recheck alone, against the latest revision's outcome: unsent
+// reminders of a cleared dose submit again, while slots already settled dropped stay dropped.
+// Recording a Dose outcome, a schedule change, a Quiet hours change or a Snooze writes no Original
+// or Follow-up reminder rows, and dropping a reminder records no Dose outcome.
 // A Snooze of an Occurrence drops its automatic reminders at send time (#9 D2, D4): the Original
 // reminder, the Follow-up reminder it reserved and any older one, and the remaining Follow-up
 // reminder when it would move past due +80 minutes. That moved target, 40 minutes after the Snooze's

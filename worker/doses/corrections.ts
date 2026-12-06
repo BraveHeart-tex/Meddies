@@ -1,5 +1,11 @@
-// Scheduled dose revisions: compare-and-append atomically checks outcome/revision and keeps
-// immutable action receipts. Clear has no intake details; stock triggers apply the difference.
+// Scheduled dose revisions: corrections, Clear dose and re-logs after a clear. Each one is a
+// compare-and-append that atomically checks the latest outcome and revision and keeps an immutable
+// receipt under its action ID. Clear has no intake details; stock triggers apply the difference.
+// - A re-log is an ordinary Taken/Skipped save once the latest revision is cleared. It appends
+//   under the save attempt's own action ID, so its retry replays and a late retry of an attempt
+//   from before the clear cannot record the dose again (mutations.ts replays originals).
+// - The Strength change floor still counts cleared and superseded Taken times: their revisions
+//   keep the strength snapshot they were saved with (docs/product/medication-domain.md).
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { isWritableQuantity } from '../../src/lib/quantity-policy'
@@ -15,18 +21,21 @@ import {
 import type {
   ClearDoseInput,
   ClearedDoseRecord,
+  RevisionOutcome,
 } from '../../src/features/schedules/clear-dose-contract'
 import { doseCorrections, doseRecords } from '../schema'
+import { latestOutcome } from './latest-outcome'
 import { getOccurrence, validOccurrence } from './occurrence'
 
-type RevisionInput =
-  | DoseCorrectionInput
-  | (ClearDoseInput & { outcome: 'Cleared' })
-  | (DoseOccurrenceKey & {
-      actionId: string
-      expectedRevision: number
-      expectedOutcome: 'Cleared'
-    } & ({ outcome: 'Taken'; takenAt: string; quantity: number } | { outcome: 'Skipped' }))
+type RevisionInput = DoseOccurrenceKey & {
+  actionId: string
+  expectedRevision: number
+  expectedOutcome: RevisionOutcome
+} & (
+    | { outcome: 'Taken'; takenAt: string; quantity: number }
+    | { outcome: 'Skipped' }
+    | { outcome: 'Cleared' }
+  )
 
 export async function latestCorrection(
   db: DrizzleD1Database,
@@ -47,45 +56,36 @@ export async function latestCorrection(
     .get()
 }
 
-// Ordinary saves following a clear append once. Their existing payload identity reconciles
-// concurrent submissions and retries; later explicit corrections still require expectations.
+// A re-log after Clear dose. Only the save attempt's action ID tells its retry from a new re-log,
+// so a save without one is rejected; a reused ID replays its own revision or conflicts.
 export async function logClearedDose(
   db: DrizzleD1Database,
   ownerId: string,
   record: TakenDoseInput | SkippedDoseInput,
   latest: NonNullable<Awaited<ReturnType<typeof latestCorrection>>>,
   now: Date,
-) {
-  const matches = (row: typeof latest) =>
-    row.expectedOutcome === 'Cleared' &&
-    ('takenAt' in record
-      ? row.outcome === 'Taken' &&
-        row.takenAt === record.takenAt &&
-        row.quantity === record.quantity
-      : row.outcome === 'Skipped')
-  if (latest.outcome !== 'Cleared') {
-    if (matches(latest)) return correctionRecord(latest)
-    throw new ApplicationError('conflict', 409)
-  }
+): Promise<DoseOutcomeRecord> {
+  if (!record.actionId) throw new ApplicationError('conflict', 409)
   const details =
     'takenAt' in record
-      ? { ...record, outcome: 'Taken' as const }
-      : { ...record, outcome: 'Skipped' as const }
-  const input: RevisionInput = {
-    ...details,
-    actionId: crypto.randomUUID(),
-    expectedRevision: latest.revision,
+      ? { outcome: 'Taken' as const, takenAt: record.takenAt, quantity: record.quantity }
+      : { outcome: 'Skipped' as const }
+  const relog = (expectedRevision: number): RevisionInput => ({
+    scheduleId: record.scheduleId,
+    dueAt: record.dueAt,
+    actionId: record.actionId!,
+    expectedRevision,
     expectedOutcome: 'Cleared',
+    ...details,
+  })
+  // A retry replays its revision even after later ones; appendRevision only replays its own.
+  const prior = await readRevision(db, ownerId, record.actionId)
+  if (prior) {
+    if (sameRevision(prior, relog(prior.revision - 1))) return correctionRecord(prior)
+    throw new ApplicationError('conflict', 409)
   }
-  try {
-    return correctionRecord(await appendRevision(db, ownerId, input, now))
-  } catch (error) {
-    if (!(error instanceof ApplicationError) || error.code !== 'conflict') throw error
-    const winner = await latestCorrection(db, ownerId, record)
-    if (winner && winner.revision === latest.revision + 1 && matches(winner))
-      return correctionRecord(winner)
-    throw error
-  }
+  if (latest.outcome !== 'Cleared') throw new ApplicationError('conflict', 409)
+  return correctionRecord(await appendRevision(db, ownerId, relog(latest.revision), now))
 }
 
 export async function correctDoseOutcome(
@@ -116,30 +116,30 @@ export async function clearDose(
 async function appendRevision(
   db: DrizzleD1Database,
   ownerId: string,
-  correction: RevisionInput,
+  revision: RevisionInput,
   now: Date,
 ) {
   // Replay precedes current-time validation and retains the original revision.
-  const prior = await readCorrection(db, ownerId, correction.actionId)
+  const prior = await readRevision(db, ownerId, revision.actionId)
   if (prior) {
-    if (!sameCorrection(prior, correction)) throw new ApplicationError('conflict', 409)
+    if (!sameRevision(prior, revision)) throw new ApplicationError('conflict', 409)
     return prior
   }
-  const schedule = await getOccurrence(db, ownerId, correction.scheduleId, correction.dueAt)
+  const schedule = await getOccurrence(db, ownerId, revision.scheduleId, revision.dueAt)
   if (
     !schedule ||
-    !validOccurrence(schedule, correction, now) ||
-    (correction.expectedOutcome === 'Cleared' &&
+    !validOccurrence(schedule, revision, now) ||
+    (revision.expectedOutcome === 'Cleared' &&
       schedule.replacedAt !== null &&
-      correction.dueAt > schedule.replacedAt) ||
-    (correction.outcome === 'Taken' &&
-      (!isWritableQuantity(correction.quantity, schedule.unit) ||
-        (!isTakenTimeAllowed(correction.takenAt, correction.dueAt, now) &&
-          correction.takenAt !== (await expectedTakenAt(db, ownerId, correction)))))
+      revision.dueAt > schedule.replacedAt) ||
+    (revision.outcome === 'Taken' &&
+      (!isWritableQuantity(revision.quantity, schedule.unit) ||
+        (!isTakenTimeAllowed(revision.takenAt, revision.dueAt, now) &&
+          revision.takenAt !== (await expectedTakenAt(db, ownerId, revision)))))
   )
     throw new ApplicationError('validation', 400)
-  const takenAt = correction.outcome === 'Taken' ? correction.takenAt : null
-  const quantity = correction.outcome === 'Taken' ? correction.quantity : null
+  const takenAt = revision.outcome === 'Taken' ? revision.takenAt : null
+  const quantity = revision.outcome === 'Taken' ? revision.quantity : null
   // Atomic compare-and-append: the same statement checks the current outcome,
   // expected revision and immutable original. Unique revision/action keys arbitrate
   // competing corrections. Never replace these checks with application reads.
@@ -148,76 +148,62 @@ async function appendRevision(
       owner_id, schedule_id, due_at, revision, action_id,
       expected_outcome, outcome, taken_at, quantity, recorded_at
     )
-    SELECT ${ownerId}, ${correction.scheduleId}, ${correction.dueAt},
-      ${correction.expectedRevision + 1}, ${correction.actionId},
-      ${correction.expectedOutcome}, ${correction.outcome},
+    SELECT ${ownerId}, ${revision.scheduleId}, ${revision.dueAt},
+      ${revision.expectedRevision + 1}, ${revision.actionId},
+      ${revision.expectedOutcome}, ${revision.outcome},
       ${takenAt}, ${quantity}, ${now.toISOString()}
     WHERE EXISTS (SELECT 1 FROM user_medications WHERE owner_id=${ownerId}
       AND id=${schedule.medicineId} AND unit=${schedule.unit})
-    AND (${correction.expectedOutcome} <> 'Cleared' OR NOT EXISTS (
-      SELECT 1 FROM daily_schedules WHERE owner_id=${ownerId} AND based_on_id=${correction.scheduleId}
-        AND confirmed_at < ${correction.dueAt}))
-    AND COALESCE(
-      (SELECT outcome FROM dose_corrections
-       WHERE owner_id = ${ownerId} AND schedule_id = ${correction.scheduleId}
-         AND due_at = ${correction.dueAt}
-       ORDER BY revision DESC LIMIT 1),
-      (SELECT outcome FROM (
-         SELECT outcome FROM dose_records
-         WHERE owner_id = ${ownerId} AND schedule_id = ${correction.scheduleId}
-           AND due_at = ${correction.dueAt}
-         UNION ALL
-         SELECT outcome FROM skipped_dose_records
-         WHERE owner_id = ${ownerId} AND schedule_id = ${correction.scheduleId}
-           AND due_at = ${correction.dueAt}
-       ) LIMIT 1),
-      ''
-    ) = ${correction.expectedOutcome}
+    AND (${revision.expectedOutcome} <> 'Cleared' OR NOT EXISTS (
+      SELECT 1 FROM daily_schedules WHERE owner_id=${ownerId} AND based_on_id=${revision.scheduleId}
+        AND confirmed_at < ${revision.dueAt}))
+    AND ${latestOutcome(sql`${ownerId}`, sql`${revision.scheduleId}`, sql`${revision.dueAt}`)}
+      = ${revision.expectedOutcome}
     AND COALESCE(
       (SELECT MAX(revision) FROM dose_corrections
-       WHERE owner_id = ${ownerId} AND schedule_id = ${correction.scheduleId}
-         AND due_at = ${correction.dueAt}),
+       WHERE owner_id = ${ownerId} AND schedule_id = ${revision.scheduleId}
+         AND due_at = ${revision.dueAt}),
       0
-    ) = ${correction.expectedRevision}
+    ) = ${revision.expectedRevision}
     AND EXISTS (
       SELECT 1 FROM dose_records
-      WHERE owner_id = ${ownerId} AND schedule_id = ${correction.scheduleId}
-        AND due_at = ${correction.dueAt}
+      WHERE owner_id = ${ownerId} AND schedule_id = ${revision.scheduleId}
+        AND due_at = ${revision.dueAt}
       UNION ALL
       SELECT 1 FROM skipped_dose_records
-      WHERE owner_id = ${ownerId} AND schedule_id = ${correction.scheduleId}
-        AND due_at = ${correction.dueAt}
+      WHERE owner_id = ${ownerId} AND schedule_id = ${revision.scheduleId}
+        AND due_at = ${revision.dueAt}
     )
     ON CONFLICT DO NOTHING
   `)
   if (!result.meta.changes) {
     // A zero-change insert may be an identical concurrent action; reconcile it here.
-    const replay = await readCorrection(db, ownerId, correction.actionId)
-    if (replay && sameCorrection(replay, correction)) return replay
+    const replay = await readRevision(db, ownerId, revision.actionId)
+    if (replay && sameRevision(replay, revision)) return replay
     throw new ApplicationError('conflict', 409)
   }
-  const saved = await readCorrection(db, ownerId, correction.actionId)
+  const saved = await readRevision(db, ownerId, revision.actionId)
   return saved!
 }
 
-// The Taken time a correction expects to replace. Keeping it skips the Taken time window, which an
+// The Taken time a revision expects to replace. Keeping it skips the Taken time window, which an
 // earlier save may predate; a stale expectation still fails the compare-and-append below.
 async function expectedTakenAt(
   db: DrizzleD1Database,
   ownerId: string,
-  correction: RevisionInput,
+  revision: RevisionInput,
 ): Promise<string | null> {
-  if (correction.expectedOutcome !== 'Taken') return null
-  const row = correction.expectedRevision
+  if (revision.expectedOutcome !== 'Taken') return null
+  const row = revision.expectedRevision
     ? await db
         .select({ takenAt: doseCorrections.takenAt })
         .from(doseCorrections)
         .where(
           and(
             eq(doseCorrections.ownerId, ownerId),
-            eq(doseCorrections.scheduleId, correction.scheduleId),
-            eq(doseCorrections.dueAt, correction.dueAt),
-            eq(doseCorrections.revision, correction.expectedRevision),
+            eq(doseCorrections.scheduleId, revision.scheduleId),
+            eq(doseCorrections.dueAt, revision.dueAt),
+            eq(doseCorrections.revision, revision.expectedRevision),
           ),
         )
         .get()
@@ -227,15 +213,15 @@ async function expectedTakenAt(
         .where(
           and(
             eq(doseRecords.ownerId, ownerId),
-            eq(doseRecords.scheduleId, correction.scheduleId),
-            eq(doseRecords.dueAt, correction.dueAt),
+            eq(doseRecords.scheduleId, revision.scheduleId),
+            eq(doseRecords.dueAt, revision.dueAt),
           ),
         )
         .get()
   return row?.takenAt ?? null
 }
 
-async function readCorrection(db: DrizzleD1Database, ownerId: string, actionId: string) {
+async function readRevision(db: DrizzleD1Database, ownerId: string, actionId: string) {
   return db
     .select()
     .from(doseCorrections)
@@ -243,23 +229,23 @@ async function readCorrection(db: DrizzleD1Database, ownerId: string, actionId: 
     .get()
 }
 
-function sameCorrection(
-  row: NonNullable<Awaited<ReturnType<typeof readCorrection>>>,
-  correction: RevisionInput,
+function sameRevision(
+  row: NonNullable<Awaited<ReturnType<typeof readRevision>>>,
+  revision: RevisionInput,
 ) {
   return (
-    row.revision === correction.expectedRevision + 1 &&
-    row.scheduleId === correction.scheduleId &&
-    row.dueAt === correction.dueAt &&
-    row.expectedOutcome === correction.expectedOutcome &&
-    row.outcome === correction.outcome &&
-    row.takenAt === (correction.outcome === 'Taken' ? correction.takenAt : null) &&
-    row.quantity === (correction.outcome === 'Taken' ? correction.quantity : null)
+    row.revision === revision.expectedRevision + 1 &&
+    row.scheduleId === revision.scheduleId &&
+    row.dueAt === revision.dueAt &&
+    row.expectedOutcome === revision.expectedOutcome &&
+    row.outcome === revision.outcome &&
+    row.takenAt === (revision.outcome === 'Taken' ? revision.takenAt : null) &&
+    row.quantity === (revision.outcome === 'Taken' ? revision.quantity : null)
   )
 }
 
 function correctionRecord(
-  row: NonNullable<Awaited<ReturnType<typeof readCorrection>>>,
+  row: NonNullable<Awaited<ReturnType<typeof readRevision>>>,
 ): DoseOutcomeRecord {
   if (row.outcome === 'Cleared') throw new ApplicationError('conflict', 409)
   const key = {

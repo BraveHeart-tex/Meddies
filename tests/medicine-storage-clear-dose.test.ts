@@ -72,7 +72,13 @@ test('D1 clearing and ordinary re-logging apply stock once per latest dose revis
     }
     const cleared = await f.operations.clearDose(clear)
     assert.equal(await f.stored(), 0.3)
-    const record = { ...occurrence, takenAt: occurrence.dueAt, quantity: 0.2 }
+    // Each re-log is a new attempt with its own action ID; its retries reuse that ID.
+    const record = {
+      ...occurrence,
+      takenAt: occurrence.dueAt,
+      quantity: 0.2,
+      actionId: randomUUID(),
+    }
     const results = await Promise.all([
       f.operations.recordTaken(record),
       f.operations.recordTaken(record),
@@ -80,8 +86,14 @@ test('D1 clearing and ordinary re-logging apply stock once per latest dose revis
     assert.deepEqual(results[0], results[1])
     assert.equal(results[0].revision, 2)
     assert.equal(await f.stored(), 0.1)
-    await assert.rejects(() => f.operations.recordTaken({ ...record, quantity: 0.1 }), /conflict/)
-    await assert.rejects(() => f.operations.recordSkipped(occurrence), /conflict/)
+    await assert.rejects(
+      () => f.operations.recordTaken({ ...record, quantity: 0.1, actionId: randomUUID() }),
+      /conflict/,
+    )
+    await assert.rejects(
+      () => f.operations.recordSkipped({ ...occurrence, actionId: randomUUID() }),
+      /conflict/,
+    )
     await f.operations.clearDose({
       ...clear,
       actionId: randomUUID(),
@@ -89,9 +101,10 @@ test('D1 clearing and ordinary re-logging apply stock once per latest dose revis
       expectedRevision: 2,
     })
     assert.equal(await f.stored(), 0.3)
+    const skip = { ...occurrence, actionId: randomUUID() }
     const skipped = await Promise.all([
-      f.operations.recordSkipped(occurrence),
-      f.operations.recordSkipped(occurrence),
+      f.operations.recordSkipped(skip),
+      f.operations.recordSkipped(skip),
     ])
     assert.deepEqual(skipped[0], skipped[1])
     assert.equal(skipped[0].revision, 4)
@@ -108,8 +121,8 @@ test('D1 clearing and ordinary re-logging apply stock once per latest dose revis
       expectedRevision: 4,
     })
     const race = await Promise.allSettled([
-      f.operations.recordTaken(record),
-      f.operations.recordSkipped(occurrence),
+      f.operations.recordTaken({ ...record, actionId: randomUUID() }),
+      f.operations.recordSkipped({ ...occurrence, actionId: randomUUID() }),
     ])
     assert.equal(race.filter((result) => result.status === 'fulfilled').length, 1)
     assert.equal(race.filter((result) => result.status === 'rejected').length, 1)
@@ -187,11 +200,52 @@ test('D1 cleared doses lose their outcome in Day, History and Dose history; reta
     (await f.operations.snapshot()).today.doses.some((d) => d.dueAt === early.dueAt),
     false,
   )
-  await assert.rejects(() => f.operations.recordSkipped(early), /validation/)
   await assert.rejects(
-    () => f.operations.recordTaken({ ...early, takenAt: occurrence.dueAt, quantity: 1 }),
+    () => f.operations.recordSkipped({ ...early, actionId: randomUUID() }),
     /validation/,
   )
+  await assert.rejects(
+    () =>
+      f.operations.recordTaken({
+        ...early,
+        takenAt: occurrence.dueAt,
+        quantity: 1,
+        actionId: randomUUID(),
+      }),
+    /validation/,
+  )
+})
+
+test('D1 a late retry of a save made before Clear dose replays it instead of logging again', async () => {
+  const f = await fixture('liquid', 0.3)
+  const occurrence = f.occurrence(11)
+  const original = {
+    ...occurrence,
+    takenAt: occurrence.dueAt,
+    quantity: 0.1,
+    actionId: randomUUID(),
+  }
+  const saved = await f.operations.recordTaken(original)
+  const clear = { ...occurrence, expectedOutcome: 'Taken' as const }
+  await f.operations.clearDose({ ...clear, actionId: randomUUID(), expectedRevision: 0 })
+  assert.equal(await f.stored(), 0.3)
+  // The pre-clear attempt replays its original receipt; no ID cannot be told from it.
+  assert.deepEqual(await f.operations.recordTaken(original), saved)
+  await assert.rejects(() => f.operations.recordSkipped({ ...occurrence, ...original }), /conflict/)
+  await assert.rejects(
+    () => f.operations.recordTaken({ ...original, actionId: undefined }),
+    /conflict/,
+  )
+  assert.equal(await f.stored(), 0.3)
+
+  const relog = { ...original, quantity: 0.2, actionId: randomUUID() }
+  const relogged = await f.operations.recordTaken(relog)
+  assert.equal(relogged.revision, 2)
+  assert.equal(relogged.actionId, relog.actionId)
+  await f.operations.clearDose({ ...clear, actionId: randomUUID(), expectedRevision: 2 })
+  assert.deepEqual(await f.operations.recordTaken(relog), relogged)
+  assert.deepEqual(await f.movements(), [-0.1, 0.1, -0.2, 0.2])
+  assert.equal(await f.stored(), 0.3)
 })
 
 test('D1 cleared-dose reminders and Snoozes resume unsent slots without reviving dropped ones', async () => {

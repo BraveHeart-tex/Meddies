@@ -23,7 +23,8 @@ export function matchesDoseReceipt(record: DoseOutcomeRecord, attempt: DoseAttem
     record.outcome === payload.outcome &&
     (method === 'PATCH'
       ? record.revision === Number(payload.expectedRevision) + 1 && record.actionId === id
-      : (record.revision ?? 0) === 0) &&
+      : // A save is the original outcome, or a re-log after Clear dose under its action ID.
+        (record.revision ?? 0) === 0 || record.actionId === id) &&
     (record.outcome !== 'Taken' ||
       (record.takenAt === payload.takenAt && record.quantity === payload.quantity))
   )

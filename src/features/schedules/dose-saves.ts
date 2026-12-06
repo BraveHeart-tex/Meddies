@@ -245,12 +245,9 @@ class DoseSaves {
           outcome,
           scheduleId: dose.scheduleId,
           dueAt: dose.dueAt,
+          actionId: id,
           ...(correction
-            ? {
-                actionId: id,
-                expectedRevision: correction.revision,
-                expectedOutcome: correction.outcome,
-              }
+            ? { expectedRevision: correction.revision, expectedOutcome: correction.outcome }
             : {}),
         },
       }

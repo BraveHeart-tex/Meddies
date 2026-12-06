@@ -48,24 +48,23 @@ async function seed() {
       now.toISOString(),
     )
     .run()
-  const record = {
-    scheduleId: schedule.id,
-    dueAt: '2026-11-16T13:00:00.000Z',
-    takenAt: now.toISOString(),
-    quantity: 0.5,
-  }
-  await send('schedules', { operation: 'recordTaken', record })
-  await send('schedules', {
-    operation: 'correctOutcome',
-    correction: {
-      ...record,
-      actionId: randomUUID(),
-      expectedRevision: 0,
-      expectedOutcome: 'Taken',
-      outcome: 'Taken',
-      quantity: 1.5,
-    },
-  })
+  // Seed the Taken dose and its correction with the pre-0017 write shape too: current Worker
+  // dose writes and reads use the save action ID column that migration 0043 adds.
+  const dueAt = '2026-11-16T13:00:00.000Z'
+  await db
+    .prepare(
+      `INSERT INTO dose_records(owner_id,schedule_id,due_at,taken_at,quantity,outcome)
+      VALUES(?,?,?,?,0.5,'Taken')`,
+    )
+    .bind(migrationOwner, schedule.id, dueAt, now.toISOString())
+    .run()
+  await db
+    .prepare(
+      `INSERT INTO dose_corrections(owner_id,schedule_id,due_at,revision,action_id,expected_outcome,outcome,taken_at,quantity,recorded_at)
+      VALUES(?,?,?,1,?,'Taken','Taken',?,1.5,?)`,
+    )
+    .bind(migrationOwner, schedule.id, dueAt, randomUUID(), now.toISOString(), now.toISOString())
+    .run()
   const edit = {
     id: randomUUID(),
     basedOnId: schedule.id,

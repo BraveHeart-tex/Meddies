@@ -84,7 +84,13 @@ export async function verifyClearDoseMigration() {
           before = await rows()
         }
         if (file === '0043_clear_dose.sql') {
-          assert.deepEqual(await rows(), before)
+          // Originals gain a NULL save action ID; every other value is unchanged.
+          const [corrections, originals, ...rest] = before as Record<string, unknown>[][]
+          assert.deepEqual(await rows(), [
+            corrections,
+            originals.map((row) => ({ ...row, action_id: null })),
+            ...rest,
+          ])
           assert.equal(
             await db
               .prepare('SELECT stock_count FROM user_medications WHERE owner_id=?')
