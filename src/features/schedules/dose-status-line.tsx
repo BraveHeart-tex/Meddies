@@ -19,7 +19,7 @@ export function DoseStatusLine({
   /** Istanbul today. */
   today: string
   /** The outcome being saved, or null. */
-  savingOutcome: DoseOutcomeRecord['outcome'] | null
+  savingOutcome: DoseOutcomeRecord['outcome'] | 'Cleared' | null
   unconfirmed: boolean
 }) {
   const date = istanbulDate(new Date(dose.dueAt))

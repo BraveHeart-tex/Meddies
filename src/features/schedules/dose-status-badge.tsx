@@ -42,7 +42,11 @@ export function DoseStatusBadge({
         className={className}
       >
         <PendingIcon aria-hidden="true" />
-        {pending.unconfirmed ? 'Might not have saved' : `Saving · ${pending.outcome}`}
+        {pending.unconfirmed
+          ? 'Might not have saved'
+          : pending.outcome === 'Cleared'
+            ? 'Clearing...'
+            : `Saving · ${pending.outcome}`}
       </Badge>
     )
   const { icon: Icon, label, variant } = appearances[status]

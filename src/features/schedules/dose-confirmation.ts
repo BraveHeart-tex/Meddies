@@ -69,3 +69,6 @@ export function reconciledConfirmation({
   const day = takenDate === dueDate ? '' : ` on ${formatShortDay(takenDate, today)}`
   return `${head} taken at ${formatTime(record.takenAt)}${day}, ${quantityLabel(record.quantity, unit)}`
 }
+
+export const clearedConfirmation = (label: string, dueAt: string, today: string) =>
+  `${doseHead(label, dueAt, today)} Cleared`

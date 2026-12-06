@@ -2,20 +2,20 @@
 
 import { useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/toast'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { medicineForDose } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
 import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 import { SkippedForm } from './skipped-form'
+import { ClearDoseConfirm } from './clear-dose-confirm'
+import { DoseTrigger } from './dose-trigger'
 import { DoseDrawer } from './dose-drawer'
 import { OutcomeChoice } from './outcome-choice'
-import { outcomeConfirmation } from './dose-confirmation'
+import { showDoseReceipt } from './dose-save-feedback'
 import { DoseStatusLine } from './dose-status-line'
 import { DoseReviewAlert, RecordedDoseReview } from './taken-review'
 import { useTakenAmount } from './use-taken-amount'
 import { RecordedElsewhere } from './recorded-outcome'
-import type { AttemptForm, DoseCommand } from './dose-saves'
 import { useDoseDrawerDraft } from './use-dose-drawer-draft'
 import { useDoseOutcomeMutation } from './use-dose-outcome-mutation'
 import { useSchedulingClock } from './scheduling-clock'
@@ -26,7 +26,6 @@ import {
   snoozeNeedsReview,
 } from '@/features/snoozes/dose-snooze'
 import { useSnooze } from '@/features/snoozes/use-snooze'
-import { pressHandlers } from '@/components/ui/press-feedback'
 import { useReminderLinkOpen } from './reminder-link-provider'
 import { deferredComponent } from '@/lib/deferred-component'
 
@@ -74,8 +73,10 @@ export function DoseActions({
   const draft = useDoseDrawerDraft(dose.id)
   const [editor, setEditor] = useState<Outcome | null>(draft.initial?.editor ?? null)
   const [correcting, setCorrecting] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(draft.initial !== undefined)
   const rowTrigger = useRef<HTMLButtonElement>(null)
+  const clearTrigger = useRef<HTMLButtonElement>(null)
   // Where focus goes once the drawer is done: Log a dose's button, else this dose's own trigger.
   const homeTrigger = logFrom?.trigger ?? rowTrigger
   const skippable = !logFrom
@@ -85,7 +86,6 @@ export function DoseActions({
   const takenAtRow = useRef<HTMLButtonElement>(null)
   const focusTakenAtOnOpen = useRef(false)
   const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(!!draft.initial?.editor)
-  const [savingOutcome, setSavingOutcome] = useState<Outcome>('Taken')
   takenForm.usePreload()
   const {
     submit,
@@ -98,7 +98,6 @@ export function DoseActions({
     amountRetry,
     clearFeedback,
     cancelCorrection,
-    dismissReview,
     reviewCurrent,
     pinCorrection,
   } = useDoseOutcomeMutation({
@@ -108,24 +107,22 @@ export function DoseActions({
     today: () => istanbulDate(clock.now()),
     onRecorded(record, superseded) {
       onRecorded?.(record)
-      // Confirmed by the server: a Toast without Undo.
-      toast.add({
-        title: superseded
-          ? 'Your earlier save went through. This dose has changed since then.'
-          : outcomeConfirmation({
-              label: medicine.label,
-              unit: medicine.unit,
-              previous: dose.status,
-              previousTakenAt: dose.status === 'Taken' ? dose.record.takenAt : undefined,
-              record,
-              today: istanbulDate(clock.now()),
-            }),
-        type: record.outcome === 'Taken' ? 'success' : 'skipped',
-      })
+      showDoseReceipt(
+        {
+          label: medicine.label,
+          unit: medicine.unit,
+          previous: dose.status,
+          previousTakenAt: dose.status === 'Taken' ? dose.record.takenAt : undefined,
+          record,
+          today: istanbulDate(clock.now()),
+        },
+        superseded,
+      )
     },
     onFinished() {
       draft.discard()
       setCorrecting(false)
+      setClearing(false)
       amount.reset()
       pinCorrection(null)
       setEditor(null)
@@ -138,11 +135,6 @@ export function DoseActions({
     },
   })
 
-  function save(command: DoseCommand, form?: AttemptForm) {
-    setSavingOutcome(command.outcome)
-    return submit(command, form)
-  }
-
   const amount = useTakenAmount({
     unit: medicine.unit,
     saving,
@@ -152,7 +144,7 @@ export function DoseActions({
     onPin: pinCorrection,
     onCancel: cancelCorrection,
     onSave: (command, savedAmount, value) =>
-      save(command, { savedAmount, values: value, now: clock.now().toISOString() }),
+      submit(command, { savedAmount, values: value, now: clock.now().toISOString() }),
   })
 
   function edit(outcome: Outcome | null) {
@@ -197,8 +189,10 @@ export function DoseActions({
     focusTakenAtOnOpen.current = false
     clearFeedback()
     setDrawerOpen(true)
+    setClearing(attempt?.outcome === 'Cleared')
     if (dose.status === 'Taken' && amountRetry) amount.restore(dose, amountRetry)
-    if (!recorded && unconfirmed && attempt) choose(attempt.outcome)
+    if (!recorded && unconfirmed && attempt && attempt.outcome !== 'Cleared')
+      choose(attempt.outcome)
   }
   // A Reminder link for this dose opens its drawer like a row tap (#367).
   useReminderLinkOpen(dose.id, openDrawer)
@@ -236,88 +230,63 @@ export function DoseActions({
     <DoseReviewAlert error={error} onReview={reviewCurrent} />
   )
   // Once answered, only a saved answer being changed keeps the question.
-  const asking = correcting || (!recorded && editor === null)
+  const asking = !clearing && (correcting || (!recorded && editor === null))
   const other: Outcome = editor === 'Taken' ? 'Skipped' : 'Taken'
   const amountFooter = dose.status === 'Taken' && !correcting && amount.footer
   const actions =
-    amountFooter ||
-    (editor !== null ? (
-      <>
-        <div ref={setActionsSlot} className="contents" />
-        {!recorded && skippable && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="w-full"
-            disabled={outcomeBlocked(other)}
-            onClick={() => choose(other)}
-          >
-            {other === 'Taken' ? 'I took it instead' : 'I skipped it instead'}
-          </Button>
-        )}
-      </>
-    ) : (
-      asking && (
+    !clearing &&
+    (amountFooter ||
+      (editor !== null ? (
         <>
-          {(canSnooze || snooze.attempt?.reason) && <SnoozeFeedback state={snooze} />}
-          <Button type="button" size="drawer" className="w-full" disabled>
-            Choose what happened
-          </Button>
-          {canSnooze && (
-            <SnoozeButton
-              state={snooze}
-              context={`${medicine.label} scheduled at ${formatTime(dose.dueAt)}${dueDay}`}
-            />
+          <div ref={setActionsSlot} className="contents" />
+          {!recorded && skippable && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full"
+              disabled={outcomeBlocked(other)}
+              onClick={() => choose(other)}
+            >
+              {other === 'Taken' ? 'I took it instead' : 'I skipped it instead'}
+            </Button>
           )}
         </>
-      )
-    ))
+      ) : (
+        asking && (
+          <>
+            {(canSnooze || snooze.attempt?.reason) && <SnoozeFeedback state={snooze} />}
+            <Button type="button" size="drawer" className="w-full" disabled>
+              Choose what happened
+            </Button>
+            {canSnooze && (
+              <SnoozeButton
+                state={snooze}
+                context={`${medicine.label} scheduled at ${formatTime(dose.dueAt)}${dueDay}`}
+              />
+            )}
+          </>
+        )
+      )))
 
   return (
     <div className={appearance === 'row' ? 'contents' : undefined}>
-      {logFrom ? null : appearance === 'row' ? (
-        <button
-          ref={rowTrigger}
+      {!logFrom && (
+        <DoseTrigger
+          appearance={appearance}
+          triggerRef={rowTrigger}
           id={`dose-actions-${dose.id}`}
-          type="button"
-          {...pressHandlers}
-          aria-describedby={describedBy}
-          className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          aria-haspopup="dialog"
-          aria-expanded={drawerOpen}
-          aria-label={triggerLabel}
-          onClick={openDrawer}
-        >
-          <span className="sr-only">{verb} dose</span>
-        </button>
-      ) : (
-        <Button
-          ref={rowTrigger}
-          id={`dose-actions-${dose.id}`}
-          type="button"
-          variant="outline"
-          aria-haspopup="dialog"
-          aria-expanded={drawerOpen}
-          aria-label={triggerLabel}
-          onClick={openDrawer}
-        >
-          {verb} dose
-        </Button>
+          describedBy={describedBy}
+          label={triggerLabel}
+          verb={verb}
+          open={drawerOpen}
+          onOpen={openDrawer}
+        />
       )}
       {!drawerOpen && error && !unconfirmed && editor === null && !correcting && (
         <DoseReviewAlert
           className="relative z-10 mt-1 basis-full [overflow-wrap:anywhere]"
           error={error}
-          onReview={
-            needsReview
-              ? () => {
-                  void refresh()
-                  // A closed unconfirmed attempt ends here; a conflict only hides its button.
-                  if (attempt) reviewCurrent()
-                  else dismissReview()
-                }
-              : undefined
-          }
+          onReview={needsReview ? () => void reviewCurrent() : undefined}
         />
       )}
       <DoseDrawer
@@ -343,6 +312,7 @@ export function DoseActions({
           if (!returnFocus.current?.isConnected) returnFocus.current = homeTrigger.current
           draft.discard()
           setDrawerOpen(false)
+          setClearing(false)
           setEditor(null)
           setCorrecting(false)
           amount.reset()
@@ -355,14 +325,14 @@ export function DoseActions({
           <DoseStatusLine
             dose={dose}
             today={reference}
-            savingOutcome={saving ? savingOutcome : null}
+            savingOutcome={saving ? (attempt?.outcome ?? 'Taken') : null}
             unconfirmed={problem?.kind === 'uncertain'}
           />
           {!recorded && snoozeResult && <SnoozeResultLine snooze={snoozeResult} />}
         </div>
         {!actions && reviewAlert}
         {openedWithoutOutcome && recorded && editor !== null && <RecordedElsewhere dose={dose} />}
-        {recorded && (!correcting || needsReview) && (
+        {recorded && !clearing && (!correcting || needsReview) && (
           <RecordedDoseReview
             dose={dose}
             medicine={medicine}
@@ -374,6 +344,42 @@ export function DoseActions({
               amount.reset()
               pinCorrection(pin)
               setCorrecting(true)
+            }}
+          />
+        )}
+        {recorded &&
+          !correcting &&
+          !clearing &&
+          !amount.changed &&
+          !amount.timeOpen &&
+          !needsReview && (
+            <Button
+              ref={clearTrigger}
+              type="button"
+              variant="ghost"
+              className="w-full text-destructive"
+              disabled={saving || unconfirmed}
+              onClick={() => {
+                amount.reset()
+                pinCorrection({ outcome: dose.status, revision: dose.record.revision ?? 0 })
+                setClearing(true)
+              }}
+            >
+              Clear dose
+            </Button>
+          )}
+        {clearing && !needsReview && (
+          <ClearDoseConfirm
+            saving={saving}
+            problem={problem}
+            onClear={() => void submit({ outcome: 'Cleared' })}
+            onCancel={() => {
+              setClearing(false)
+              if (unconfirmed) setDrawerOpen(false)
+              else {
+                cancelCorrection()
+                requestAnimationFrame(() => clearTrigger.current?.focus())
+              }
             }}
           />
         )}
@@ -389,7 +395,7 @@ export function DoseActions({
             }}
           />
         )}
-        {(!recorded || correcting || editor === 'Taken') && (
+        {!clearing && (!recorded || correcting || editor === 'Taken') && (
           <TakenForm
             dose={dose}
             medicine={medicine}
@@ -403,10 +409,10 @@ export function DoseActions({
             // An unconfirmed attempt's own values win over any draft.
             draftKey={correcting || attempt?.outcome === 'Taken' ? null : draft.takenKey}
             onOpen={closeEditor}
-            onSubmit={(details, form) => save({ outcome: 'Taken', ...details }, form)}
+            onSubmit={(details, form) => submit({ outcome: 'Taken', ...details }, form)}
           />
         )}
-        {skippable && (!recorded || correcting || editor === 'Skipped') && (
+        {!clearing && skippable && (!recorded || correcting || editor === 'Skipped') && (
           <SkippedForm
             medicine={medicine}
             open={editor === 'Skipped'}
@@ -414,7 +420,7 @@ export function DoseActions({
             reviewRequired={needsReview}
             actionsSlot={actionsSlot}
             problem={editor === 'Skipped' && attemptMatches('Skipped') ? problem : null}
-            onSubmit={() => void save({ outcome: 'Skipped' })}
+            onSubmit={() => void submit({ outcome: 'Skipped' })}
             refresh={refresh}
           />
         )}

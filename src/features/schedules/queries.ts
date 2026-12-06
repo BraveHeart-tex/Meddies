@@ -1,3 +1,4 @@
+import { wasCleared, withoutClearedHistory, withoutClearedRecords } from './cleared-dose-cache'
 import { mergeSnooze, snoozeReadVersion, markSnoozeRead, snoozeVersionOf } from '../snoozes/cache'
 import type { DoseSnooze } from '../snoozes/contract'
 import { PrivateReadError } from '@/lib/session-check'
@@ -56,7 +57,10 @@ export async function fetchHistoryDay(
     await response.json()
   signal?.throwIfAborted()
   if (client) seedUnscheduledDay(client, date, data.unscheduledDoses ?? [])
-  return data.doses.map((dose) => markSnoozeRead(dose, readVersion))
+  const doses = data.doses.map((dose) => markSnoozeRead(dose, readVersion))
+  return client
+    ? withoutClearedHistory(client, date, doses, client.getQueryData(scheduleKeys.history(date)))
+    : doses
 }
 
 /**
@@ -90,7 +94,8 @@ export async function fetchScheduleSnapshot(
   const data = await response.json()
   signal?.throwIfAborted()
   if (client) seedUnscheduledDay(client, data.today.date, data.unscheduledDoses ?? [])
-  return markSnoozeRead(toScheduleSnapshot(data), readVersion)
+  const snapshot = toScheduleSnapshot(data)
+  return markSnoozeRead(client ? withoutClearedRecords(client, snapshot) : snapshot, readVersion)
 }
 
 /**
@@ -155,7 +160,8 @@ export function useScheduleSnapshot({ serverEntry = false }: { serverEntry?: boo
 export type SchedulesRead = ReturnType<typeof useScheduleSnapshot>
 
 /**
- * Immutable outcomes never disappear, and a revision can only advance within a dated snapshot.
+ * Read omissions keep confirmed outcomes; only a Clear receipt removes one. Revisions only
+ * advance within a dated snapshot.
  * Schedule versions only advance too: a confirmed successor an older read lacks (an archive's
  * stop, #327) stays, and the version it replaced keeps its end.
  */
@@ -269,6 +275,7 @@ const snapshotCovers = (snapshot: ScheduleSnapshot, date: string) =>
  * and into the dose's cached History date. Returns the keys it covers. Never moves a revision back.
  */
 export function writeRecord(client: QueryClient, record: DoseOutcomeRecord) {
+  if (wasCleared(client, record)) return []
   const date = historyDate(record.dueAt)
   const snapshot = client.getQueryData<ScheduleSnapshot>(scheduleKeys.snapshot())
   const dueToday = !snapshot || snapshotCovers(snapshot, date)

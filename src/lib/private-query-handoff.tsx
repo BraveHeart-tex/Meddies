@@ -16,6 +16,10 @@ import {
   mergeSnapshot,
   type ScheduleSnapshot,
 } from '@/features/schedules/queries'
+import {
+  withoutClearedHistory,
+  withoutClearedRecords,
+} from '@/features/schedules/cleared-dose-cache'
 import type { DoseOccurrence } from '@/features/schedules/contract'
 import type { UnscheduledDose } from '@/features/unscheduled-doses/contract'
 import { isUnscheduledKey, mergeUnscheduledDay } from '@/features/unscheduled-doses/queries'
@@ -32,7 +36,10 @@ function mergePolicy(
     return (current, incoming) =>
       mergeSnapshot(
         current as ScheduleSnapshot | undefined,
-        applyConfirmedTypeCorrections(client, key, incoming as ScheduleSnapshot),
+        withoutClearedRecords(
+          client,
+          applyConfirmedTypeCorrections(client, key, incoming as ScheduleSnapshot),
+        ),
       )
   if (
     key.length === 3 &&
@@ -43,7 +50,12 @@ function mergePolicy(
     return (current, incoming) =>
       mergeHistoryDay(
         current as DoseOccurrence[] | undefined,
-        applyConfirmedTypeCorrections(client, key, incoming as DoseOccurrence[]),
+        withoutClearedHistory(
+          client,
+          String(key[2]),
+          applyConfirmedTypeCorrections(client, key, incoming as DoseOccurrence[]),
+          current as DoseOccurrence[] | undefined,
+        ),
       )
   if (isUnscheduledKey(key))
     return (current, incoming) =>

@@ -25,6 +25,7 @@ browser storage is used. Losing it on reload, app closure or browser eviction is
   drawer watching arrives as a Toast. Unscheduled dose saves (log, change, remove) work the
   same way in `unscheduled-saves.ts`; a removal has no read evidence, so only its retry
   confirms it.
+- **Clear dose** shares the session dose save store. Its retry keeps the action ID, expected outcome, expected revision and exact payload. Only its matching command receipt confirms it; missing outcomes in reads never do. A pending or unconfirmed clear keeps its recovery row even when a History read omits a replaced-only dose. The receipt publishes no outcome to Today and the cached History date, removes replaced-only doses, and rereads Stock and Dose history. Session-owned clear revisions prevent stale reads, hydration and replayed older receipts from restoring outcomes; a higher re-log revision can pass them.
 - **Snooze saves** live above routes in `snoozes/saves.ts`, with the same action ID and
   payload retained for an Unconfirmed retry. Snooze uses inline drawer feedback, with no
   Toast. A receipt publishes to Today and the cached History date; browser reads take an

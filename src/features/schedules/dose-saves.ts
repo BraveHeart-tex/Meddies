@@ -6,6 +6,11 @@ import { confirmSessionEnd } from '@/lib/session-check'
 import { sessionSaves, type OutstandingSave } from '@/lib/session-saves'
 import { saveMessages } from '@/lib/save-messages'
 import { parseDoseOutcomeRecord, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
+import { registerClearAttempts } from './cleared-dose-cache'
+import { parseClearedDoseRecord } from './clear-dose-contract'
+import { applyClearedDose } from './clear-dose-publication'
+import { doseSaveAttempt, doseRequestBody, matchesClearDoseReceipt } from './dose-save-attempt'
+import { clearedConfirmation } from './dose-confirmation'
 import { reconciledConfirmation } from './dose-confirmation'
 import { recheckDoseSaves } from './dose-save-checks'
 import { matchesDoseReceipt, type DoseAttempt } from './dose-receipt'
@@ -60,6 +65,7 @@ class DoseSaves {
   private stop: () => void
 
   constructor(private client: QueryClient) {
+    registerClearAttempts(client, () => this.entries.values())
     // Any Today or History date read, the screen's own, the recheck below or a server-streamed
     // hydration ('added' or 'setState'), can establish receipt. Reconciling writes to the cache and adds
     // Toasts, so it runs after the cache has finished announcing the read.
@@ -230,37 +236,19 @@ class DoseSaves {
     const previous = this.entries.get(key)
     if (!this.active || previous?.pending || previous?.needsReview) return
     const { dose, command, correction } = request
-    const { outcome, ...details } = command
-    const fingerprint = JSON.stringify({ outcome, details, dose: dose.id, correction })
-    let attempt = previous?.attempt
-    if (!attempt || attempt.fingerprint !== fingerprint) {
-      const id = crypto.randomUUID()
-      attempt = {
-        id,
-        fingerprint,
-        method: correction ? 'PATCH' : 'PUT',
-        payload: {
-          ...details,
-          outcome,
-          scheduleId: dose.scheduleId,
-          dueAt: dose.dueAt,
-          actionId: id,
-          ...(correction
-            ? { expectedRevision: correction.revision, expectedOutcome: correction.outcome }
-            : {}),
-        },
-      }
-    }
-    const sent = attempt
+    const { outcome } = command
+    const sent = doseSaveAttempt(request, previous?.attempt)
     this.set(key, {
       doseId: dose.id,
       medicineId: dose.medicineId,
-      attempt,
+      attempt: sent,
       correction,
       form: request.form,
       medicine: request.medicine,
       today: request.today,
       pending: true,
+      clearing: outcome === 'Cleared',
+      clearingDose: outcome === 'Cleared' ? dose : undefined,
       problem: null,
       error: '',
       needsReview: false,
@@ -290,16 +278,18 @@ class DoseSaves {
         method: sent.method,
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(12000),
-        body: JSON.stringify(sent.payload),
+        body: JSON.stringify(doseRequestBody(sent)),
       })
       if (!this.active) return
-      if (response.status === 400) {
+      if ([400, 403, 413, 415].includes(response.status)) {
         settle({
           problem: { kind: 'rejected' },
           error:
             outcome === 'Taken'
               ? `${saveMessages.notSaved} ${saveMessages.takenTimeInPast}`
-              : saveMessages.cannotSkip,
+              : outcome === 'Cleared'
+                ? saveMessages.notSaved
+                : saveMessages.cannotSkip,
         })
       } else if (response.status === 401) {
         // Stays pending through the check. If the session is not over, the 401 says nothing about
@@ -308,6 +298,7 @@ class DoseSaves {
         if (!this.active) return
         throw new Error('uncertain')
       } else if (response.status === 409) {
+        this.update(key, { clearingDose: undefined })
         await this.checkRecorded(dose, request.today)
         if (!this.active) return
         // A review fact-row change keeps the drawer open, read-only, until she checks (#519).
@@ -327,6 +318,18 @@ class DoseSaves {
       } else if (response.ok) {
         const body = await response.json()
         if (!this.active) return
+        if (outcome === 'Cleared') {
+          const record = parseClearedDoseRecord(body.record)
+          if (!matchesClearDoseReceipt(record, sent)) throw new Error('acknowledgment')
+          discardDoseDrawerDraft(this.client, dose.id)
+          void applyClearedDose(this.client, record).catch(() => {})
+          this.set(key, undefined)
+          this.finish(key)
+          toast.add({
+            title: clearedConfirmation(request.medicine.label, record.dueAt, request.today()),
+          })
+          return
+        }
         const record = parseDoseOutcomeRecord(body.record)
         if (!matchesDoseReceipt(record, sent)) throw new Error('acknowledgment')
         confirm(record)
@@ -338,7 +341,12 @@ class DoseSaves {
       const check = navigator.onLine ? await this.checkRecorded(dose, request.today) : 'unknown'
       if (!this.active) return
       const found = typeof check === 'object' ? check.record : null
-      if (found && matchesDoseReceipt(found, sent)) {
+      if (outcome === 'Cleared') {
+        settle({
+          problem: { kind: 'uncertain', checked: false },
+          error: saveMessages.mightNotHaveSaved,
+        })
+      } else if (found && matchesDoseReceipt(found, sent)) {
         confirm(found)
       } else if (found && (!correction || (found.revision ?? 0) !== correction.revision)) {
         // Current outcome is known; receipt of this attempt is still unknown. Keep its details.
@@ -386,6 +394,7 @@ class DoseSaves {
     for (const [key, save] of this.entries) {
       if (!isUnconfirmed(save) || !save.attempt) continue
       const attempt = save.attempt.payload
+      if (attempt.outcome === 'Cleared') continue
       const found = records.find((record) => sameDose(record, attempt))
       if (!found) continue
       if (!matchesDoseReceipt(found, save.attempt)) {

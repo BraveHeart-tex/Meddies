@@ -8,7 +8,7 @@ export type PinnedCorrection = Readonly<{ outcome: Outcome; revision: number }>
 export type RecordCheck = { record: DoseOutcomeRecord } | 'missing' | 'unknown'
 export type SaveProblem = { kind: 'rejected' } | { kind: 'uncertain'; checked: boolean }
 /** What a dose row shows while its save is pending or unconfirmed. */
-export type PendingDose = { id: string; outcome: Outcome; unconfirmed?: boolean }
+export type PendingDose = { id: string; outcome: Outcome | 'Cleared'; unconfirmed?: boolean }
 /** Raw Taken form values at submit and the Now minute they used, to reopen the attempt. */
 export type AttemptForm = Readonly<{
   values: unknown
@@ -30,13 +30,19 @@ export type DoseSave = {
   /** Istanbul today, read when needed, to name where the dose lives after a day rolls over. */
   today: () => string
   pending: boolean
+  /** A clear conflict requires a fresh read before review can end. */
+  clearing?: boolean
+  /** Keeps an omitted replaced-only row available for an unconfirmed Clear retry. */
+  clearingDose?: DoseOccurrence
   problem: SaveProblem | null
   error: string
   needsReview: boolean
 }
 
 export type DoseCommand =
-  { outcome: 'Taken'; takenAt: string; quantity: number } | { outcome: 'Skipped' }
+  | { outcome: 'Taken'; takenAt: string; quantity: number }
+  | { outcome: 'Skipped' }
+  | { outcome: 'Cleared' }
 
 export type DoseSaveRequest = {
   dose: DoseOccurrence

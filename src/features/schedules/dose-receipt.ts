@@ -4,12 +4,12 @@ import type { DoseOutcomeRecord } from './contract'
 export type DoseAttempt = {
   id: string
   fingerprint: string
-  method: 'PUT' | 'PATCH'
+  method: 'PUT' | 'PATCH' | 'DELETE'
   payload: Readonly<
     Record<string, unknown> & {
       scheduleId: string
       dueAt: string
-      outcome: DoseOutcomeRecord['outcome']
+      outcome: DoseOutcomeRecord['outcome'] | 'Cleared'
     }
   >
 }
