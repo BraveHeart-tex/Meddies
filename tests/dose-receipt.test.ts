@@ -61,3 +61,10 @@ test('correction receipt requires its action, next revision and intake details',
   expect(matchesDoseReceipt({ ...receipt, revision: 4 }, correction)).toBe(false)
   expect(matchesDoseReceipt({ ...receipt, quantity: 1 }, correction)).toBe(false)
 })
+
+test('a re-log after Clear dose confirms only from a revision bearing its own action', () => {
+  const relog = { ...record, revision: 2, actionId: attempt.id }
+  expect(matchesDoseReceipt(relog, attempt)).toBe(true)
+  expect(matchesDoseReceipt({ ...relog, actionId: 'someone-else' }, attempt)).toBe(false)
+  expect(matchesDoseReceipt({ ...relog, quantity: 1 }, attempt)).toBe(false)
+})

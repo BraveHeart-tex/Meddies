@@ -9,6 +9,7 @@
 //   Device registration, no Taken or Skipped, no pause, no newer Occurrence of the Medicine due, no
 //   pending Snooze and an unused Follow-up reminder. Otherwise the answer names the reason and
 //   nothing is written.
+// - Taken or Skipped is the latest revision's outcome, so a cleared dose can be snoozed again.
 // - A Follow-up reminder is used once submitted, dropped, claimed under a live lease, answered
 //   other than transiently, reserved or retired by a Snooze (#9 D2), retired as older at due +80,
 //   or, with Quiet hours on, targeted inside them or due while processing would fall inside them.

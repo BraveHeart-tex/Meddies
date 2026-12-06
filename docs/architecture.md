@@ -64,7 +64,8 @@ rows by owner.
   responses and failure mapping. `commands.ts` decodes input into shared typed commands
   after those checks, keeping owner-first validation, defaults and legacy optional dates.
 - `medicines.ts` and `schedules.ts` own feature persistence and snapshot composition.
-  `doses/mutations.ts` owns writes and retry reconciliation, `doses/queries.ts` the read
+  `doses/mutations.ts` owns ordinary dose saves; `doses/corrections.ts` owns correction, Clear dose
+  and re-log revisions and retry reconciliation; `doses/queries.ts` the read
   contracts, `doses/occurrence.ts` owner-scoped occurrence context. `doses/unscheduled.ts` owns
   Unscheduled dose revisions, action retries and History date reads. `doses/history.ts` owns the
   Dose history read.
@@ -184,11 +185,21 @@ rows by owner.
   reloads and device travel leave it unchanged. Clock conversion uses Istanbul's UTC+03:00
   rules, never the device timezone.
 - **Outcomes:** `PUT /api/schedules` records Taken (actual intake time and quantity) or
-  Skipped (confirmation time). Owner, schedule version and due instant identify one
-  outcome; identical retries return it and conflicting submissions return 409.
-  `PATCH /api/schedules` appends a correction revision, guarded by expected revision and
-  outcome, idempotent by action UUID. Originals stay intact; Today and History project the
-  latest revision.
+  Skipped (confirmation time) with the attempt's action UUID, kept on the original row. Owner,
+  schedule version and due instant identify one outcome; identical retries return it and
+  conflicting submissions return 409. `PATCH /api/schedules` appends a correction revision,
+  guarded by expected revision and outcome, idempotent by action UUID. Originals stay intact;
+  Today and History project the latest revision.
+- **Clear dose:** the `clearDose` Worker command appends a cleared revision, guarded by
+  expected outcome and revision and idempotent by action UUID, and returns its immutable
+  `cleared` receipt. Reads omit the cleared outcome, stock follows the latest revision, and
+  unsent reminders and Snoozes recheck it at send time; dropped slots stay dropped.
+- **Re-log after Clear dose:** a `PUT` on a cleared dose appends a revision under its own
+  action UUID, which its retry replays. A save without one is rejected, since it cannot be
+  told from a late retry of an attempt made before the clear; that attempt's UUID replays the
+  original receipt.
+- **Retained-only doses:** when a replaced Schedule version kept an Occurrence only because it
+  had a Dose outcome, clearing it removes it from reads and a new save is rejected.
 - **Unscheduled doses:** `POST /api/schedules/unscheduled` saves Taken intake with an
   action UUID, medication, intake instant and quantity. `PATCH` names the dose, action UUID
   and expected revision; `removed: false` changes intake and quantity, `removed: true`

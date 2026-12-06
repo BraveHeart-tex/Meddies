@@ -155,7 +155,8 @@ _Avoid_: extra dose, PRN dose, unscheduled intake in new text; write dose in UI 
 **Clear a dose**:
 Return a Taken or Skipped Occurrence to having no Dose outcome, after a confirm step. Its status
 follows the time again; stock treats it as never taken, its unsent reminders resume and its
-revisions stay on the server.
+revisions stay on the server, the latest one carrying the internal `Cleared` marker that reads
+never show as a Dose outcome.
 _Avoid_: undo, unlog, delete, remove a scheduled dose
 
 **History date**:

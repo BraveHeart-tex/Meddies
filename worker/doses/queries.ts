@@ -104,6 +104,7 @@ export function doseOutcomesQuery(db: DrizzleD1Database, ownerId: string, date: 
       c.outcome, c.recorded_at AS recordedAt, c.revision, c.action_id AS actionId, c.strength_revision_id AS strengthRevisionId, c.strength, c.medicine_label AS medicineLabel, c.unit
     FROM dose_corrections c
     WHERE c.owner_id = ${ownerId} AND c.due_at >= ${start} AND c.due_at < ${end}
+      AND c.outcome <> 'Cleared'
       AND c.revision = (
         SELECT MAX(latest.revision) FROM dose_corrections latest
         WHERE latest.owner_id = c.owner_id AND latest.schedule_id = c.schedule_id

@@ -22,7 +22,8 @@ import {
   deleteMedicine,
 } from './medicines'
 import { listOutcomeSnapshot, saveSchedule, editSchedule } from './schedules'
-import { correctDoseOutcome, recordSkipped, recordTaken } from './doses/mutations'
+import { recordSkipped, recordTaken } from './doses/mutations'
+import { clearDose, correctDoseOutcome } from './doses/corrections'
 import { writeUnscheduledDose } from './doses/unscheduled'
 import { readDoseHistory } from './doses/history'
 import {
@@ -339,6 +340,8 @@ export function createWorker(
           return json({
             records: [await recordSkipped(db, command.ownerId, command.record, clock())],
           })
+        case 'clearDose':
+          return json({ cleared: await clearDose(db, command.ownerId, command.clear, clock()) })
         case 'correctOutcome':
           return json({
             records: [await correctDoseOutcome(db, command.ownerId, command.correction, clock())],

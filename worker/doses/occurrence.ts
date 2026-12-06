@@ -1,3 +1,4 @@
+import { latestOutcome } from './latest-outcome'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { istanbulDate, scheduleRunsOn } from '../../src/features/schedules/contract'
@@ -14,8 +15,7 @@ export async function getOccurrence(
     .select({
       replacedAt: sql<string | null>`(SELECT confirmed_at FROM daily_schedules successor
         WHERE successor.owner_id = daily_schedules.owner_id AND successor.based_on_id = daily_schedules.id)`,
-      retainedOutcome: sql<number>`EXISTS (SELECT 1 FROM dose_records WHERE owner_id = ${ownerId} AND schedule_id = ${scheduleId} AND due_at = ${dueAt}
-        UNION ALL SELECT 1 FROM skipped_dose_records WHERE owner_id = ${ownerId} AND schedule_id = ${scheduleId} AND due_at = ${dueAt})`,
+      retainedOutcome: sql<number>`${latestOutcome(sql`${ownerId}`, sql`${scheduleId}`, sql`${dueAt}`)} IN ('Taken', 'Skipped')`,
       stoppedAt: dailySchedules.stoppedAt,
       pausedAt: dailySchedules.pausedAt,
       startDate: dailySchedules.startDate,
