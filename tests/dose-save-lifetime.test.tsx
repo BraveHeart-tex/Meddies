@@ -127,6 +127,8 @@ const row = async () =>
 async function recordTaken(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /^Record dose for Morning Tablet/ }))
   await user.click(await screen.findByRole('button', { name: 'I took it' }))
+  // The Taken form loads asynchronously, so choosing the outcome alone does not make it ready.
+  expect(await screen.findByRole('button', { name: 'Save as taken' })).toBeVisible()
 }
 
 test('leaving Today keeps a pending save going and its confirmation reaches the user', async () => {
