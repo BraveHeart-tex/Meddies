@@ -43,7 +43,7 @@ describe('wording', () => {
     server.use(http.get('/api/medicines', () => HttpResponse.json({}, { status: 503 })))
 
   // Catches Today writing raw decimals ('1.5 tablets', '0.5 tablets') unlike History (#282), and a
-  // changed amount shown beside the planned one instead of in its place (644·C2).
+  // changed amount shown beside the planned one instead of in its place (238·A1).
   test('dose amounts use the half glyph, like History and the save toast', async () => {
     const schedule: DailySchedule = {
       ...scheduleFor('09:00'),

@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { hydrated, scrollsHorizontally, stylesheetsLoaded } from './actions'
+import { historyCardJourney } from './history-card-fixtures'
 import { drawerAtRest } from './drawers'
 import { captureCases } from './capture'
 import { captureSettled } from './settled-capture'
@@ -184,4 +185,63 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await page.getByRole('button', { name: /^Review dose for Vitamin D/ }).click()
   await expect(dialog.getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
   await capture('unscheduled-change')
+})
+
+// Opt-in History card reference comparison: the retained Thursday model, top and end (#704).
+test.describe('History cards', () => {
+  test.use({ journey: historyCardJourney })
+
+  test('capture the selected past day cards', { tag: '@visual' }, async ({ page }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- opt-in visual evidence
+    test.skip(
+      !out || process.env.MEDDIES_HISTORY_CARDS_CAPTURE !== '1',
+      'Set MEDDIES_HISTORY_CARDS_CAPTURE=1',
+    )
+    await mkdir(resolve(out!), { recursive: true })
+    await page.setViewportSize(captureCases.phone.viewport)
+    await page.goto('/history')
+    await expect.poll(() => hydrated(page)).toBe(true)
+    await page.getByRole('button', { name: 'Previous day' }).click()
+    await expect(page.getByRole('heading', { name: 'Thursday, 14 June, 10 doses' })).toBeFocused()
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('heading', { name: '10:00 · Magnesium' }) }),
+    ).toContainText('Skipped 10:15')
+    expect(await scrollsHorizontally(page)).toBe(false)
+    await captureSettled(page, { path: resolve(out!, 'history-cards-top-402x874.png') })
+    const last = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('heading', { name: '23:30 · Prednisolone' }) })
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toContainText('Taken 00:40')
+    await expect(last).toContainText('Fri 15 Jun')
+    await captureSettled(page, { path: resolve(out!, 'history-cards-end-402x874.png') })
+
+    // Saving uses the plain card; an unresolved unconfirmed save regains attention.
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/schedules', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback()
+      await held
+      await route.fulfill({ status: 503, json: {} })
+    })
+    const iron = page.getByRole('button', { name: /^Record dose for Iron bisglycinate/ })
+    await iron.click()
+    const review = page.getByRole('dialog', { name: 'Iron bisglycinate', exact: true })
+    await review.getByRole('button', { name: 'I skipped it', exact: true }).click()
+    await review.getByRole('button', { name: 'Save as skipped' }).click()
+    const saving = page.getByRole('listitem', { includeHidden: true }).filter({
+      has: page.getByRole('heading', { name: '12:00 · Iron bisglycinate', includeHidden: true }),
+    })
+    await expect(saving).toContainText('Saving · Skipped')
+    await expect(saving).toHaveAttribute('data-variant', 'card')
+    release()
+    await review.getByRole('button', { name: 'Close dose details' }).click()
+    await expect(saving).toContainText('Might not have saved')
+    await expect(saving).toHaveAttribute('data-variant', 'attention')
+    await captureSettled(page, { path: resolve(out!, 'history-cards-unconfirmed-402x874.png') })
+  })
 })

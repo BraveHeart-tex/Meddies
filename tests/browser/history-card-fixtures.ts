@@ -1,23 +1,14 @@
 import type { Medicine } from '@/features/medicines/contract'
-import type { PendingDose } from '@/features/schedules/dose-save-state'
-import type {
-  DailySchedule,
-  DoseOccurrence,
-  DoseOutcomeRecord,
-} from '@/features/schedules/contract'
-import {
-  scheduledInstant,
-  scheduleHistoryDay,
-  scheduleToday,
-} from '@/features/schedules/occurrences'
+import type { DailySchedule, DoseOutcomeRecord } from '@/features/schedules/contract'
+import { scheduledInstant } from '@/features/schedules/occurrences'
 import type { UnscheduledDose } from '@/features/unscheduled-doses/contract'
-import type { QueryFixtures } from '../fixture-query'
-import { magnesiumSchedule } from '../lab-fixtures'
+import type { Journey } from './fixtures'
+import { insertSkippedRecord, insertTakenRecord } from './seed'
 
 /** Friday 15 June at 14:05 in Istanbul. */
-export const FRIDAY = '2029-06-15'
-export const THURSDAY = '2029-06-14'
-export const FRIDAY_NOW = scheduledInstant(FRIDAY, '14:05')
+const FRIDAY = '2029-06-15'
+const THURSDAY = '2029-06-14'
+const FRIDAY_NOW = scheduledInstant(FRIDAY, '14:05')
 
 const medicine = (
   index: number,
@@ -45,7 +36,7 @@ const prednisolone = medicine(0, 'Prednisolone', '5 mg')
 
 /** Every day since Thursday. */
 const daily = ({ id }: Medicine, time: string, quantity = 1): DailySchedule => ({
-  ...magnesiumSchedule,
+  weekdays: [0, 1, 2, 3, 4, 5, 6],
   id: `${id.slice(0, 24)}0000000000b1`,
   medicineId: id,
   startDate: THURSDAY,
@@ -81,13 +72,6 @@ function record(
     : { ...key, outcome: 'Taken', takenAt: instant, quantity: quantity ?? planned.quantity }
 }
 
-const fridayRecords = [
-  record(FRIDAY, vitaminD3, '08:00'),
-  record(FRIDAY, metformin, '08:52'),
-  record(FRIDAY, amoxicillin, '11:45', { quantity: 2 }),
-  record(FRIDAY, magnesium, '10:20', { skipped: true }),
-  record(FRIDAY, omeprazole, '13:10'),
-]
 /** Iron and Atorvastatin stay Not logged; Prednisolone was taken after midnight. */
 const thursdayRecords = [
   record(THURSDAY, vitaminD3, '09:40'),
@@ -122,55 +106,56 @@ const medicines = [
   atorvastatin,
   prednisolone,
 ]
-const records = [...thursdayRecords, ...fridayRecords]
-
-export const takenRowsFixtures = {
-  now: FRIDAY_NOW,
-  medicines,
-  snapshot: { schedules, records, now: FRIDAY_NOW, date: FRIDAY },
-} satisfies QueryFixtures
-
-export const medicineOf = ({ medicineId }: { medicineId: string }) =>
-  medicines.find(({ id }) => id === medicineId)!
-
-/** One row's dose, scheduled or not. */
-export type RowDose =
-  { scheduled: true; dose: DoseOccurrence } | { scheduled: false; dose: UnscheduledDose }
-
-const at = (row: RowDose) => (row.scheduled ? row.dose.dueAt : row.dose.takenAt)
-const inOrder = (doses: DoseOccurrence[], others: UnscheduledDose[] = []): RowDose[] =>
-  [
-    ...doses.map((dose) => ({ scheduled: true as const, dose })),
-    ...others.map((dose) => ({ scheduled: false as const, dose })),
-  ].sort((a, b) => at(a).localeCompare(at(b)))
-
-const friday = scheduleToday(schedules, new Date(FRIDAY_NOW), records)
-const withStatus = (...statuses: DoseOccurrence['status'][]) =>
-  friday.doses.filter(({ status }) => statuses.includes(status))
-
-/** Today at 14:05. */
-export const fridayRows = {
-  upNext: friday.upNext!,
-  toLog: inOrder(withStatus('Due now', 'Not logged')),
-  later: inOrder(withStatus('Upcoming')),
-  logged: inOrder(withStatus('Taken', 'Skipped'), [unscheduled(1, FRIDAY, '11:15')]),
-}
-
-const thursdayDoses = scheduleHistoryDay(schedules, THURSDAY, new Date(FRIDAY_NOW), thursdayRecords)
-/** History for Thursday 14 June. */
-export const thursdayRows = {
-  rows: inOrder(thursdayDoses, [unscheduled(2, THURSDAY, '16:20')]),
-  scheduled: thursdayDoses.length,
-  logged: thursdayRecords.length,
-}
-
-/** Saves under way: Cetirizine saving, Iron might not have saved, Metformin's change saving. */
-export const saves: Record<string, PendingDose> = {
-  [cetirizine.id]: { id: cetirizine.id, outcome: 'Taken' },
-  [iron.id]: {
-    id: iron.id,
-    outcome: 'Taken',
-    unconfirmed: true,
+/** Reference Thursday values retained from the retired approved card model (#704). */
+export const historyCardJourney: Journey = {
+  auth: true,
+  storage: true,
+  initialScheduleTime: FRIDAY_NOW,
+  seed: async ({ db, ownerId }) => {
+    for (const schedule of schedules) {
+      const medicine = medicines.find(({ id }) => id === schedule.medicineId)!
+      await db
+        .prepare('INSERT INTO user_medications(owner_id,id,label,strength,unit) VALUES(?,?,?,?,?)')
+        .bind(ownerId, medicine.id, medicine.label, medicine.strength, medicine.unit)
+        .run()
+      await db
+        .prepare(
+          'INSERT INTO daily_schedules(owner_id,id,medicine_id,start_date,times,confirmed_at) VALUES(?,?,?,?,?,?)',
+        )
+        .bind(
+          ownerId,
+          schedule.id,
+          medicine.id,
+          THURSDAY,
+          JSON.stringify(schedule.times),
+          schedule.confirmedAt,
+        )
+        .run()
+    }
+    for (const record of thursdayRecords) {
+      if (record.outcome === 'Taken') await insertTakenRecord(db, ownerId, record)
+      else await insertSkippedRecord(db, ownerId, record)
+    }
+    await db
+      .prepare('INSERT INTO user_medications(owner_id,id,label,strength,unit) VALUES(?,?,?,?,?)')
+      .bind(ownerId, ibuprofen.id, ibuprofen.label, ibuprofen.strength, ibuprofen.unit)
+      .run()
+    const dose = unscheduled(2, THURSDAY, '16:20')
+    await db
+      .prepare(
+        'INSERT INTO unscheduled_doses(owner_id,id,revision,action_id,medicine_id,taken_at,quantity,removed,request) VALUES(?,?,?,?,?,?,?,?,?)',
+      )
+      .bind(
+        ownerId,
+        dose.id,
+        dose.revision,
+        dose.actionId,
+        dose.medicineId,
+        dose.takenAt,
+        dose.quantity,
+        0,
+        '{}',
+      )
+      .run()
   },
-  [metformin.id]: { id: metformin.id, outcome: 'Taken' },
 }

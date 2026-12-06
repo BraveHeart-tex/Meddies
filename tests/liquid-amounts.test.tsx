@@ -103,7 +103,8 @@ test('History shows a Liquid Taken amount and an Unscheduled dose in decimal ml 
     </SchedulingClockProvider>,
   )
   const list = screen.getByRole('list', { name: 'Doses for Monday, 9 November' })
-  expect(within(list).getByText('250 mg/5 ml · 5 ml · took 4.5 ml')).toBeVisible()
+  expect(doseFacts(list)).toContain('250 mg/5 ml · 4.5 ml (changed)')
+  expect(doseFacts(list)).not.toContain('250 mg/5 ml · 5 ml')
   expect(doseFacts(list)).toContain('250 mg/5 ml · 0.5 ml')
 })
 

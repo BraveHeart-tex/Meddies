@@ -88,16 +88,16 @@ export function TodayDoseRow({
       : dose.status === 'Skipped'
         ? dose.record.recordedAt
         : ''
-  // The card's other day: when it was taken or skipped, else when it was due (644·C1, C2).
+  // The card's other day: when it was taken or skipped, else when it was due (238·A1).
   const otherDay = recordedAt
     ? istanbulDate(new Date(recordedAt)) === date
       ? ''
       : formatShortDay(recordedAt, date)
     : dueDay
-  // A changed amount replaces the planned one (644·C2).
+  // A changed amount replaces the planned one (238·A1).
   const changed = dose.status === 'Taken' && dose.record.quantity !== dose.quantity
   const amount = quantityLabel(changed ? dose.record.quantity : dose.quantity, unit)
-  // A saving card has the plain border; one that might not have saved keeps attention (644·C5).
+  // A saving card has the plain border; one that might not have saved keeps attention (238·A1).
   const attention =
     (dose.status === 'Not logged' || dose.status === 'Due now') && (!pending || pending.unconfirmed)
   const badge = (

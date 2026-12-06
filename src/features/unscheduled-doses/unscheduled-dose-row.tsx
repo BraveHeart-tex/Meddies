@@ -34,7 +34,7 @@ const UnscheduledDoseForm = unscheduledDoseForm.Deferred
 const labels = { save: 'Save changes', retry: 'Try saving changes again' }
 
 /**
- * An Unscheduled dose on Today or History (644·C2): a small dash in the time column, its strength
+ * An Unscheduled dose on Today or History (238·A1): a small dash in the time column, its strength
  * and amount, and "Taken 11:15" in its badge. "Not on a schedule" is only in its accessible names.
  * The row opens its drawer to change the intake or remove the dose (241·A8, A9). `heading`
  * matches the screen's outline.

@@ -90,7 +90,7 @@ function typeGlyph(type: MedicineType) {
   return html
 }
 
-test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 2 drops" taken (265·S8, 644·C2)', async () => {
+test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 2 drops" taken (265·S8, 238·A1)', async () => {
   renderWith(clientAt(LATER, [dropsTaken]), <TodayPanel initialNow={LATER} />)
   const list = await screen.findByRole('list', { name: "Today's doses" })
   expect(doseFacts(list)).toContain('100 mcg per puff · 2 puffs')
@@ -107,13 +107,13 @@ test('Today shows the Drops icon and "0.5% · 1 drop" on Up next (265·S8)', asy
   expect(typeGlyph('drops')).not.toBe(typeGlyph('inhaler'))
 })
 
-test('History shows "1 puff" and "2 drops" beside unchanged Tablet, Capsule and Liquid rows (265·S9)', () => {
+test('History replaces planned counted amounts with actual amounts (265·S9)', () => {
   const medicines = [salbutamol, eyeDrops, magnesium, omega, syrup]
   const schedules = [
-    schedule(1, salbutamol.id, '14:00', 1),
-    schedule(2, eyeDrops.id, '21:00', 2),
-    schedule(3, magnesium.id, '08:00', 1.5),
-    schedule(4, omega.id, '09:00', 2),
+    schedule(1, salbutamol.id, '14:00', 2),
+    schedule(2, eyeDrops.id, '21:00', 1),
+    schedule(3, magnesium.id, '08:00', 1),
+    schedule(4, omega.id, '09:00', 1),
     schedule(5, syrup.id, '08:00', 5),
   ]
   const records = [
@@ -137,11 +137,13 @@ test('History shows "1 puff" and "2 drops" beside unchanged Tablet, Capsule and 
     </SchedulingClockProvider>,
   )
   const list = screen.getByRole('list', { name: 'Doses for Monday, 9 November' })
-  expect(within(list).getByText('100 mcg per puff · 1 puff')).toBeVisible()
-  expect(within(list).getByText('0.5% · 2 drops')).toBeVisible()
-  expect(within(list).getByText('400 mg · 1½ tablets')).toBeVisible()
-  expect(within(list).getByText('1000 mg · 2 capsules')).toBeVisible()
-  expect(within(list).getByText('250 mg/5 ml · 5 ml · took 4.5 ml')).toBeVisible()
+  expect(doseFacts(list)).toEqual([
+    '400 mg · 1½ tablets (changed)',
+    '250 mg/5 ml · 4.5 ml (changed)',
+    '1000 mg · 2 capsules (changed)',
+    '100 mcg per puff · 1 puff (changed)',
+    '0.5% · 2 drops (changed)',
+  ])
 })
 
 test.each([

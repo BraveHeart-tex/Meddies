@@ -6,25 +6,13 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
-import {
-  formatLongDay,
-  formatShortDay,
-  formatTime,
-  formatTodayRelativeDay,
-} from '@/lib/calendar-date'
-import { quantityLabel } from '@/lib/quantity-policy'
-import { cn } from '@/lib/utils'
-import { medicineForDose } from '@/features/medicines/dose-strength'
+import { formatLongDay, formatTodayRelativeDay } from '@/lib/calendar-date'
 import type { Medicine } from '@/features/medicines/contract'
 import { medicationsHref } from '@/features/medicines/routes'
-import { istanbulDate, type DoseOccurrence } from './contract'
+import type { DoseOccurrence } from './contract'
+import { HistoryDoseRow } from './history-dose-row'
 import { HistoryInvalidDateNotice } from './history-invalid-date-notice'
-import { DoseActions } from './dose-actions'
-import { doseSaveKey } from './dose-saves'
-import { DoseStatusBadge } from './dose-status-badge'
 import { dayHeadingId, historyHref, useHistoryDayFocus } from './history-date-nav'
-import { useDoseSaves } from './use-dose-outcome-mutation'
 import { rowPressClassName } from '@/components/ui/press-feedback'
 import type { UnscheduledDose } from '../unscheduled-doses/contract'
 import { useUnscheduledDoses } from '../unscheduled-doses/queries'
@@ -212,87 +200,5 @@ function LoadedDay({
         )}
       </ol>
     </>
-  )
-}
-
-/**
- * Today's row anatomy in time order. Not logged rows are dashed. Every row opens the dose drawer:
- * a Not logged row to record it, a Taken or Skipped row to review and change it (#278).
- */
-function HistoryDoseRow({
-  dose,
-  date,
-  today,
-  medicine: currentMedicine,
-}: {
-  dose: DoseOccurrence
-  date: string
-  today: string
-  medicine?: Medicine
-}) {
-  const medicine = currentMedicine
-    ? medicineForDose(
-        currentMedicine,
-        dose.status === 'Taken' || dose.status === 'Skipped' ? dose.record : {},
-      )
-    : undefined
-  const saves = useDoseSaves()
-  const done = recorded(dose)
-  const unit = medicine?.unit ?? 'tablet'
-  const takenAt = dose.status === 'Taken' ? dose.record.takenAt : ''
-  const takenDate = takenAt ? istanbulDate(new Date(takenAt)) : ''
-  return (
-    <Item
-      render={<li data-dose-id={dose.id} />}
-      variant={done ? 'card' : 'dashed'}
-      className={rowPressClassName}
-    >
-      <span
-        aria-hidden="true"
-        className={cn('w-11.5 shrink-0 font-extrabold', done && 'text-muted-foreground')}
-      >
-        <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
-      </span>
-      <ItemContent className="gap-0.75">
-        <ItemTitle>
-          <h3 id={`dose-${dose.id}`} tabIndex={-1}>
-            <span className="sr-only">{formatTime(dose.dueAt)} · </span>
-            {medicine?.label ?? 'Medication'}
-          </h3>
-        </ItemTitle>
-        <ItemDescription>
-          {[medicine?.strength, quantityLabel(dose.quantity, unit)].filter(Boolean).join(' · ')}
-          {dose.status === 'Taken' &&
-            dose.record.quantity !== dose.quantity &&
-            ` · took ${quantityLabel(dose.record.quantity, unit)}`}
-          {takenDate && takenDate !== date && (
-            <span className="block font-bold text-foreground">
-              Taken on {formatShortDay(takenDate, today)}
-            </span>
-          )}
-        </ItemDescription>
-      </ItemContent>
-      <DoseStatusBadge
-        id={`dose-status-${dose.id}`}
-        pending={saves.pendingDose(doseSaveKey(dose))}
-        status={dose.status}
-        time={
-          takenAt ? (
-            <time data-dose-intake-time dateTime={takenAt}>
-              {formatTime(takenAt)}
-            </time>
-          ) : undefined
-        }
-      />
-      {medicine && (
-        <DoseActions
-          dose={dose}
-          medicine={medicine}
-          appearance="row"
-          todayDate={today}
-          describedBy={`dose-status-${dose.id}`}
-        />
-      )}
-    </Item>
   )
 }
