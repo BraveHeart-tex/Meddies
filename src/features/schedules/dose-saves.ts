@@ -280,7 +280,10 @@ class DoseSaves {
         this.set(key, undefined)
         this.finish(key)
       } else this.update(key, { pending: false })
-      const present = this.presentations.get(key) ?? request.onRecorded
+      const present =
+        request.receiptOwner === 'request'
+          ? request.onRecorded
+          : (this.presentations.get(key) ?? request.onRecorded)
       present?.(
         record,
         (currentRecord(this.client, record)?.revision ?? 0) > (record.revision ?? 0),

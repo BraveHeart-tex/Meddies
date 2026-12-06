@@ -13,6 +13,7 @@ import { medicationSetupHref, medicationsHref } from '@/features/medicines/route
 import { istanbulDate, type DoseOccurrence, type Today } from './contract'
 import type { DoseDrawerOpener } from './dose-actions'
 import { DoneTodayLine, nextDoseSentence } from './done-today-line'
+import { useGroupDoseActions } from './group-dose-actions'
 import { NextDose } from './next-dose'
 import { TodayDoseRow, todayRowClassName, UpNextBottom, UpNextTop } from './today-dose-row'
 import { TodayDosesLoading } from './today-skeleton'
@@ -85,6 +86,7 @@ export function TodaySchedule({
   const featured = today?.upNext
   // Doses due together leave their group for the Up next card; a single one stays in both.
   const together = today && today.upNextDoses.length > 1 ? today.upNextDoses : []
+  const group = useGroupDoseActions(together, medicines, today?.date ?? '')
   const listed = today?.doses.filter((dose) => !together.includes(dose)) ?? []
   const groups = [
     { label: 'To log', rows: rowsOf(listed.filter(unresolved)) },
@@ -114,6 +116,7 @@ export function TodaySchedule({
       <h2 id="today-heading" tabIndex={-1} className="sr-only">
         Your doses
       </h2>
+      {group.drawer}
       {showLoading && <TodayDosesLoading />}
       {medicinesError && (
         <Alert role={medicines.length === 0 ? 'alert' : 'status'}>
@@ -170,7 +173,7 @@ export function TodaySchedule({
                       ? [
                           <UpNextTop key="up-next-top" dose={together[0]} date={today.date} />,
                           ...together.map((dose) => doseRow(dose, today, true)),
-                          <UpNextBottom key="up-next-bottom" />,
+                          <UpNextBottom key="up-next-bottom">{group.trigger}</UpNextBottom>,
                         ]
                       : []),
                     ...groups.flatMap((group) =>

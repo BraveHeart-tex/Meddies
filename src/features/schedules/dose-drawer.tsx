@@ -33,7 +33,7 @@ export function DoseDrawer({
   open: boolean
   saving: boolean
   triggerId: string
-  type: MedicineType
+  type?: MedicineType
   title: string
   description: string
   /** Lets the caller move focus to the title. */
@@ -68,7 +68,7 @@ export function DoseDrawer({
         finalFocus={finalFocus}
       >
         <DrawerHeader className="flex-row items-center gap-3">
-          <TypeTile type={type} size="md" />
+          {type && <TypeTile type={type} size="md" />}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-break-word">
             <DrawerTitle
               ref={titleRef}
