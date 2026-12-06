@@ -168,7 +168,7 @@ test('a closed unconfirmed save keeps its badge across navigation and retries th
   await app.user.click(screen.getByRole('button', { name: 'Close dose details' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(await row()).toHaveTextContent('Might not have saved')
-  // The badge is the card's only message (644·C5).
+  // The badge is the card's only message (238·A1).
   expect(await row()).not.toHaveTextContent(/might not have saved ·|open to try again|Taken at/)
   expect((await row()).firstElementChild).toHaveAttribute('data-variant', 'attention')
   app.leave()

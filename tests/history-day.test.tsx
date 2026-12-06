@@ -8,6 +8,7 @@ import { dayHeadingId, HistoryDateNav } from '../src/features/schedules/history-
 import { HistoryDay } from '../src/features/schedules/history-day'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import { ReminderLinkProvider } from '../src/features/schedules/reminder-link-provider'
+import { doseFacts } from './helpers/dose-facts'
 import { createQueryClient } from '../src/lib/session-query-client'
 
 let search = new URLSearchParams()
@@ -128,9 +129,42 @@ test('a populated day lists doses in time order; every row opens the dose drawer
   ).toBeVisible()
   // Cross-midnight intake shows its actual day and the amount that differs.
   expect(taken).toHaveTextContent('Taken 00:10')
-  expect(taken).toHaveTextContent('took 1½ tablets')
-  expect(taken).toHaveTextContent('Taken on Fri 6 Nov')
+  expect(doseFacts(taken)).toEqual(['3 mg · 1½ tablets (changed)'])
+  expect(within(taken).getByText('Fri 6 Nov')).toBeVisible()
+  expect(taken).not.toHaveTextContent('Taken on')
 })
+
+// Recorded dates are relative to the selected History date, even when today is in another year.
+test.each([
+  { outcome: 'Taken', at: '2029-06-14T21:40:00.000Z', label: 'Taken 00:40', day: 'Fri 15 Jun' },
+  { outcome: 'Skipped', at: '2029-06-14T21:15:00.000Z', label: 'Skipped 00:15', day: 'Fri 15 Jun' },
+  { outcome: 'Skipped', at: '2029-06-14T07:15:00.000Z', label: 'Skipped 10:15', day: '' },
+] as const)(
+  'History shows $label with its recorded day "$day" (#704)',
+  ({ outcome, at, label, day }) => {
+    const dueAt = '2029-06-14T05:00:00.000Z'
+    const record =
+      outcome === 'Taken'
+        ? { scheduleId, dueAt, outcome, takenAt: at, quantity: 1, revision: 1 }
+        : { scheduleId, dueAt, outcome, recordedAt: at, revision: 1 }
+    renderDay({
+      date: '2029-06-14',
+      today: '2030-01-01',
+      result: {
+        status: 'loaded',
+        medicines: [medicine],
+        doses: [occurrence('08:00', { dueAt, status: outcome, record } as Partial<DoseOccurrence>)],
+      },
+    })
+    const row = screen.getByRole('listitem')
+    expect(row).toHaveTextContent(label)
+    if (day) expect(within(row).getByText(day)).toBeVisible()
+    else expect(row).not.toHaveTextContent('Thu 14 Jun')
+    expect(row).not.toHaveTextContent('Taken on')
+    if (outcome === 'Taken')
+      expect(row.querySelector('[data-dose-intake-time]')).toHaveAttribute('dateTime', at)
+  },
+)
 
 test('a History row shows pressed until a scroll takes the touch', () => {
   renderDay({ result: { status: 'loaded', doses: [occurrence('08:00')], medicines: [medicine] } })

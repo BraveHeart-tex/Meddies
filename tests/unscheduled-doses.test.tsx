@@ -44,7 +44,7 @@ test('Today lists an Unscheduled dose in Logged by its taken time, marked and ne
   const shown = await rows()
   expect(shown[0]).toMatch(/^20:00.*Magnesium/)
   expect(shown[1]).toMatch(/^08:00.*Magnesium/)
-  // A dash, not a time, in the time column, and the taken time in the badge (644·C2).
+  // A dash, not a time, in the time column, and the taken time in the badge (238·A1).
   expect(shown[2]).toMatch(/^09:30 · Not on a schedule · Ibuprofen200 mg1\u00a0tabletTaken 09:30$/)
   const card = screen.getByRole('heading', { name: /^09:30 · Not on a schedule · ?Ibuprofen$/ })
   expect(doseFacts(card.closest('li')!)).toEqual(['200 mg · 1 tablet'])
