@@ -1,6 +1,6 @@
 'use client'
 
-import { useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
@@ -36,6 +36,11 @@ const TakenForm = takenForm.Deferred
 
 type Outcome = DoseOutcomeRecord['outcome']
 export type DoseDrawerOpener = { open: (outcome: Outcome) => void }
+export type LogDoseEntry = {
+  trigger: RefObject<HTMLButtonElement | null>
+  triggerId: string
+  onClose: () => void
+}
 
 export function DoseActions({
   dose,
@@ -45,6 +50,7 @@ export function DoseActions({
   opener,
   todayDate,
   describedBy,
+  logFrom,
 }: {
   dose: DoseOccurrence
   medicine: Medicine
@@ -53,6 +59,11 @@ export function DoseActions({
   opener?: Ref<DoseDrawerOpener>
   todayDate?: string
   describedBy?: string
+  /**
+   * Log a dose's entry after choosing a scheduled dose (#593): no trigger of its own, Taken only.
+   * The caller writes the Taken drawer draft first, so the drawer opens on the Taken form.
+   */
+  logFrom?: LogDoseEntry
 }) {
   const medicine = medicineForDose(
     currentMedicine,
@@ -65,7 +76,10 @@ export function DoseActions({
   const [correcting, setCorrecting] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(draft.initial !== undefined)
   const rowTrigger = useRef<HTMLButtonElement>(null)
-  const returnFocus = useRef<HTMLElement | null>(null)
+  // Where focus goes once the drawer is done: Log a dose's button, else this dose's own trigger.
+  const homeTrigger = logFrom?.trigger ?? rowTrigger
+  const skippable = !logFrom
+  const returnFocus = useRef<HTMLElement | null>(logFrom?.trigger.current ?? null)
   const title = useRef<HTMLHeadingElement>(null)
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const takenAtRow = useRef<HTMLButtonElement>(null)
@@ -118,8 +132,9 @@ export function DoseActions({
       setDrawerOpen(false)
       setOpenedWithoutOutcome(false)
       // Up next's button now shows the following dose, so the close must not return to it.
-      returnFocus.current = rowTrigger.current
-      requestAnimationFrame(() => rowTrigger.current?.focus())
+      returnFocus.current = homeTrigger.current
+      requestAnimationFrame(() => returnFocus.current?.focus())
+      logFrom?.onClose()
     },
   })
 
@@ -229,7 +244,7 @@ export function DoseActions({
     (editor !== null ? (
       <>
         <div ref={setActionsSlot} className="contents" />
-        {!recorded && (
+        {!recorded && skippable && (
           <Button
             type="button"
             variant="ghost"
@@ -260,7 +275,7 @@ export function DoseActions({
 
   return (
     <div className={appearance === 'row' ? 'contents' : undefined}>
-      {appearance === 'row' ? (
+      {logFrom ? null : appearance === 'row' ? (
         <button
           ref={rowTrigger}
           id={`dose-actions-${dose.id}`}
@@ -308,7 +323,7 @@ export function DoseActions({
       <DoseDrawer
         open={drawerOpen}
         saving={saving || snoozeSaving}
-        triggerId={`dose-actions-${dose.id}`}
+        triggerId={logFrom?.triggerId ?? `dose-actions-${dose.id}`}
         type={medicine.unit}
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
@@ -325,7 +340,7 @@ export function DoseActions({
         finalFocus={returnFocus}
         onClose={() => {
           // Doses due together replace Up next's buttons while a drawer opened from one is up.
-          if (!returnFocus.current?.isConnected) returnFocus.current = rowTrigger.current
+          if (!returnFocus.current?.isConnected) returnFocus.current = homeTrigger.current
           draft.discard()
           setDrawerOpen(false)
           setEditor(null)
@@ -333,6 +348,7 @@ export function DoseActions({
           amount.reset()
           pinCorrection(null)
           setOpenedWithoutOutcome(false)
+          logFrom?.onClose()
         }}
       >
         <div className="flex flex-col gap-1.5">
@@ -390,7 +406,7 @@ export function DoseActions({
             onSubmit={(details, form) => save({ outcome: 'Taken', ...details }, form)}
           />
         )}
-        {(!recorded || correcting || editor === 'Skipped') && (
+        {skippable && (!recorded || correcting || editor === 'Skipped') && (
           <SkippedForm
             medicine={medicine}
             open={editor === 'Skipped'}

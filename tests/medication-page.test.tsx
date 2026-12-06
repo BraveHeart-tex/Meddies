@@ -120,9 +120,11 @@ describe('the medication page', () => {
     renderDetail()
     await identity('Magnesium')
     expect(screen.getByRole('status')).toHaveTextContent('Loading schedule')
+    expect(screen.getByRole('button', { name: 'Log a dose' })).toBeDisabled()
     expect(setSchedule()).not.toBeInTheDocument()
     held.release()
     expect(await screen.findByText('No schedule', { exact: true })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Log a dose' })).toBeEnabled()
   })
 
   test('not found offers Open Medications and no Set schedule', async () => {

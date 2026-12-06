@@ -1,5 +1,5 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query'
-import { discardSessionFormDraft } from '@/lib/session-drafts'
+import { discardDoseDrawerDraft } from './dose-drawer-draft'
 import { toast } from '@/components/ui/toast'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { confirmSessionEnd } from '@/lib/session-check'
@@ -163,8 +163,7 @@ class DoseSaves {
   }
 
   private publish(doseId: string, record: DoseOutcomeRecord) {
-    discardSessionFormDraft(this.client, `dose-drawer:${doseId}`)
-    discardSessionFormDraft(this.client, `dose-taken:${doseId}`)
+    discardDoseDrawerDraft(this.client, doseId)
     // applyRecord publishes synchronously; background refresh never delays confirmation.
     void applyRecord(this.client, record).catch(() => {})
   }
