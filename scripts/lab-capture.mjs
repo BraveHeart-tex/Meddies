@@ -14,6 +14,7 @@ import * as playwright from '@playwright/test'
 import { browserUse } from './browser-config.mjs'
 import { devServerError } from './dev-server.mjs'
 import { compareCaptures } from './lab-capture-compare.mjs'
+import { labCaptureSelection } from './lab-capture-selection.mjs'
 import { acquireNextOutputLock } from './next-output-lock.mjs'
 
 const [prefix, ...args] = process.argv.slice(2)
@@ -101,17 +102,13 @@ try {
 
 // Global setup expects the Worker bundle even when no frame reads storage.
 if (run('pnpm', ['worker:build']) !== 0) await exit(1)
-let status = run(
-  'pnpm',
-  ['exec', 'playwright', 'test', 'browser/lab-capture', '--project=phone', '--grep=@visual'],
-  {
-    ...lock.env,
-    MEDDIES_BROWSER_DEV: '1',
-    MEDDIES_VISUAL_OUT: out,
-    MEDDIES_LAB_PREFIX: prefix,
-    MEDDIES_LAB_SCALE: scale === undefined ? '' : String(scale),
-  },
-)
+let status = run('pnpm', ['exec', 'playwright', 'test', ...labCaptureSelection(prefix)], {
+  ...lock.env,
+  MEDDIES_BROWSER_DEV: '1',
+  MEDDIES_VISUAL_OUT: out,
+  MEDDIES_LAB_PREFIX: prefix,
+  MEDDIES_LAB_SCALE: scale === undefined ? '' : String(scale),
+})
 if (status === 0 && beforeDir !== undefined) {
   try {
     const report = await compareCaptures(prefix, beforeDir, out)

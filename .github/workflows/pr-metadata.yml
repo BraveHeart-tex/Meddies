@@ -1,0 +1,53 @@
+name: PR metadata
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  actions: read
+
+# Title/body edits replace only metadata verification, never the code run. A queue-draft
+# rewrite gets its own group so it cannot cancel the queue's original aggregate gate.
+concurrency:
+  group: pr-metadata-${{ !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository) && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  pr-metadata:
+    name: PR metadata
+    if: github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-dependencies
+      - run: node scripts/pr-metadata.mjs < "$GITHUB_EVENT_PATH"
+
+  # A skipped required check passes on GitHub. Always fail on unsuccessful metadata,
+  # then require every code job from Verify on this exact head, including after an edit.
+  # Queue draft rewrites must never publish a skipped check named `Merge check`.
+  merge-check:
+    name: ${{ (github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository) && 'Merge check (queue draft edit)' || 'Merge check' }}
+    needs: pr-metadata
+    if: always() && github.event_name == 'pull_request' && !(github.event.action == 'edited' && github.event.pull_request.draft && github.event.pull_request.user.login == 'mergify[bot]' && startsWith(github.head_ref, 'mergify/merge-queue/') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Require metadata and current-head code verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          node scripts/merge-check.mjs pr-metadata
+          node scripts/wait-code-checks.mjs

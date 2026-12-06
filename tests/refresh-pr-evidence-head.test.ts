@@ -56,3 +56,9 @@ test.each([
   expect(stdout).toBe('')
   expect(stderr).toContain(`expected one Head commit: line in ## Evidence, found ${count}`)
 })
+
+test('does not emit a redundant edited event when evidence already names the pushed head', () => {
+  const { status, stdout, stderr } = refresh(`## Evidence\n\nHead commit: ${head}\n`)
+  expect(status, stderr).toBe(0)
+  expect(stdout).toBe('')
+})

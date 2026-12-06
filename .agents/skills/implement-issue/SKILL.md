@@ -17,11 +17,11 @@ Work **lean** throughout:
   when necessary to
   understand or modify them; never reread unchanged content already in context, this
   skill included.
-- Batch independent read-only inspections when useful, but keep each command's output
-  under 30 KB: longer output is cut off and has to be read again.
+- Use 1–3 targeted reads (~200 lines max each) per exec call; keep total output below
+  8k tokens to prevent truncation.
 - Scope large diffs by file or hunk so each read stays bounded.
-- Send verbose command output to a temp file (`log=$(mktemp)`); read only failures and
-  the final summary.
+- Retain each test/visual attempt in a unique log: `mktemp /tmp/meddies-issue-<n>/check.XXXXXX.log`
+  (use a capture attempt directory too). Read failures and the final summary; never overwrite logs.
 - Run the smallest relevant check while iterating.
 - Preflight environment requirements once before implementation when the issue needs
   local servers, browser tests, or external services.
@@ -40,20 +40,22 @@ Work **lean** throughout:
 
 ## Steps
 
-1. **Load the issue.** Set `issue_file=$(mktemp)` and run
-   `node scripts/start-issue.mjs <n|url> > "$issue_file"`
+1. **Load the issue.** Use `/tmp/meddies-issue-<n>/` for this issue's artifacts across turns
+   (`mkdir -p /tmp/meddies-issue-<n>`). Run
+   `node scripts/start-issue.mjs <n|url> > /tmp/meddies-issue-<n>/issue.json`
    ([tickets](../../../docs/tickets.md#selecting-work)): it prints the issue and its
    relations, and sets Project Status to In progress. Read the issue text with
-   `jq -r .issue.body "$issue_file"` and everything else with
-   `jq 'del(.issue.body)' "$issue_file"`, state the issue title, open reference frames at
-   their `images` paths, and keep `issue_file` for step 8. A refusal (closed issue or open
+   `jq -r .issue.body /tmp/meddies-issue-<n>/issue.json` and everything else with
+   `jq 'del(.issue.body)' /tmp/meddies-issue-<n>/issue.json`, state the issue title, open reference frames at
+   their `images` paths, and reuse that path in step 8. A refusal (closed issue or open
    blocker) stops the run: report it and ask. A design ticket (`design: true`) leaves this
    skill here and runs the `design-ticket` skill instead; its approval comment is the
    evidence. Otherwise branch from current main:
-   `git fetch origin main && git switch -c <n>-<slug> origin/main` (or a worktree on that
+   `git fetch origin main && git switch -c codex/<n>-<slug> origin/main` (or a worktree on that
    branch when asked), then record `base=$(git merge-base HEAD origin/main)`, not the
    script's `base`, so commits main gains later stay out of the review diff and lint.
-   Record it again after a rebase.
+   Save it with `printf '%s\n' "$base" > /tmp/meddies-issue-<n>/base`.
+   Recompute and save it after a rebase; each later step reloads it from that path.
    _Done when_ the script exits 0, the title is stated, the branch exists and `base` is
    recorded.
 
@@ -87,8 +89,10 @@ Work **lean** throughout:
    further read answers a named implementation or verification question; open the rest of verification,
    commit rules and closing steps at the step that runs them.
 
-5. **Build.** For UI work, first follow [UI build routing](#ui-build-routing).
-   Test-first only for the new tests step 4 requires (use the `tdd` skill).
+5. **Build.** Reload `base=$(cat /tmp/meddies-issue-<n>/base)`. For UI work, follow
+   [UI build routing](#ui-build-routing); skip UI build routing if already loaded in step 3.
+   Test-first for the new tests step 4 requires; load `tdd` only when designing a net-new test seam.
+   Retain each test and visual attempt in its own log/directory under the issue path.
    While iterating, run `pnpm test:related <changed files>`, `pnpm typecheck` and
    `pnpm lint:changed "$base"` as relevant, using the base recorded in step 1. Check changed-file
    lint before broad verification. Work that touches a design-critical screen follows
@@ -104,7 +108,8 @@ Work **lean** throughout:
    _Done when_ relevant tests and changed-file lint pass, and every changed outline and
    capture is reviewed.
 
-6. **Review.** Run `git add -N .` so the diff includes new files, then read `git diff $base`
+6. **Review.** Reload `base=$(cat /tmp/meddies-issue-<n>/base)` and run `git add -N .`.
+   First run `git diff --stat "$base"`, then read `git diff "$base" -- <file>` per file/hunk
    against two axes: the standards in AGENTS.md and the docs from step 3, and each acceptance
    criterion and Rules bullet. Fix what you accept.
    _Done when_ every changed file has been read in the diff, every criterion and Rules bullet
@@ -112,8 +117,8 @@ Work **lean** throughout:
    one-line reason.
 
 7. **Verify locally.** Start only after implementation, tests, captures, outlines, review
-   fixes and targeted checks are complete, with no changes ongoing. Run the final local
-   checks from [validation order](../../../docs/verification.md#required-checks):
+   fixes and targeted checks are complete, with no changes ongoing.
+   Reload `base=$(cat /tmp/meddies-issue-<n>/base)`. Run checks from [validation order](../../../docs/verification.md#required-checks):
    `pnpm typecheck`, changed-file lint and the issue's required proof; `pnpm format:check`
    alone for docs-only changes. `pnpm verify:local` is for reproducing a Verify failure, not
    a required step. An environment blocker is not a passing result; report blocked required
@@ -121,22 +126,29 @@ Work **lean** throughout:
    _Done when_ the final local checks exit 0 on the final code or docs.
 
 8. **Open the PR.** On the step 1 branch, commit per [commits](../../../docs/commits.md)
-   and push the branch. Set `body_file=$(mktemp)` and run
-   `node scripts/generate-pr-evidence.mjs "$issue_file" "$body_file"` to generate the
-   [PR description](../../../docs/commits.md#pr-descriptions). Replace every `TODO` in
-   the Result column and add the other required [evidence](../../../docs/verification.md#evidence)
-   to the same file. Run
-   `scripts/gh.sh pr create --draft --base main --title "<type(#n): subject>" --body-file "$body_file"`,
+   and push the branch. Generate the [PR description](../../../docs/commits.md#pr-descriptions):
+   `node scripts/generate-pr-evidence.mjs /tmp/meddies-issue-<n>/issue.json /tmp/meddies-issue-<n>/pr-body.md`.
+   Replace every `TODO` with complete [evidence](../../../docs/verification.md#evidence).
+   Keep the final CI checks-panel wording, or supply a valid checks URL now; it must need no
+   later edit. Validate the exact body and title BEFORE creation:
+   `node scripts/generate-pr-evidence.mjs --validate /tmp/meddies-issue-<n>/issue.json /tmp/meddies-issue-<n>/pr-body.md "<type(#n): subject>"`.
+   Then run `scripts/gh.sh pr create --draft --base main --title "<type(#n): subject>" --body-file /tmp/meddies-issue-<n>/pr-body.md`,
    adding `--attach <png>` per reviewed screenshot when visual checks are evidence. Read
-   the saved body back.
-   _Done when_ the PR exists with the declaration and evidence for every criterion.
+   the saved body back and save `scripts/gh.sh pr view --json number --jq .number` output to
+   `/tmp/meddies-issue-<n>/pr-number` for step 9.
+   No cosmetic `gh pr edit` while CI runs. An edit during CI is only for evidence after a new
+   push, including `refresh-pr-evidence-head.mjs`; prepare affected evidence before the push.
+   _Done when_ the PR exists with the prevalidated declaration and complete evidence.
 
-9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): wait for
-   Verify with one background `node scripts/wait-pr.mjs <n>`. On a failure read the failed job log
-   (`scripts/gh.sh run view <run> --log-failed`), fix and push. If main moved, rebase and push.
-   After each push to the open PR, run `node scripts/refresh-pr-evidence-head.mjs <pr-number>`
-   and update every affected evidence line before handoff. Do not merge or run
-   `finish-issue.mjs`.
+9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): run one
+   background `node scripts/wait-pr.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"` and yield
+   to its completion. It reports state changes and a heartbeat; no manual polling, repeated
+   status checks or status spam. On a failure read the failed job log
+   (`scripts/gh.sh run view <run> --log-failed`), fix and push. If main moved, rebase, recompute
+   `/tmp/meddies-issue-<n>/base` and push. After each push to the open PR, run
+   `node scripts/refresh-pr-evidence-head.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"`
+   and update every affected evidence line before waiting again. Keep logs from every attempt.
+   Do not merge or run `finish-issue.mjs`.
    _Done when_ `Merge check` is green on the current head and the evidence names that head.
 
 ## UI build routing
@@ -155,8 +167,9 @@ Work **lean** throughout:
   setup in its own call, apart from source reads, so a truncated result shows what was cut.
 - **Supplements:** each further read answers a named question. Answer component questions
   from the affected code and its `src/components/ui` source; load external skill or API
-  guidance (`shadcn`, registry, docs) when that skill's mandatory rules cover the change or
-  local code leaves the question open.
+  guidance only for a named gap. Load `shadcn` only when creating net-new UI primitives,
+  `agent-browser` only when invoking its CLI directly, and `tdd` only when designing a net-new
+  test seam. Existing components, capture scripts and test patterns are the default.
 - All other required skill steps, approval, exact copy, accessibility and security still apply.
   [Visual verification](../../../docs/verification.md#visual-verification) sets the baseline,
   final evidence, and screen and text sizes, over any a skill asks for.

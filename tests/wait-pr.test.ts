@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { expect, test } from 'vitest'
+import { checkProgress } from '../scripts/pr-check-progress.mjs'
 
 const head = 'a'.repeat(40)
 const url = 'https://github.com/BraveHeart-tex/Meddies/pull/7'
@@ -68,7 +69,9 @@ if (command === 'event listen') {
       env: { ...process.env, PATH: dir + delimiter + process.env.PATH },
     })
     let stdout = ''
+    let stderr = ''
     child.stdout.on('data', (chunk) => (stdout += chunk))
+    child.stderr.on('data', (chunk) => (stderr += chunk))
     const closed = new Promise<number | null>((resolve) => child.on('close', resolve))
     if (stop) {
       await expect
@@ -81,7 +84,7 @@ if (command === 'event listen') {
     const pid = Number(calls.find((call) => call.startsWith('event listen'))?.split(' ')[2])
     await expect.poll(() => alive(pid), { timeout: 5000 }).toBe(false)
     const names = calls.map((call) => call.split(' ').slice(0, 2).join(' '))
-    return { status, names, output: stdout ? JSON.parse(stdout) : null }
+    return { status, names, stderr, output: stdout ? JSON.parse(stdout) : null }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -153,4 +156,43 @@ test('times out with status 8', async () => {
 
 test('stops its listener when cancelled', async () => {
   expect((await wait([pr([run(null)])], 'silent', [], true)).status).toBe(143)
+})
+
+test('reports state changes once on stderr and preserves the single JSON stdout result', async () => {
+  const pending = run('SUCCESS')
+  pending.status = 'IN_PROGRESS'
+  pending.checkRuns.nodes[0] = {
+    ...pending.checkRuns.nodes[0]!,
+    status: 'IN_PROGRESS',
+    conclusion: null,
+  }
+  const { status, stderr, output } = await wait([
+    pr([pending]),
+    pr([pending]),
+    pr([run('SUCCESS')]),
+  ])
+  expect(status).toBe(0)
+  expect(stderr.trim().split('\n')).toEqual([
+    '[wait-pr] Merge check: IN_PROGRESS',
+    '[wait-pr] Merge check: SUCCESS',
+  ])
+  expect(output.result).toBe('passed')
+})
+
+test('heartbeat summarizes unchanged checks after 75 seconds without extra API reads', () => {
+  let elapsed = 0
+  const lines: string[] = []
+  const progress = checkProgress({ now: () => elapsed, write: (line: string) => lines.push(line) })
+  const suite = run('SUCCESS')
+  suite.checkRuns.nodes[0]!.conclusion = null
+  suite.checkRuns.nodes[0]!.status = 'IN_PROGRESS'
+  const commit = { checkSuites: { nodes: [suite] } }
+  progress.update(commit)
+  progress.update(commit)
+  elapsed = 75_000
+  progress.heartbeat()
+  expect(lines).toEqual([
+    '[wait-pr] Merge check: IN_PROGRESS',
+    '[wait-pr] 75s elapsed: 1 in_progress',
+  ])
 })

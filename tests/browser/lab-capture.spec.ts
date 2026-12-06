@@ -11,6 +11,8 @@ import { captureSettled } from './settled-capture'
 // Design-review captures for `pnpm lab:capture <slug-prefix>`, outside CI. Lab frames are
 // persistent synthetic screens, so they need no storage, auth or held reads.
 test.use({ journey: { auth: false, storage: false } })
+const frameTags = { tag: ['@visual', '@lab-frame'] }
+const reviewTags = { tag: ['@visual', '@lab-review'] }
 
 async function openLabFrame(page: Page, slug: string) {
   await page.goto(`/lab/${slug}`)
@@ -64,7 +66,7 @@ async function captureHighDpi(
   }
 }
 
-test('capture lab frames by prefix', { tag: '@visual' }, async ({ page, browser, baseURL }) => {
+test('capture lab frames by prefix', frameTags, async ({ page, browser, baseURL }) => {
   const out = process.env.MEDDIES_VISUAL_OUT
   const prefix = process.env.MEDDIES_LAB_PREFIX
   // eslint-disable-next-line playwright/no-skipped-test -- local dev-only design review opt-in
@@ -125,7 +127,7 @@ test('capture lab frames by prefix', { tag: '@visual' }, async ({ page, browser,
 })
 
 // The former A2 frame is now an interaction in the built A1 frame.
-test('capture the changed Amount in Dose review', { tag: '@visual' }, async ({ page }) => {
+test('capture the changed Amount in Dose review', reviewTags, async ({ page }) => {
   const out = process.env.MEDDIES_VISUAL_OUT
   const prefix = process.env.MEDDIES_LAB_PREFIX
   // eslint-disable-next-line playwright/no-skipped-test -- local design review opt-in
@@ -269,7 +271,7 @@ const reviewCaptures = [
 ]
 
 for (const { slug, title, text, prepare, open, allow } of reviewCaptures) {
-  test(`capture Dose review - ${title}`, { tag: '@visual' }, async ({ page }) => {
+  test(`capture Dose review - ${title}`, reviewTags, async ({ page }) => {
     const out = process.env.MEDDIES_VISUAL_OUT
     const prefix = process.env.MEDDIES_LAB_PREFIX
     // eslint-disable-next-line playwright/no-skipped-test -- local design review opt-in

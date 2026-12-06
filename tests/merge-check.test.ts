@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join, resolve } from 'node:path'
 import { expect, test } from 'vitest'
 import { mergeCheck } from '../scripts/merge-check.mjs'
+import { codeCheckState } from '../scripts/wait-code-checks.mjs'
 
 const jobs = ['eligibility', 'vitest', 'journeys', 'pr-metadata']
 const needs = (results: Record<string, string>) =>
@@ -48,147 +50,173 @@ test('the command exits nonzero unless every job succeeded', () => {
   expect(failed.stderr).toContain('vitest: cancelled')
 })
 
-test('Verify gates the merge check on every job and Release on Verify', () => {
+test('metadata edits cannot trigger or cancel code verification', () => {
   const verify = readFileSync('.github/workflows/verify.yml', 'utf8')
-  const declared = [...verify.matchAll(/^ {2}([a-z-]+):$/gm)].map((match) => match[1])
-  expect(declared).toEqual([...jobs, 'merge-check'])
-  expect(verify).toContain('types: [opened, synchronize, reopened, edited]')
-  expect(verify).toMatch(
-    /pr-metadata:\n\s+name: PR metadata\n\s+if: github.event_name == 'pull_request'/,
+  const metadata = readFileSync('.github/workflows/pr-metadata.yml', 'utf8')
+  const actions = (workflow: string) => workflow.match(/types: \[([^\]]+)\]/)![1]!.split(', ')
+  const group = (workflow: string) => workflow.match(/group: (.+)/)![1]!
+  expect(actions(verify)).toEqual(['opened', 'synchronize', 'reopened'])
+  expect(actions(metadata)).toEqual(['opened', 'synchronize', 'reopened', 'edited'])
+  expect(group(metadata)).toContain('pr-metadata-${{')
+  expect(group(verify)).toContain('verify-')
+  expect(group(verify)).not.toContain('pr-metadata-')
+  expect(metadata).not.toMatch(/pnpm (lint|typecheck|build|test)/)
+  expect(metadata).toContain('needs: pr-metadata')
+  expect(metadata).toContain("if: always() && github.event_name == 'pull_request'")
+  expect(metadata).toContain('node scripts/merge-check.mjs pr-metadata')
+  expect(metadata).toContain('node scripts/wait-code-checks.mjs')
+  expect(metadata).toContain('PR_HEAD: ${{ github.event.pull_request.head.sha }}')
+  expect(metadata).toContain('actions: read')
+  expect(readFileSync('.github/workflows/release.yml', 'utf8')).toContain(
+    'uses: ./.github/workflows/verify.yml',
   )
-  const job = verify.slice(verify.indexOf('\n  merge-check:'))
-  expect(job).toContain(`needs: [${jobs.join(', ')}]`)
-  expect(job).toContain("if: always() && github.event_name == 'pull_request'")
-  expect(job).toContain(`run: node scripts/merge-check.mjs ${jobs.join(' ')}`)
-
-  const release = readFileSync('.github/workflows/release.yml', 'utf8')
-  expect(release).toContain('uses: ./.github/workflows/verify.yml')
-  expect(release).toMatch(/needs: verify\n\s+if: needs\.verify\.outputs\.eligible == 'true'\n/)
 })
-
-// Evaluates Verify's GitHub expressions against event contexts. GitHub's operators match
-// JavaScript's for these expressions; property access on a missing object yields null.
-function verifyRouting(github: Record<string, unknown>) {
-  const verify = readFileSync('.github/workflows/verify.yml', 'utf8')
-  const evaluate = (expression: string) => {
-    const js = expression
-      .replace(
-        /\b(github|needs)((?:\.\w+)+)/g,
-        (_, root, path) => root + path.replaceAll('.', '?.'),
-      )
-      .replaceAll('==', '===')
-    return new Function('github', 'needs', 'startsWith', 'always', `return (${js})`)(
-      github,
-      {},
-      (value: unknown, prefix: string) => typeof value === 'string' && value.startsWith(prefix),
-      () => true,
-    )
-  }
-  const interpolate = (value: string) =>
-    value.replace(/\$\{\{ (.+?) \}\}(?=$|[^}])/g, (_, expression) => String(evaluate(expression)))
-  const field = (block: string, key: string) =>
-    block.match(new RegExp(`^ +${key}: (.+)$`, 'm'))?.[1]
-  const job = (id: string) => verify.split(`\n  ${id}:\n`)[1]!.split(/\n {2}[a-z-]+:\n/)[0]!
-  const runs = (id: string) => {
-    const condition = field(job(id), 'if')
-    if (!condition) return true
-    return Boolean(
-      condition.startsWith('${{') ? evaluate(condition.slice(4, -3)) : evaluate(condition),
-    )
-  }
-  const concurrency = verify.split('\nconcurrency:\n')[1]!
-  return {
-    group: interpolate(field(concurrency, 'group')!),
-    cancel: interpolate(field(concurrency, 'cancel-in-progress')!),
-    eligibility: runs('eligibility'),
-    metadata: runs('pr-metadata'),
-    mergeCheck: runs('merge-check'),
-    mergeCheckName: interpolate(field(job('merge-check'), 'name')!),
-  }
-}
 
 const repository = 'BraveHeart-tex/Meddies'
-const pullRequestEvent = (action: string, overrides: Record<string, unknown> = {}) => {
-  const pullRequest = {
-    draft: true,
-    user: { login: 'mergify[bot]', type: 'Bot' },
-    head: { repo: { full_name: repository } },
-    ...overrides,
-  }
-  return {
-    event_name: 'pull_request',
-    event: { action, pull_request: pullRequest },
-    head_ref: 'mergify/merge-queue/349dacb09d',
-    ref: 'refs/pull/665/merge',
-    repository,
-    run_id: '47520303495',
-  }
+const head = 'a'.repeat(40)
+const expected = { head, branch: 'feature', repository }
+const codeRun = {
+  id: 2,
+  head_sha: head,
+  head_branch: 'feature',
+  head_repository: { full_name: repository },
+  event: 'pull_request',
+  status: 'completed',
+  conclusion: 'success',
 }
-const fullRun = {
-  group: 'verify-refs/pull/665/merge',
-  cancel: 'true',
-  eligibility: true,
-  metadata: true,
-  mergeCheck: true,
-  mergeCheckName: 'Merge check',
-}
+const codeJobs = ['Release eligibility', 'Vitest', 'Journeys'].map((name) => ({
+  name,
+  status: 'completed',
+  conclusion: 'success',
+}))
 
-test('ordinary pull requests share one cancelling group per pull request for every action', () => {
-  for (const action of ['opened', 'synchronize', 'reopened', 'edited']) {
-    expect(
-      verifyRouting(
-        pullRequestEvent(action, { draft: false, user: { login: 'someone', type: 'User' } }),
-      ),
-    ).toEqual(fullRun)
+test('the aggregate CLI reads Verify runs for the exact head and requires their jobs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meddies-code-checks-'))
+  try {
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/usr/bin/env node
+const path = process.argv[3]
+if (path === 'repos/${repository}/actions/workflows/verify.yml/runs?event=pull_request&head_sha=${head}&per_page=100') {
+  console.log(JSON.stringify({ workflow_runs: ${JSON.stringify([codeRun])} }))
+} else if (path === 'repos/${repository}/actions/runs/2/jobs?per_page=100') {
+  console.log(process.env.CODE_JOBS)
+} else { throw new Error('Unexpected API request: ' + path) }
+`,
+      { mode: 0o755 },
+    )
+    for (const jobs of [codeJobs, codeJobs.slice(1)]) {
+      const result = spawnSync(process.execPath, ['scripts/wait-code-checks.mjs'], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: dir + delimiter + process.env.PATH,
+          GITHUB_REPOSITORY: repository,
+          PR_HEAD: head,
+          PR_BRANCH: 'feature',
+          PR_REPOSITORY: repository,
+          CODE_JOBS: JSON.stringify({ jobs }),
+        },
+      })
+      expect(result.status, result.stderr).toBe(jobs === codeJobs ? 0 : 1)
+      expect(result.stdout).toContain(jobs === codeJobs ? 'passed' : 'failed')
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('a Mergify queue draft runs full verification in its pull request group', () => {
-  for (const action of ['opened', 'synchronize', 'reopened']) {
-    expect(verifyRouting(pullRequestEvent(action))).toEqual(fullRun)
-  }
+test('an unchanged-head edited gate waits for code, then reuses its success', () => {
+  expect(codeCheckState([{ ...codeRun, status: 'in_progress' }], undefined, expected).result).toBe(
+    'pending',
+  )
+  expect(codeCheckState([codeRun], codeJobs, expected).result).toBe('passed')
+  expect(codeCheckState([], codeJobs, expected).result).toBe('pending')
 })
 
-// Regression (#668): Mergify's description rewrite cancelled the draft's queue run. The edit
-// run gets its own group, runs nothing, and never reports a check named `Merge check`.
-test('a Mergify queue-draft edit cancels nothing and runs no job', () => {
-  expect(verifyRouting(pullRequestEvent('edited'))).toEqual({
-    group: 'verify-47520303495',
-    cancel: 'true',
-    eligibility: false,
-    metadata: false,
-    mergeCheck: false,
-    mergeCheckName: 'Merge check (queue draft edit)',
-  })
-})
+test.each(['head_sha', 'head_branch', 'event'])(
+  'never borrows checks with a different %s',
+  (key) => {
+    expect(codeCheckState([{ ...codeRun, [key]: 'other' }], codeJobs, expected).result).toBe(
+      'pending',
+    )
+  },
+)
 
-test('edits that only resemble a Mergify queue draft keep full verification', () => {
-  const base = pullRequestEvent('edited')
-  for (const github of [
-    pullRequestEvent('edited', { draft: false }),
-    pullRequestEvent('edited', { user: { login: 'someone', type: 'User' } }),
-    pullRequestEvent('edited', { head: { repo: { full_name: 'fork/Meddies' } } }),
-    { ...base, head_ref: 'feature/mergify/merge-queue/x' },
-  ]) {
-    expect(verifyRouting(github)).toEqual(fullRun)
-  }
-})
-
-test('Release calls get a per-run group, run every release job and skip the merge check', () => {
+test('never borrows code checks from another repository', () => {
   expect(
-    verifyRouting({
-      event_name: 'push',
-      event: { ref: 'refs/heads/main' },
-      ref: 'refs/heads/main',
-      repository,
-      run_id: '1',
-    }),
-  ).toEqual({
-    group: 'verify-1',
-    cancel: 'false',
-    eligibility: true,
-    metadata: false,
-    mergeCheck: false,
-    mergeCheckName: 'Merge check',
-  })
+    codeCheckState(
+      [{ ...codeRun, head_repository: { full_name: 'fork/repo' } }],
+      codeJobs,
+      expected,
+    ).result,
+  ).toBe('pending')
+})
+
+test('a newer failed or pending Verify supersedes an older green run', () => {
+  for (const status of ['completed', 'in_progress']) {
+    const state = codeCheckState(
+      [codeRun, { ...codeRun, id: 3, status, conclusion: 'failure' }],
+      codeJobs,
+      expected,
+    )
+    expect(state.result).toBe(status === 'completed' ? 'failed' : 'pending')
+  }
+})
+
+test.each(['failure', 'cancelled', 'skipped', null])(
+  'rejects code jobs that are %s',
+  (conclusion) => {
+    for (const job of codeJobs) {
+      const jobs = codeJobs.map((entry) => (entry === job ? { ...job, conclusion } : entry))
+      expect(codeCheckState([codeRun], jobs, expected).result).toBe('failed')
+    }
+    expect(codeCheckState([codeRun], [], expected).result).toBe('failed')
+  },
+)
+
+// Preserve #668: an ignored Mergify queue-draft edit cannot publish a passing skipped gate.
+test('only Mergify queue-draft edits skip metadata and name the gate apart', () => {
+  const workflow = readFileSync('.github/workflows/pr-metadata.yml', 'utf8')
+  const condition = workflow.match(/if: github.event_name == 'pull_request' && !\((.+)\)/)![1]!
+  const github = {
+    event: {
+      action: 'edited',
+      pull_request: {
+        draft: true,
+        user: { login: 'mergify[bot]' },
+        head: { repo: { full_name: repository } },
+      },
+    },
+    head_ref: 'mergify/merge-queue/123',
+    repository,
+  }
+  const skipped = (context: typeof github) =>
+    new Function('github', 'startsWith', `return (${condition})`)(
+      context,
+      (value: string, prefix: string) => value.startsWith(prefix),
+    )
+  expect(skipped(github)).toBe(true)
+  const groupExpression = workflow.match(/group: pr-metadata-\$\{\{ (.+) \}\}/)![1]!
+  const group = (context: typeof github & { ref: string; run_id: string }) =>
+    new Function('github', 'startsWith', `return (${groupExpression})`)(
+      context,
+      (value: string, prefix: string) => value.startsWith(prefix),
+    )
+  expect(group({ ...github, ref: 'refs/pull/7/merge', run_id: '123' })).toBe('123')
+  expect(group({ ...github, head_ref: 'feature', ref: 'refs/pull/7/merge', run_id: '123' })).toBe(
+    'refs/pull/7/merge',
+  )
+  expect(skipped({ ...github, head_ref: 'feature' })).toBe(false)
+  for (const pull_request of [
+    { ...github.event.pull_request, draft: false },
+    { ...github.event.pull_request, user: { login: 'someone' } },
+    { ...github.event.pull_request, head: { repo: { full_name: 'fork/repo' } } },
+  ]) {
+    expect(skipped({ ...github, event: { ...github.event, pull_request } })).toBe(false)
+  }
+  for (const action of ['opened', 'synchronize', 'reopened']) {
+    expect(skipped({ ...github, event: { ...github.event, action } })).toBe(false)
+  }
+  expect(workflow).toContain("&& 'Merge check (queue draft edit)' || 'Merge check'")
 })
