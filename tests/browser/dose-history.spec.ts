@@ -1,7 +1,7 @@
 import { correctionDay, openAmountCorrection, openTimeCorrection } from './dose-review'
 import { expect, test } from './fixtures'
 import { datePicker, expectTime, pickDate, pickTime } from './pickers'
-import { doseTrigger, historyList, historyRows, intakeTime, drawer, toastMessage } from './locators'
+import { doseTrigger, historyRows, intakeTime, drawer, toastMessage } from './locators'
 import { addDays, insertScheduledMedicine, insertSkippedRecord, insertTakenRecord } from './seed'
 
 // History shows the day before the frozen scheduling clock, in Europe/Istanbul.
@@ -87,36 +87,35 @@ test('review, edit and correct past doses in History', async ({
     await expect(datePicker(page, 'Choose a date')).toHaveText('Thu 14 Jun')
     await expect(page).toHaveURL(new RegExp(`date=${date}`))
     await expect(rows).toHaveCount(3)
-    const list = historyList(page, date)
-    await expect(list).toContainText('Taken')
-    await expect(list).toContainText('Skipped')
-    await expect(list).toContainText('Not logged')
-    await expect(list, 'Taken outcome should show its actual date').toContainText(
-      'Taken on Fri 15 Jun',
-    )
-    await expect(list).toContainText('took ½ tablet')
-    await expect(list).toContainText('2 tablets')
-    await expect(list).toContainText('1½ tablets')
+    await expect(doseTrigger(first)).toHaveAccessibleDescription(/^Taken\b/)
+    await expect(doseTrigger(rows.nth(1))).toHaveAccessibleDescription(/^Skipped\b/)
+    await expect(doseTrigger(rows.nth(2))).toHaveAccessibleDescription(/^Not logged\b/)
+    await expect(first, 'Taken outcome should show its actual date').toContainText('Fri 15 Jun')
+    await expect(intakeTime(first)).toHaveAttribute('datetime', now.toISOString())
+    await expect(intakeTime(first)).toHaveText('09:00')
+    // Match the actual amount in either the old dosage sentence or the approved card fact.
+    await expect(first.getByText(/(?:^|\s)½\s+tablet/)).toBeVisible()
+    await expect(rows.nth(1).getByText(/(?:^|\s)2\s+tablets/)).toBeVisible()
+    await expect(rows.nth(2).getByText(/(?:^|\s)1½\s+tablets/)).toBeVisible()
     // A past Not logged row offers Record, like every History row (#278).
     await expect(rows.nth(2).getByRole('button', { name: /^Record dose for / })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('dose-history.png') })
   })
 
   await test.step('edit actual intake details without changing the schedule', async () => {
-    const originalTakenAt = await intakeTime(first).getAttribute('datetime')
     await reviewFirst()
     await openAmountCorrection(dialog)
     await expect(dialog.getByLabel(/^Amount/)).toHaveValue('½')
     await dialog.getByLabel(/^Amount/).fill('1.5')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
-    await expect(first).toContainText('took 1½ tablets')
+    await expect(first.getByText(/(?:^|\s)1½\s+tablets/)).toBeVisible()
     await expect(
       toastMessage(
         page,
         /^History Fixture Medicine \d\d:\d\d on \w{3} \d+ \w{3} · now 1½\u00a0tablets$/,
       ),
     ).toBeVisible()
-    await expect(intakeTime(first)).toHaveAttribute('datetime', originalTakenAt!)
+    await expect(intakeTime(first)).toHaveAttribute('datetime', now.toISOString())
   })
 
   await test.step('edit actual time while preserving quantity', async () => {
@@ -128,11 +127,11 @@ test('review, edit and correct past doses in History', async ({
     await pickTime(page, 'Taken time in Istanbul', '12:00')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(intakeTime(first)).toHaveAttribute('datetime', `${date}T09:00:00.000Z`)
-    await expect(first).toContainText('12:00')
-    await expect(first).toContainText('took 1½ tablets')
+    await expect(intakeTime(first)).toHaveText('12:00')
+    await expect(first.getByText(/(?:^|\s)1½\s+tablets/)).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('dose-history-edited.png') })
     await page.reload()
-    await expect(first).toContainText('took 1½ tablets')
+    await expect(first.getByText(/(?:^|\s)1½\s+tablets/)).toBeVisible()
     await expect(intakeTime(first)).toHaveAttribute('datetime', `${date}T09:00:00.000Z`)
   })
 
@@ -141,14 +140,15 @@ test('review, edit and correct past doses in History', async ({
     await dialog.getByRole('button', { name: /^I skipped it instead, / }).click()
     await dialog.getByRole('button', { name: 'I skipped it' }).click()
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
-    await expect(first.getByText('Skipped', { exact: true })).toBeVisible()
-    await expect(first).not.toContainText('took')
+    await expect(doseTrigger(first)).toHaveAccessibleDescription(/^Skipped\b/)
+    await expect(intakeTime(first)).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('dose-history-corrected.png') })
   })
 
   await test.step('reload and preserve persisted history', async () => {
     await page.reload()
-    await expect(first.getByText('Skipped', { exact: true })).toBeVisible()
-    await expect(historyList(page, date)).toContainText('Not logged')
+    await expect(doseTrigger(first)).toHaveAccessibleDescription(/^Skipped\b/)
+    await expect(intakeTime(first)).toHaveCount(0)
+    await expect(doseTrigger(rows.nth(2))).toHaveAccessibleDescription(/^Not logged\b/)
   })
 })
