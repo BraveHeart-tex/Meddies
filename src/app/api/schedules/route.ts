@@ -34,3 +34,7 @@ export async function PUT(request: Request) {
 export async function PATCH(request: Request) {
   return mutate(request, async (input) => ({ record: await schedules.correctOutcome(input) }))
 }
+
+export async function DELETE(request: Request) {
+  return mutate(request, async (input) => ({ record: await schedules.clearDose(input) }))
+}

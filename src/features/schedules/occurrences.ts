@@ -77,7 +77,7 @@ function upNextDoses(occurrences: DoseOccurrence[], now: number, date: string) {
 }
 
 // Due now runs from the due instant until 15 minutes after it, exclusive; then Not logged.
-function unresolvedStatus(dueAt: string, now: number) {
+export function unresolvedStatus(dueAt: string, now: number) {
   const due = Date.parse(dueAt)
   if (now < due) return 'Upcoming'
   return now < due + DUE_NOW_WINDOW_MS ? 'Due now' : 'Not logged'

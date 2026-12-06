@@ -245,3 +245,54 @@ test.describe('History cards', () => {
     await captureSettled(page, { path: resolve(out!, 'history-cards-unconfirmed-402x874.png') })
   })
 })
+
+// #696: production Clear dose controls, confirm focus, pending/retry and glyph-free receipt.
+test('capture Clear dose confirmation and recovery', { tag: '@visual' }, async ({ page, app }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- opt-in visual evidence
+  test.skip(!out || process.env.MEDDIES_CLEAR_CAPTURE !== '1', 'Set MEDDIES_CLEAR_CAPTURE=1')
+  await mkdir(resolve(out!), { recursive: true })
+  await app.api('PUT', '/api/schedules', {
+    scheduleId: '00000000-0000-4000-8000-0000000d0002',
+    dueAt: `${today}T05:00:00.000Z`,
+    outcome: 'Taken',
+    takenAt: `${today}T05:05:00.000Z`,
+    quantity: 1,
+    actionId: '00000000-0000-4000-8000-0000000d0696',
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Review dose for Capture Fixture Medicine/ }).click()
+  const dialog = drawer(page)
+  const capture = async (name: string) => {
+    expect(await scrollsHorizontally(page)).toBe(false)
+    await captureSettled(page, { path: resolve(out!, `clear-${name}-402.png`) })
+  }
+  await capture('review')
+  await dialog.getByRole('button', { name: 'Clear dose', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByText('Clear this dose?')).toBeFocused()
+  await capture('confirm')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Clear dose', exact: true })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Clear dose', exact: true }).click()
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/schedules', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.continue()
+    await held
+    await route.fulfill({ status: 503, json: {} })
+  })
+  await dialog.getByRole('button', { name: 'Clear dose', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Clearing...' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+  await capture('saving')
+  release()
+  await expect(dialog.getByRole('button', { name: 'Try clearing again' })).toBeEnabled()
+  await capture('retry')
+  await page.unroute('**/api/schedules')
+  await dialog.getByRole('button', { name: 'Try clearing again' }).click()
+  await expect(toastMessage(page, 'Capture Fixture Medicine 08:00 · Cleared')).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  await capture('receipt')
+})

@@ -313,3 +313,80 @@ test('a confirmed dose rereads medicines, and an older read cannot bring back th
   unsubscribe()
   client.clear()
 })
+
+test('a confirmed clear survives stale reads and hydration, removes replaced-only doses, and admits a newer re-log', async () => {
+  const { applyClearedDose } = await import('../src/features/schedules/clear-dose-publication')
+  const client = createQueryClient()
+  const incoming = createQueryClient()
+  const schedule = {
+    ...parseSchedule({
+      id: scheduleId,
+      medicineId: lateDose.medicineId,
+      startDate: '2026-11-01',
+      times: [{ time: '22:30', quantity: 1 }],
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      confirmedAt: '2026-10-31T06:00:00.000Z',
+    }),
+    confirmedAt: '2026-10-31T06:00:00.000Z',
+  }
+  const snapshot = { ...base, date: '2026-11-05', schedules: [schedule], records: [lateTaken] }
+  const recorded = { ...lateDose, status: 'Taken', record: lateTaken } as DoseOccurrence
+  client.setQueryData(scheduleKeys.snapshot(), snapshot, { updatedAt: 1 })
+  client.setQueryData(scheduleKeys.history('2026-11-05'), [recorded], { updatedAt: 1 })
+  const cleared = {
+    scheduleId,
+    dueAt: lateDueAt,
+    actionId: latest.actionId!,
+    revision: 1,
+    clearedAt: '2026-11-05T19:00:00.000Z',
+  }
+  await applyClearedDose(client, cleared)
+  expect(client.getQueryData<ScheduleSnapshot>(scheduleKeys.snapshot())?.records).toEqual([])
+  expect(
+    client.getQueryData<DoseOccurrence[]>(scheduleKeys.history('2026-11-05'))?.[0],
+  ).toMatchObject({ status: 'Upcoming' })
+  incoming.setQueryData(scheduleKeys.snapshot(), snapshot, { updatedAt: Date.now() + 100 })
+  incoming.setQueryData(scheduleKeys.history('2026-11-05'), [recorded], {
+    updatedAt: Date.now() + 100,
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <PrivateQueryHandoff state={dehydrate(incoming)}>
+        <span />
+      </PrivateQueryHandoff>
+    </QueryClientProvider>,
+  )
+  server.use(
+    http.get('/api/schedules', () => HttpResponse.json({ ...snapshot, today: snapshot })),
+    http.get('/api/schedules/history', () => HttpResponse.json({ doses: [recorded] })),
+  )
+  await readFreshSnapshot(client)
+  await client.fetchQuery({ ...historyDayQuery('2026-11-05'), staleTime: 0 })
+  await applyRecord(client, lateTaken)
+  expect(client.getQueryData<ScheduleSnapshot>(scheduleKeys.snapshot())?.records).toEqual([])
+  expect(
+    client.getQueryData<DoseOccurrence[]>(scheduleKeys.history('2026-11-05'))?.[0],
+  ).not.toHaveProperty('record')
+  const relogged = { ...lateTaken, revision: 2, actionId: crypto.randomUUID() }
+  await applyRecord(client, relogged)
+  await applyClearedDose(client, cleared)
+  expect(client.getQueryData<ScheduleSnapshot>(scheduleKeys.snapshot())?.records).toEqual([
+    relogged,
+  ])
+  client.setQueryData(scheduleKeys.snapshot(), {
+    ...snapshot,
+    schedules: [{ ...schedule, replacedAt: '2026-11-05T19:00:00.000Z' }],
+    records: [relogged],
+  })
+  await applyClearedDose(client, { ...cleared, revision: 3 })
+  expect(client.getQueryData(scheduleKeys.history('2026-11-05'))).toEqual([])
+  expect(
+    scheduleToday(
+      [{ ...schedule, replacedAt: '2026-11-05T19:00:00.000Z' }],
+      new Date('2026-11-05T19:10:00.000Z'),
+      [],
+    ).doses.map((dose) => dose.dueAt),
+  ).not.toContain(lateDueAt)
+  client.clear()
+  incoming.clear()
+})

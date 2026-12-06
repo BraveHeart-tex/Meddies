@@ -15,3 +15,4 @@
       - listitem
         - button "Amount 1 tablet"
     - button "I skipped it instead, Magnesium at 08:00"
+  - button "Clear dose"

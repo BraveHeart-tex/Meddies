@@ -94,18 +94,19 @@ export function useDoseOutcomeMutation({
     amountRetry:
       retry?.outcome === 'Taken' && savedAmount !== undefined ? { ...retry, savedAmount } : null,
     clearFeedback() {
-      if (uncertain) return
+      if (uncertain || needsReview) return
       store.clearFeedback(key)
     },
     clearError() {
-      if (uncertain) return
+      if (uncertain || needsReview) return
       store.clearError(key)
     },
     dismissReview() {
       store.dismissReview(key)
     },
     /** Explicit review ends recovery only after the user has seen the current outcome. */
-    reviewCurrent() {
+    async reviewCurrent() {
+      if (save?.clearing && (await store.checkRecorded(dose, today)) === 'unknown') return
       pinnedCorrection.current = null
       store.reviewCurrent(key)
       onFinished()

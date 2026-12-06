@@ -13,7 +13,8 @@ export function pendingDoseSaveChecks(client: QueryClient) {
 export function recheckDoseSaves(client: QueryClient, saves: Iterable<DoseSave>) {
   const reads = new Map<string, { dueToday: boolean; doseIds: string[] }>()
   for (const save of saves) {
-    if (!isUnconfirmed(save) || !save.attempt) continue
+    if (!isUnconfirmed(save) || !save.attempt || save.attempt.payload.outcome === 'Cleared')
+      continue
     const date = historyDate(save.attempt.payload.dueAt)
     const dueToday = date === save.today()
     const doseIds = reads.get(date)?.doseIds ?? []
