@@ -9,6 +9,7 @@ import {
   historyDateNav,
   historyRow,
   historyRows,
+  intakeTime,
   toastMessage,
 } from './locators'
 import { openTimeCorrection } from './dose-review'
@@ -225,8 +226,8 @@ test('the daily routine runs from Today through History to sign out', async ({ p
       toastMessage(page, new RegExp(`^${omega} 14:00 on Thu 14 Jun · Changed to Skipped`)),
     ).toBeVisible()
     await expectFocusReturned(pastOmega)
-    await expect(pastOmega.getByText('Skipped', { exact: true })).toBeVisible()
-    await expect(pastOmega).not.toContainText('took')
+    await expect(doseTrigger(pastOmega, omega)).toHaveAccessibleDescription(/^Skipped\b/)
+    await expect(intakeTime(pastOmega)).toHaveCount(0)
   })
 
   await test.step('Back returns to the date seen before', async () => {
