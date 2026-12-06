@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
 import { discardSessionFormDraft, readSessionDraft, writeSessionDraft } from './session-drafts'
@@ -17,7 +17,9 @@ export function useSessionFormDraft<T extends FieldValues, O extends FieldValues
     key === null ? false : readSessionDraft(client, key) !== undefined,
   )
 
-  useEffect(() => {
+  // Subscribe before the form can accept input. A streamed route can replace its warm
+  // fallback immediately after editing; that first edit must already be in the shared draft.
+  useLayoutEffect(() => {
     if (key === null) return
     const draft = readSessionDraft<T>(client, key)
     if (draft) form.reset(structuredClone(draft))
