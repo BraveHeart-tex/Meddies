@@ -2,8 +2,13 @@
 
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { discardSessionFormDraft, readSessionDraft, writeSessionDraft } from '@/lib/session-drafts'
 import type { DoseOutcomeRecord } from './contract'
+import {
+  discardDoseDrawerDraft,
+  doseTakenDraftKey,
+  readDoseDrawerDraft,
+  writeDoseDrawerDraft,
+} from './dose-drawer-draft'
 
 type Outcome = DoseOutcomeRecord['outcome']
 
@@ -14,18 +19,16 @@ type Outcome = DoseOutcomeRecord['outcome']
  */
 export function useDoseDrawerDraft(doseId: string) {
   const client = useQueryClient()
-  const drawerKey = `dose-drawer:${doseId}`
-  const takenKey = `dose-taken:${doseId}`
-  const [initial] = useState(() => readSessionDraft<{ editor: Outcome | null }>(client, drawerKey))
+  const takenKey = doseTakenDraftKey(doseId)
+  const [initial] = useState(() => readDoseDrawerDraft(client, doseId))
   return {
     initial,
     takenKey,
     write(editor: Outcome | null) {
-      writeSessionDraft(client, drawerKey, { editor })
+      writeDoseDrawerDraft(client, doseId, editor)
     },
     discard() {
-      discardSessionFormDraft(client, drawerKey)
-      discardSessionFormDraft(client, takenKey)
+      discardDoseDrawerDraft(client, doseId)
     },
   }
 }

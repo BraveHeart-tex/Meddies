@@ -40,7 +40,6 @@ import { ResumeScheduleAction } from './schedule-actions'
 import { endedOn, pausedOn } from './last-day'
 import type { SchedulesRead } from './queries'
 import { useScheduleNow } from './use-schedule-now'
-import { scheduleToday } from './occurrences'
 import { LogDose } from '../unscheduled-doses/log-dose'
 import { isArchived } from '@/features/medicines/contract'
 import { ArchivedMedicationDetail } from '@/features/medicines/archived-medications'
@@ -224,15 +223,10 @@ export function MedicationDetail({
       <LogDose
         medicine={medicine}
         disabled={loading || Boolean(loadError)}
-        doses={
+        schedule={
           !paused && !ended && schedulesRead.snapshot
-            ? scheduleToday(
-                schedulesRead.snapshot.schedules,
-                new Date(liveNow),
-                schedulesRead.snapshot.records,
-                schedulesRead.snapshot.snoozes,
-              ).doses.filter((dose) => dose.medicineId === medicine.id)
-            : []
+            ? { snapshot: schedulesRead.snapshot, now: liveNow }
+            : undefined
         }
         variant={unscheduled ? 'default' : paused ? 'outline' : 'soft'}
       />

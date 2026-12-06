@@ -4,6 +4,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { DoseOccurrence } from '../schedules/contract'
 import { formatTime } from '@/lib/calendar-date'
 
+/** Log a dose's answer to Which dose did you take?: one of today's Scheduled doses, or none. */
+export type LogDoseChoiceValue = { kind: 'scheduled'; doseId: string } | { kind: 'unscheduled' }
+
 /** The dose drawer's outcome-choice pattern, restricted to a Taken dose (#593). */
 export function LogDoseChoice({
   medicineId,
@@ -12,7 +15,7 @@ export function LogDoseChoice({
 }: {
   medicineId: string
   doses: DoseOccurrence[]
-  onChoose: (dose: DoseOccurrence | 'unscheduled') => void
+  onChoose: (choice: LogDoseChoiceValue) => void
 }) {
   const labelId = `log-dose-choice-${medicineId}`
   return (
@@ -29,10 +32,10 @@ export function LogDoseChoice({
         spacing={2.5}
         className="grid w-full grid-cols-1"
         value={[]}
-        onValueChange={(next) => {
-          const chosen = doses.find((dose) => dose.id === next[0])
-          if (chosen) onChoose(chosen)
-          else if (next[0] === 'unscheduled') onChoose('unscheduled')
+        onValueChange={([value]) => {
+          if (value === 'unscheduled') onChoose({ kind: 'unscheduled' })
+          else if (doses.some((dose) => dose.id === value))
+            onChoose({ kind: 'scheduled', doseId: value })
         }}
       >
         {doses.map((dose) => (

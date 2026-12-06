@@ -36,6 +36,11 @@ const TakenForm = takenForm.Deferred
 
 type Outcome = DoseOutcomeRecord['outcome']
 export type DoseDrawerOpener = { open: (outcome: Outcome) => void }
+export type LogDoseEntry = {
+  trigger: RefObject<HTMLButtonElement | null>
+  triggerId: string
+  onClose: () => void
+}
 
 export function DoseActions({
   dose,
@@ -54,8 +59,11 @@ export function DoseActions({
   opener?: Ref<DoseDrawerOpener>
   todayDate?: string
   describedBy?: string
-  /** Medication detail's Taken-only entry after choosing a scheduled dose (#593). */
-  logFrom?: { trigger: RefObject<HTMLButtonElement | null>; onClose: () => void }
+  /**
+   * Log a dose's entry after choosing a scheduled dose (#593): no trigger of its own, Taken only.
+   * The caller writes the Taken drawer draft first, so the drawer opens on the Taken form.
+   */
+  logFrom?: LogDoseEntry
 }) {
   const medicine = medicineForDose(
     currentMedicine,
@@ -64,20 +72,19 @@ export function DoseActions({
   const clock = useSchedulingClock()
   // Unsaved drawer details survive navigation for the session (#127).
   const draft = useDoseDrawerDraft(dose.id)
-  const [editor, setEditor] = useState<Outcome | null>(
-    logFrom ? 'Taken' : (draft.initial?.editor ?? null),
-  )
+  const [editor, setEditor] = useState<Outcome | null>(draft.initial?.editor ?? null)
   const [correcting, setCorrecting] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(!!logFrom || draft.initial !== undefined)
+  const [drawerOpen, setDrawerOpen] = useState(draft.initial !== undefined)
   const rowTrigger = useRef<HTMLButtonElement>(null)
+  // Where focus goes once the drawer is done: Log a dose's button, else this dose's own trigger.
+  const homeTrigger = logFrom?.trigger ?? rowTrigger
+  const skippable = !logFrom
   const returnFocus = useRef<HTMLElement | null>(logFrom?.trigger.current ?? null)
   const title = useRef<HTMLHeadingElement>(null)
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const takenAtRow = useRef<HTMLButtonElement>(null)
   const focusTakenAtOnOpen = useRef(false)
-  const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(
-    !!logFrom || !!draft.initial?.editor,
-  )
+  const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(!!draft.initial?.editor)
   const [savingOutcome, setSavingOutcome] = useState<Outcome>('Taken')
   takenForm.usePreload()
   const {
@@ -125,7 +132,7 @@ export function DoseActions({
       setDrawerOpen(false)
       setOpenedWithoutOutcome(false)
       // Up next's button now shows the following dose, so the close must not return to it.
-      returnFocus.current = logFrom?.trigger.current ?? rowTrigger.current
+      returnFocus.current = homeTrigger.current
       requestAnimationFrame(() => returnFocus.current?.focus())
       logFrom?.onClose()
     },
@@ -237,7 +244,7 @@ export function DoseActions({
     (editor !== null ? (
       <>
         <div ref={setActionsSlot} className="contents" />
-        {!recorded && !logFrom && (
+        {!recorded && skippable && (
           <Button
             type="button"
             variant="ghost"
@@ -316,7 +323,7 @@ export function DoseActions({
       <DoseDrawer
         open={drawerOpen}
         saving={saving || snoozeSaving}
-        triggerId={logFrom ? `log-dose-${medicine.id}` : `dose-actions-${dose.id}`}
+        triggerId={logFrom?.triggerId ?? `dose-actions-${dose.id}`}
         type={medicine.unit}
         title={medicine.label}
         description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
@@ -330,10 +337,10 @@ export function DoseActions({
           )
         }
         initialFocus={() => (focusTakenAtOnOpen.current ? takenAtRow.current : null)}
-        finalFocus={logFrom?.trigger ?? returnFocus}
+        finalFocus={returnFocus}
         onClose={() => {
           // Doses due together replace Up next's buttons while a drawer opened from one is up.
-          if (!returnFocus.current?.isConnected) returnFocus.current = rowTrigger.current
+          if (!returnFocus.current?.isConnected) returnFocus.current = homeTrigger.current
           draft.discard()
           setDrawerOpen(false)
           setEditor(null)
@@ -399,7 +406,7 @@ export function DoseActions({
             onSubmit={(details, form) => save({ outcome: 'Taken', ...details }, form)}
           />
         )}
-        {!logFrom && (!recorded || correcting || editor === 'Skipped') && (
+        {skippable && (!recorded || correcting || editor === 'Skipped') && (
           <SkippedForm
             medicine={medicine}
             open={editor === 'Skipped'}
