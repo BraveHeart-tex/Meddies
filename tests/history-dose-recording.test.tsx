@@ -35,7 +35,9 @@ const recordFromHistory = async (
     await screen.findByRole('button', { name: outcome === 'Taken' ? 'I took it' : 'I skipped it' }),
   )
   await user.click(
-    screen.getByRole('button', { name: outcome === 'Taken' ? 'Save as taken' : 'Save as skipped' }),
+    await screen.findByRole('button', {
+      name: outcome === 'Taken' ? 'Save as taken' : 'Save as skipped',
+    }),
   )
 }
 
