@@ -10,6 +10,7 @@ import { TypeTile } from '@/features/medicines/type-tile'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { quantityLabel } from '@/lib/quantity-policy'
 import { cn } from '@/lib/utils'
+import { DoseFacts } from './dose-facts'
 import { istanbulDate, type DoseOccurrence } from './contract'
 import { DoseActions, type DoseDrawerOpener } from './dose-actions'
 import { doseSaveKey } from './dose-saves'
@@ -18,7 +19,7 @@ import { UpNextHeader } from './next-dose'
 import { useDoseSaves } from './use-dose-outcome-mutation'
 
 export const todayRowClassName = cn(
-  'grid grid-cols-[2.875rem_minmax(0,1fr)_auto] max-[360px]:grid-cols-[2.875rem_minmax(0,1fr)] [&_[data-slot=alert]]:col-span-full',
+  'grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-2.5 px-3.5 py-2.5 max-[360px]:grid-cols-[2.75rem_minmax(0,1fr)] [&_[data-slot=alert]]:col-span-full',
   rowPressClassName,
 )
 
@@ -73,13 +74,6 @@ export function TodayDoseRow({
   const medicine = currentMedicine && medicineForDose(currentMedicine, done ? dose.record : {})
   const name = medicine?.label ?? 'Medication'
   const unit = medicine?.unit ?? 'tablet'
-  const attempt = saves.retryDetails(doseSaveKey(dose))
-  /** F6: what an unconfirmed attempt tried to save. */
-  const retryNote =
-    attempt &&
-    (attempt.takenAt
-      ? `Taken at ${formatTime(attempt.takenAt)}, ${quantityLabel(attempt.quantity, currentMedicine?.unit ?? 'tablet')} · might not have saved · open to try again`
-      : 'Skipped · might not have saved · open to try again')
   // Yesterday's unresolved doses show their short day (#275).
   const dueDate = istanbulDate(new Date(dose.dueAt))
   const dueDay = dueDate === date ? '' : formatShortDay(dueDate, date)
@@ -89,12 +83,21 @@ export function TodayDoseRow({
       : dose.status === 'Skipped'
         ? dose.record.recordedAt
         : ''
+  // The card's other day: when it was taken or skipped, else when it was due (644·C1, C2).
+  const otherDay = recordedAt
+    ? istanbulDate(new Date(recordedAt)) === date
+      ? ''
+      : formatShortDay(recordedAt, date)
+    : dueDay
+  // A changed amount replaces the planned one (644·C2).
+  const changed = dose.status === 'Taken' && dose.record.quantity !== dose.quantity
+  const amount = quantityLabel(changed ? dose.record.quantity : dose.quantity, unit)
+  // A saving card has the plain border; one that might not have saved keeps attention (644·C5).
+  const attention =
+    (dose.status === 'Not logged' || dose.status === 'Due now') && (!pending || pending.unconfirmed)
   const badge = (
     <DoseStatusBadge
-      className={cn(
-        'max-w-full whitespace-normal',
-        upNext ? 'mt-1 self-start' : 'max-[360px]:col-start-2 max-[360px]:justify-self-start',
-      )}
+      className={cn('max-w-full whitespace-normal', upNext && 'mt-1 self-start')}
       id={`dose-status-${dose.id}`}
       pending={pending}
       status={dose.status}
@@ -104,13 +107,7 @@ export function TodayDoseRow({
   return (
     <li data-dose-id={dose.id} className={upNext ? cn(cardSlice, '-mt-2.5 px-3') : undefined}>
       <Item
-        variant={
-          upNext
-            ? 'default'
-            : dose.status === 'Not logged' || dose.status === 'Due now'
-              ? 'attention'
-              : 'card'
-        }
+        variant={upNext ? 'default' : attention ? 'attention' : 'card'}
         className={
           upNext
             ? 'min-h-14 gap-x-3 gap-y-0 rounded-xl border-0 px-2 py-1 has-[[data-pressing]]:bg-accent-pressed has-[[data-pressing]]:delay-80'
@@ -122,12 +119,12 @@ export function TodayDoseRow({
         ) : (
           <span
             aria-hidden="true"
-            className={cn('w-11.5 shrink-0 font-extrabold', done && 'text-muted-foreground')}
+            className={cn('font-extrabold', done && 'text-muted-foreground')}
           >
             <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
           </span>
         )}
-        <ItemContent className={cn('min-w-0', upNext ? 'gap-0.5' : 'gap-0.75')}>
+        <ItemContent className="min-w-0 gap-0.5">
           <ItemTitle className={cn(upNext && 'text-body-lg')}>
             <h4 id={`dose-${dose.id}`} tabIndex={-1} className="outline-none">
               <span className="sr-only">
@@ -137,26 +134,28 @@ export function TodayDoseRow({
               {name}
             </h4>
           </ItemTitle>
-          <ItemDescription className={cn(upNext && 'text-secondary-foreground')}>
-            {[!upNext && dueDay, medicine?.strength, quantityLabel(dose.quantity, unit)]
-              .filter(Boolean)
-              .join(' · ')}
-            {dose.status === 'Taken' &&
-              dose.record.quantity !== dose.quantity &&
-              ` · took ${quantityLabel(dose.record.quantity, unit)}`}
-            {recordedAt &&
-              istanbulDate(new Date(recordedAt)) !== date &&
-              ` · ${dose.status === 'Taken' ? 'taken' : 'skipped'} on ${formatShortDay(recordedAt, date)}`}
-            {retryNote && <span className="block font-bold text-foreground">{retryNote}</span>}
-          </ItemDescription>
+          {upNext ? (
+            <ItemDescription className="text-secondary-foreground">
+              {[medicine?.strength, amount].filter(Boolean).join(' · ')}
+            </ItemDescription>
+          ) : (
+            <DoseFacts strength={medicine?.strength} amount={amount} changed={changed} />
+          )}
           {/* The card's header already says the status; a save says its own (592·A1). */}
           {upNext && pending && badge}
         </ItemContent>
-        {upNext
-          ? medicine && (
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-accent-foreground" />
-            )
-          : badge}
+        {upNext ? (
+          medicine && (
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-accent-foreground" />
+          )
+        ) : (
+          <div className="flex flex-col items-end gap-1 max-[360px]:col-start-2 max-[360px]:items-start">
+            {badge}
+            {otherDay && (
+              <span className="px-2.5 text-label text-muted-foreground">{otherDay}</span>
+            )}
+          </div>
+        )}
         {medicine && (
           <DoseActions
             dose={dose}

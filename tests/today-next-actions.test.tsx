@@ -258,7 +258,8 @@ describe('next actions', () => {
           .map((item) => item.textContent),
       ).toEqual(['To log · 1', 'Later today · 1'])
       expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-        /^23:30.*Morning Tablet.*Fri 13 Nov · 1 tablet/,
+        // The short day sits under the badge, not in the dosage line (644·C1).
+        /^23:30.*Morning Tablet1 tabletNot loggedFri 13 NovRecord dose/,
       )
     })
 

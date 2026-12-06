@@ -141,12 +141,12 @@ describe('recording a dose', () => {
       expect(screen.getByRole('heading', { name: 'Logged · 1', hidden: true })).toBeInTheDocument()
       current = newer
       fireEvent(window, new Event('focus'))
-      await waitFor(() => expect(row).toHaveTextContent('took 2 tablets'))
+      await waitFor(() => expect(row).toHaveTextContent('2 tablets'))
       expect(row).toHaveTextContent('Saving · Skipped')
       release()
       await waitFor(() => expect(row).not.toHaveTextContent('Saving · Skipped'))
       expect(row).toHaveTextContent('Taken')
-      expect(row).toHaveTextContent('took 2 tablets')
+      expect(row).toHaveTextContent('2 tablets')
       if (status === 200) {
         expect(
           await screen.findByText(
@@ -264,7 +264,7 @@ describe('recording a dose', () => {
       actionId: '00000000-0000-4000-8000-000000000099',
     }
     fireEvent(window, new Event('focus'))
-    await waitFor(() => expect(list).toHaveTextContent('took 2 tablets'))
+    await waitFor(() => expect(list).toHaveTextContent('2 tablets'))
     await user.click(screen.getByRole('button', { name: 'Try saving as skipped again' }))
     expect(
       await screen.findByText('Your earlier save went through. This dose has changed since then.'),
@@ -276,7 +276,7 @@ describe('recording a dose', () => {
       expectedOutcome: 'Taken',
       outcome: 'Skipped',
     })
-    expect(list).toHaveTextContent('took 2 tablets')
+    expect(list).toHaveTextContent('2 tablets')
   })
 
   test('an uncertain correction shows the current intake beside its preserved recovery details', async () => {
@@ -330,7 +330,7 @@ describe('recording a dose', () => {
     ).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: "Check what's saved" }))
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
-    expect(await doses()).toHaveTextContent('took 2 tablets')
+    expect(await doses()).toHaveTextContent('2 tablets')
   })
 
   test('a 409 applies no attempted outcome and offers explicit review after closing', async () => {

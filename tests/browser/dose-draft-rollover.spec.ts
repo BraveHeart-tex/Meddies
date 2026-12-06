@@ -71,7 +71,7 @@ test('an open Taken draft survives the due-time rollover', async ({ page, app },
     await dialog.getByRole('button', { name: 'Save as taken' }).click()
     await expect(instant(row, takenAt)).toBeVisible()
     await expect(status).toHaveAccessibleDescription(/Taken/)
-    await expect(row).toContainText('took 2 tablets')
+    await expect(row).toContainText('2 tablets')
     await expect(dialog).toHaveCount(0)
   })
 })

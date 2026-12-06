@@ -12,6 +12,7 @@ import { TodayPanel } from '../src/features/schedules/today-panel'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { seedUnscheduledDay } from '../src/features/unscheduled-doses/queries'
+import { doseFacts } from './helpers/dose-facts'
 
 // Liquid amounts on Today, History and Medication detail (#265): decimal ml beside
 // the strength, and the Type in lower case on Medication detail. Catches a screen that formats
@@ -83,8 +84,8 @@ const clientAt = (now: string, records: DoseRecord[] = []) =>
 test('Today shows a Liquid dose in ml beside its strength (265·S8)', async () => {
   renderWith(clientAt(EARLY), <TodayPanel initialNow={EARLY} />)
   const list = await screen.findByRole('list', { name: "Today's doses" })
-  expect(within(list).getByText('250 mg/5 ml · 5 ml')).toBeVisible()
-  expect(within(list).getByText('250 mg/5 ml · 2.5 ml')).toBeVisible()
+  expect(doseFacts(list)).toContain('250 mg/5 ml · 5 ml')
+  expect(doseFacts(list)).toContain('250 mg/5 ml · 2.5 ml')
 })
 
 test('History shows a Liquid Taken amount and an Unscheduled dose in decimal ml (265·S9)', () => {
@@ -103,7 +104,7 @@ test('History shows a Liquid Taken amount and an Unscheduled dose in decimal ml 
   )
   const list = screen.getByRole('list', { name: 'Doses for Monday, 9 November' })
   expect(within(list).getByText('250 mg/5 ml · 5 ml · took 4.5 ml')).toBeVisible()
-  expect(within(list).getByText('250 mg/5 ml · 0.5 ml · Not on a schedule')).toBeVisible()
+  expect(doseFacts(list)).toContain('250 mg/5 ml · 0.5 ml')
 })
 
 test('Medication detail names the Type in lower case and lists ml amounts', async () => {

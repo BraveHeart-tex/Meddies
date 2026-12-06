@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
+import { Item, ItemContent, ItemTitle } from '@/components/ui/item'
 import { medicineForDose } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
 import { formatTime } from '@/lib/calendar-date'
@@ -13,6 +13,7 @@ import { saveMessages } from '@/lib/save-messages'
 import { discardSessionFormDraft, readSessionDraft } from '@/lib/session-drafts'
 import type { SaveProblem } from '../schedules/dose-save-state'
 import { DoseDrawer } from '../schedules/dose-drawer'
+import { DoseFacts } from '../schedules/dose-facts'
 import { DoseSaveProblem } from '../schedules/dose-save-problem'
 import { DoseStatusBadge } from '../schedules/dose-status-badge'
 import { localMinute, takenFormDefaults } from '../schedules/taken-time'
@@ -33,9 +34,10 @@ const UnscheduledDoseForm = unscheduledDoseForm.Deferred
 const labels = { save: 'Save changes', retry: 'Try saving changes again' }
 
 /**
- * An Unscheduled dose on Today or History (241·A5, A7): its taken time in the time column,
- * "· Not on a schedule" ending its detail line and a Taken badge. The row opens its drawer to
- * change the intake or remove the dose (241·A8, A9). `heading` matches the screen's outline.
+ * An Unscheduled dose on Today or History (644·C2): a small dash in the time column, its strength
+ * and amount, and "Taken 11:15" in its badge. "Not on a schedule" is only in its accessible names.
+ * The row opens its drawer to change the intake or remove the dose (241·A8, A9). `heading`
+ * matches the screen's outline.
  */
 export function UnscheduledDoseRow({
   dose,
@@ -92,28 +94,29 @@ export function UnscheduledDoseRow({
 
   return (
     <Item render={<li data-dose-id={dose.id} />} variant="card" className={className}>
-      <span aria-hidden="true" className="w-11.5 shrink-0 font-extrabold text-muted-foreground">
-        <time dateTime={dose.takenAt}>{time}</time>
+      <span aria-hidden="true" className="w-11.5 shrink-0">
+        <span className="block h-0.5 w-3 rounded-full bg-input" />
       </span>
-      <ItemContent className="min-w-0 gap-0.75">
+      <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle>
           <Heading id={`dose-${dose.id}`} tabIndex={-1} className="outline-none">
-            <span className="sr-only">{time} · </span>
+            <span className="sr-only">{time} · Not on a schedule · </span>
             {label}
           </Heading>
         </ItemTitle>
-        <ItemDescription>
-          {[medicine?.strength, medicine && quantityLabel(dose.quantity, medicine.unit)]
-            .filter(Boolean)
-            .join(' · ')}
-          {' · Not on a schedule'}
-        </ItemDescription>
+        {medicine && (
+          <DoseFacts
+            strength={medicine.strength}
+            amount={quantityLabel(dose.quantity, medicine.unit)}
+          />
+        )}
       </ItemContent>
       <DoseStatusBadge
         id={statusId}
         className="max-w-full whitespace-normal max-[360px]:col-start-2 max-[360px]:justify-self-start"
         pending={pending}
         status="Taken"
+        time={<time dateTime={dose.takenAt}>{time}</time>}
       />
       {medicine && (
         <>

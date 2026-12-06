@@ -26,6 +26,7 @@ import {
   rows,
   pickTime,
 } from './helpers/unscheduled-doses'
+import { doseFacts } from './helpers/dose-facts'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -43,7 +44,10 @@ test('Today lists an Unscheduled dose in Logged by its taken time, marked and ne
   const shown = await rows()
   expect(shown[0]).toMatch(/^20:00.*Magnesium/)
   expect(shown[1]).toMatch(/^08:00.*Magnesium/)
-  expect(shown[2]).toMatch(/^09:30.*Ibuprofen.*200 mg · 1\u00a0tablet · Not on a schedule.*Taken/)
+  // A dash, not a time, in the time column, and the taken time in the badge (644·C2).
+  expect(shown[2]).toMatch(/^09:30 · Not on a schedule · Ibuprofen200 mg1\u00a0tabletTaken 09:30$/)
+  const card = screen.getByRole('heading', { name: /^09:30 · Not on a schedule · ?Ibuprofen$/ })
+  expect(doseFacts(card.closest('li')!)).toEqual(['200 mg · 1 tablet'])
   expect(screen.getByRole('heading', { name: 'Logged · 2' })).toBeVisible()
   expect(
     screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot=card]'),
@@ -91,7 +95,7 @@ test('History shows Unscheduled doses in time order and counts scheduled doses o
     .map((row) => row.textContent ?? '')
   expect(shown).toHaveLength(4)
   expect(shown.map((row) => row.slice(0, 5))).toEqual(['08:00', '15:10', '20:00', '23:30'])
-  expect(shown[3]).toMatch(/Ibuprofen.*½\u00a0tablet · Not on a schedule/)
+  expect(shown[3]).toMatch(/^23:30 · Not on a schedule · Ibuprofen200 mg½\u00a0tabletTaken 23:30$/)
   expect(screen.getByText('0 of 2 scheduled doses logged')).toBeVisible()
 })
 
@@ -109,7 +113,9 @@ test('a History day with only Unscheduled doses shows no logged count', () => {
       </SchedulingClockProvider>
     </QueryClientProvider>,
   )
-  expect(screen.getByText(/Not on a schedule/)).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: /^23:30 · Not on a schedule · ?Ibuprofen$/ }),
+  ).toBeVisible()
   expect(screen.queryByText(/ of \d+ scheduled doses logged$/)).not.toBeInTheDocument()
 })
 

@@ -141,7 +141,7 @@ test('a scheduled Liquid dose saves as taken and changes in 1 ml steps', async (
   await waitFor(() => expect(writes).toHaveLength(1))
   expect(writes[0]).toMatchObject({ outcome: 'Taken', quantity: 4 })
   const list = await screen.findByRole('list', { name: "Today's doses" })
-  await waitFor(() => expect(list).toHaveTextContent('took 4 ml'))
+  await waitFor(() => expect(list).toHaveTextContent('4 ml'))
 
   await user.click(screen.getByRole('button', { name: /^Review dose for Amoxicillin/ }))
   const review = await screen.findByRole('dialog', { name: 'Amoxicillin' })
