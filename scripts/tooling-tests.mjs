@@ -34,6 +34,7 @@ export const toolingTests = [
   'tests/release.test.ts',
   'tests/simulator-frames.test.ts',
   'tests/start-issue.test.ts',
+  'tests/test-related.test.ts',
   'tests/today-imports.test.ts',
   'tests/verify.test.ts',
   'tests/wait-pr.test.ts',
