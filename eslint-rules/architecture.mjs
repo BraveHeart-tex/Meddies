@@ -10,6 +10,7 @@ const neutral = new Set([
   'src/features/medicines/contract',
   'src/features/medicines/type-correction-contract',
   'src/features/schedules/contract',
+  'src/features/schedules/clear-dose-contract',
   'src/features/unscheduled-doses/contract',
   'src/features/device-registrations/contract',
   'src/features/quiet-hours/contract',

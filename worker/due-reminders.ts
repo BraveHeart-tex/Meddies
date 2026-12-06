@@ -25,8 +25,10 @@
 // also carries the current labels of the Medicines it covers, each once in label order; off, the
 // message has no labels at all, so a generic submission never receives one. A rename or a
 // preference change therefore applies to reminders already recorded but unsent.
-// Suppression is that send-time recheck alone; recording a Dose outcome, a schedule change, a Quiet
-// hours change or a Snooze writes no Original or Follow-up reminder rows, and dropping a reminder
+// Suppression reads the latest outcome, so unsent reminders resume after Clear dose;
+// settled dropped slots stay dropped. Suppression is that send-time recheck alone. Recording a
+// Dose outcome, a schedule change, a Quiet hours change or a Snooze writes no Original or
+// Follow-up reminder rows, and dropping a reminder
 // records no Dose outcome.
 // A Snooze of an Occurrence drops its automatic reminders at send time (#9 D2, D4): the Original
 // reminder, the Follow-up reminder it reserved and any older one, and the remaining Follow-up
@@ -61,6 +63,7 @@
 // calls would exceed the scheduler budget (#461). Provider submission stays outside the
 // transaction, so an interrupted or failed write can still cause a later duplicate.
 // The FCM provider is worker/fcm.ts.
+import { latestOutcome } from './doses/latest-outcome'
 import { and, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { DrizzleD1Database } from 'drizzle-orm/d1'
 import { istanbulDate } from '../src/features/schedules/contract'
@@ -494,10 +497,9 @@ async function deliver(
 
   const stopped = new Set(
     (
-      await db.all<{ scheduleId: string }>(sql`SELECT schedule_id AS scheduleId FROM dose_records
-          WHERE owner_id = ${ownerId} AND due_at = ${dueAt}
-        UNION SELECT schedule_id FROM skipped_dose_records
-          WHERE owner_id = ${ownerId} AND due_at = ${dueAt}`)
+      await db.all<{ scheduleId: string }>(sql`SELECT s.id AS scheduleId FROM daily_schedules s
+          WHERE s.owner_id=${ownerId} AND s.id IN (SELECT value FROM json_each(${JSON.stringify(reminders.map((row) => row.scheduleId))}))
+            AND ${latestOutcome(sql`${ownerId}`, sql`s.id`, sql`${dueAt}`)} IN ('Taken', 'Skipped')`)
     )
       .map((row) => row.scheduleId)
       .concat(

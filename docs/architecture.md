@@ -64,7 +64,8 @@ rows by owner.
   responses and failure mapping. `commands.ts` decodes input into shared typed commands
   after those checks, keeping owner-first validation, defaults and legacy optional dates.
 - `medicines.ts` and `schedules.ts` own feature persistence and snapshot composition.
-  `doses/mutations.ts` owns writes and retry reconciliation, `doses/queries.ts` the read
+  `doses/mutations.ts` owns ordinary dose saves; `doses/corrections.ts` owns correction, Clear dose
+  and re-log revisions and retry reconciliation; `doses/queries.ts` the read
   contracts, `doses/occurrence.ts` owner-scoped occurrence context. `doses/unscheduled.ts` owns
   Unscheduled dose revisions, action retries and History date reads. `doses/history.ts` owns the
   Dose history read.
@@ -188,7 +189,12 @@ rows by owner.
   outcome; identical retries return it and conflicting submissions return 409.
   `PATCH /api/schedules` appends a correction revision, guarded by expected revision and
   outcome, idempotent by action UUID. Originals stay intact; Today and History project the
-  latest revision.
+  latest revision. The `clearDose` Worker command appends a cleared revision with expected
+  outcome, revision and action UUID, returning its immutable `cleared` receipt. Reads omit the
+  cleared outcome; ordinary Taken/Skipped saves append after it with their existing payload
+  retry identity. Stock follows that latest version; unsent reminders and Snoozes recheck it,
+  while dropped slots stay dropped. A cleared occurrence retained only by its recorded outcome
+  under a replaced Schedule version leaves reads and rejects a new save.
 - **Unscheduled doses:** `POST /api/schedules/unscheduled` saves Taken intake with an
   action UUID, medication, intake instant and quantity. `PATCH` names the dose, action UUID
   and expected revision; `removed: false` changes intake and quantity, `removed: true`

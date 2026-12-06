@@ -1,3 +1,4 @@
+import type { ClearDoseInput, ClearedDoseRecord } from './clear-dose-contract'
 import type { DoseSnooze } from '../snoozes/contract'
 import { parseStrengthSnapshot, type StrengthSnapshot } from '../../lib/strength-snapshot'
 import type {
@@ -64,6 +65,7 @@ export type ScheduleEditInput = {
   anchorDate?: string
 }
 export type ScheduleCommand =
+  | { operation: 'clearDose'; ownerId: string; clear: ClearDoseInput }
   | { operation: 'saveUnscheduled'; ownerId: string; dose: UnscheduledDoseInput }
   | { operation: 'changeUnscheduled'; ownerId: string; change: UnscheduledDoseChange }
   | { operation: 'listOutcomes'; ownerId: string; date: string }
@@ -97,6 +99,7 @@ export type SkippedDoseRecord = StrengthSnapshot &
   }
 export type DoseOutcomeRecord = DoseRecord | SkippedDoseRecord
 export type ScheduleResponses = {
+  clearDose: { cleared: ClearedDoseRecord }
   saveUnscheduled: { unscheduledDoses: UnscheduledDose[] }
   changeUnscheduled: { unscheduledDoses: UnscheduledDose[] }
   listOutcomes: {

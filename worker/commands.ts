@@ -1,3 +1,4 @@
+import { parseClearDose } from '../src/features/schedules/clear-dose-contract'
 import {
   parseUnscheduledDose,
   parseUnscheduledDoseChange,
@@ -293,6 +294,11 @@ export function decodeCommand(path: CommandPath, value: unknown): WorkerCommand 
       return {
         path,
         command: { operation: 'recordSkipped', ownerId, record: parseSkippedDose(input.record) },
+      }
+    case 'clearDose':
+      return {
+        path,
+        command: { operation: 'clearDose', ownerId, clear: parseClearDose(input.clear) },
       }
     case 'correctOutcome':
       return {

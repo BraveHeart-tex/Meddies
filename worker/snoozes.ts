@@ -7,7 +7,8 @@
 //   acceptance instant was accepted dropped.
 // - Acceptance follows #9 D3: from the due instant through due +80 minutes inclusive, with a
 //   Device registration, no Taken or Skipped, no pause, no newer Occurrence of the Medicine due, no
-//   pending Snooze and an unused Follow-up reminder. Otherwise the answer names the reason and
+//   pending Snooze and an unused Follow-up reminder. The outcome is the latest revision,
+//   so a cleared dose is eligible again. Otherwise the answer names the reason and
 //   nothing is written.
 // - A Follow-up reminder is used once submitted, dropped, claimed under a live lease, answered
 //   other than transiently, reserved or retired by a Snooze (#9 D2), retired as older at due +80,

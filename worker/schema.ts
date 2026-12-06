@@ -166,8 +166,8 @@ export const doseCorrections = sqliteTable(
     dueAt: text('due_at').notNull(),
     revision: integer('revision').notNull(),
     actionId: text('action_id').notNull(),
-    expectedOutcome: text('expected_outcome', { enum: ['Taken', 'Skipped'] }).notNull(),
-    outcome: text('outcome', { enum: ['Taken', 'Skipped'] }).notNull(),
+    expectedOutcome: text('expected_outcome', { enum: ['Taken', 'Skipped', 'Cleared'] }).notNull(),
+    outcome: text('outcome', { enum: ['Taken', 'Skipped', 'Cleared'] }).notNull(),
     takenAt: text('taken_at'),
     quantity: real('quantity'),
     recordedAt: text('recorded_at').notNull(),
@@ -180,14 +180,14 @@ export const doseCorrections = sqliteTable(
       foreignColumns: [dailySchedules.ownerId, dailySchedules.id],
     }),
     index('dose_corrections_owner_due').on(table.ownerId, table.dueAt),
-    check('dose_corrections_outcome', sql`${table.outcome} IN ('Taken', 'Skipped')`),
+    check('dose_corrections_outcome', sql`${table.outcome} IN ('Taken', 'Skipped', 'Cleared')`),
     check(
       'dose_corrections_expected_outcome',
-      sql`${table.expectedOutcome} IN ('Taken', 'Skipped')`,
+      sql`${table.expectedOutcome} IN ('Taken', 'Skipped', 'Cleared')`,
     ),
     check(
       'dose_corrections_details',
-      sql`(${table.outcome} = 'Taken' AND ${table.takenAt} IS NOT NULL AND ${table.quantity} IS NOT NULL AND ${table.quantity} > 0) OR (${table.outcome} = 'Skipped' AND ${table.takenAt} IS NULL AND ${table.quantity} IS NULL)`,
+      sql`(${table.outcome} = 'Taken' AND ${table.takenAt} IS NOT NULL AND ${table.quantity} IS NOT NULL AND ${table.quantity} > 0) OR (${table.outcome} IN ('Skipped', 'Cleared') AND ${table.takenAt} IS NULL AND ${table.quantity} IS NULL)`,
     ),
   ],
 )

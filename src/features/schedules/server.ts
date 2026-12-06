@@ -1,5 +1,5 @@
+import { parseClearedDoseRecord } from './clear-dose-contract'
 import { parseDoseSnooze, type DoseSnooze } from '../snoozes/contract'
-import { parseStrengthSnapshot } from '../../lib/strength-snapshot'
 import { parseUnscheduledDoseRecord } from '../unscheduled-doses/contract'
 import 'server-only'
 import { readFileSync } from 'node:fs'
@@ -10,7 +10,6 @@ import {
   isInstant,
   isScheduleDate,
   parseDoseOutcomeRecord,
-  parseTakenDose,
   parseSchedule,
   type ScheduleCommand,
   type ScheduleResponse,
@@ -26,12 +25,15 @@ export function schedulingNow(): Date {
 
 export async function send<C extends ScheduleCommand>(command: C): Promise<ScheduleResponse<C>> {
   const data = (await sendStorage('/schedules', command)) as {
+    cleared?: unknown
     schedules?: unknown
     records?: unknown
     snoozes?: unknown
     unscheduledDoses?: unknown
   }
   try {
+    if (command.operation === 'clearDose')
+      return { cleared: parseClearedDoseRecord(data.cleared) } as ScheduleResponse<C>
     if (command.operation === 'saveUnscheduled' || command.operation === 'changeUnscheduled') {
       const doses = data.unscheduledDoses
       if (!Array.isArray(doses)) throw new Error('contract')
@@ -85,16 +87,12 @@ export async function send<C extends ScheduleCommand>(command: C): Promise<Sched
       command.operation !== 'resume'
     ) {
       if (!Array.isArray(data.records)) throw new Error('contract')
-      result.records = data.records.map((value: unknown) =>
-        command.operation === 'recordTaken'
-          ? (() => {
-              const record = parseTakenDose(value, 'read')
-              const input = value as Record<string, unknown>
-              if (input.outcome !== 'Taken') throw new Error('contract')
-              return { ...record, ...parseStrengthSnapshot(input), outcome: 'Taken' as const }
-            })()
-          : parseDoseOutcomeRecord(value),
-      )
+      result.records = data.records.map((value: unknown) => {
+        const record = parseDoseOutcomeRecord(value)
+        if (command.operation === 'recordTaken' && record.outcome !== 'Taken')
+          throw new Error('contract')
+        return record
+      })
     }
     if (command.operation === 'listOutcomes') {
       if (data.snoozes !== undefined) {
