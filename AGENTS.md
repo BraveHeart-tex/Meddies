@@ -1,11 +1,11 @@
 Keep plans extremely concise. Sacrifice grammar for concision.
 Always use normal dashes instead of em dashes.
 
-Done means: the work is on its own branch with a PR to main whose required `Merge check` is
-green on the current head, and whose description declares the issue and carries the
+Done means: the work is on its own branch with a draft PR to main whose required `Merge check`
+is green on the current head, and whose description declares the issue and carries the
 [evidence](docs/verification.md#evidence) for every ticket criterion. Hand off then
-([handoff](docs/verification.md#handoff)); the maintainer reviews and squash-merges, and the
-merge closes the issue ([closing](docs/tickets.md#closing)). Nobody pushes to main. Progress
+([handoff](docs/verification.md#handoff)); the maintainer reviews and marks it ready, Mergify
+squash-merges it, and the merge closes the issue ([closing](docs/tickets.md#closing)). Nobody pushes to main. Progress
 and verification live in GitHub Issues and PRs; repo docs hold product behavior, durable
 rules, setup and architecture.
 

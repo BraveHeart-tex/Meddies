@@ -90,7 +90,7 @@ Write `<n>` for the design ticket's issue number; examples below show `215`.
 
 9. **Open the PR.** With every change made, run `pnpm lab:check`,
    `pnpm typecheck` and changed-file lint. On a branch from current `origin/main`, commit per
-   [docs/commits.md](../../../docs/commits.md), push, and open a PR to main. Per
+   [docs/commits.md](../../../docs/commits.md), push, and open a draft PR to main ([handoff](../../../docs/verification.md#handoff)). Per
    [PR descriptions](../../../docs/commits.md#pr-descriptions), include exactly one
    `Complete Meddies issue: #<n>` line for the design ticket and an `## Evidence` section
    with the head commit, frames, captures and checks that prove each criterion.
@@ -144,7 +144,7 @@ Write `<n>` for the design ticket's issue number; examples below show `215`.
 14. **Hand off the PR.** After steps 10-13 are complete, link the approval comment in the
     PR evidence and follow [handoff](../../../docs/verification.md#handoff). Once
     `Merge check` is green on the head cited in Evidence, send Bora the PR link to review
-    and squash-merge. Closeout ticks the remaining criteria and closes the design ticket
+    and mark ready, which lets Mergify squash-merge it. Closeout ticks the remaining criteria and closes the design ticket
     after the merge ([closing](../../../docs/tickets.md#closing)).
     _Done when_ Bora has the green PR with evidence for every criterion.
 

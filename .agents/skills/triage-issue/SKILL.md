@@ -87,7 +87,7 @@ reparent an issue, or commit docs or open a docs PR, without approval of the exa
    only when useful. Apply approved spec/GLOSSARY.md edits, commit per
    [commits](../../../docs/commits.md) on a branch from `origin/main`, run
    `pnpm format:check`, and open a PR per [handoff](../../../docs/verification.md#handoff)
-   for Bora to merge. Read every GitHub write back (`gh issue view`) and inspect the
+   for Bora to review and mark ready. Read every GitHub write back (`gh issue view`) and inspect the
    resulting docs commit (`git show --stat`).
    Stop and report any mismatch or failure rather than silently changing scope.
    _Done when_ all approved writes match their read-back, or failures are reported.

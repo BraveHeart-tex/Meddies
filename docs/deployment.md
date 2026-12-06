@@ -152,7 +152,11 @@ gh api repos/BraveHeart-tex/Meddies/branches/main/protection \
   --jq '{checks: .required_status_checks, reviews: .required_pull_request_reviews.required_approving_review_count, admins: .enforce_admins.enabled}'
 ```
 
-A new run for the same pull request cancels its in-progress run. Mergify's merge queue
+A new run for the same pull request cancels its in-progress run. Mergify
+([.mergify.yml](../.mergify.yml)) queues every PR to main that is not a draft, lacks the
+`do-not-merge` label and passes main's branch protection, which Mergify injects as queue and
+merge conditions; it squash-merges with GitHub's squash settings. A push, a new draft state or
+the label takes the PR out of the queue, and it rejoins once it qualifies again. The queue
 tests a queued PR through a draft PR it opens on a `mergify/merge-queue/` branch; Verify
 runs on it in full and its `Merge check` decides the queue. `PR metadata` passes that draft
 without validation, because main squash-merges the queued PR, whose own `Merge check`
