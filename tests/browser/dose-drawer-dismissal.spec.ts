@@ -112,7 +112,7 @@ test('swipe, backdrop and Escape discard drafts, and never dismiss while saving'
     release()
     await expect(dialog).toHaveCount(0)
     await expect(status).toHaveAccessibleDescription(/Taken/)
-    await expect(row).toContainText('took 2 tablets')
+    await expect(row).toContainText('2 tablets')
   })
 
   await test.step('Escape dismisses again once the save has finished', async () => {

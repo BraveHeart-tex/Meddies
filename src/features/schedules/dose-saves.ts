@@ -194,7 +194,7 @@ class DoseSaves {
     this.emit()
   }
 
-  /** F6: what an unconfirmed attempt tried to save, for its row. */
+  /** F6: what an unconfirmed attempt tried to save, for its drawer's retry. */
   retryDetails(key: string) {
     const save = this.entries.get(key)
     if (!isUnconfirmed(save) || !save?.attempt) return null

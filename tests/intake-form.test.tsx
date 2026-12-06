@@ -318,7 +318,7 @@ test('a stale correction keeps the server outcome, returns focus and permits cor
   await waitFor(() =>
     expect(screen.queryByRole('dialog', { name: medicine.label })).not.toBeInTheDocument(),
   )
-  expect(await row()).toHaveTextContent('took 3 tablets')
+  expect(await row()).toHaveTextContent('3 tablets')
   expect(await row()).not.toHaveTextContent('Skipped')
   expect(await row()).toHaveTextContent("so your change didn't save")
   await waitFor(() => expect(trigger).toHaveFocus())
@@ -362,7 +362,7 @@ test('editing only the amount preserves the exact recorded instant', async () =>
     // Catches an amount-only change reading as a change of time (#283 F16).
     await screen.findByText('Morning Tablet 09:00 · now 2 tablets'),
   ).toBeVisible()
-  expect(await row()).toHaveTextContent('took 2 tablets')
+  expect(await row()).toHaveTextContent('2 tablets')
   expect(patches).toHaveLength(1)
   expect(patches[0]).toMatchObject({ takenAt: preciseTakenAt, quantity: 2 })
   expect((await row()).querySelector(`time[datetime="${preciseTakenAt}"]`)).toBeVisible()

@@ -147,7 +147,7 @@ test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#
   await waitFor(() => expect(writes).toHaveLength(2))
   expect(writes[1]).toMatchObject({ outcome: 'Taken', quantity: 1, expectedRevision: 0 })
   const list = screen.getByRole('list', { name: "Today's doses" })
-  await waitFor(() => expect(list).toHaveTextContent('took 1 puff'))
+  await waitFor(() => expect(list).toHaveTextContent('1 puff'))
 })
 
 test('an Unscheduled Drops dose at 0 shows "Use 1 drop or more." and blocks saving (#265)', async () => {

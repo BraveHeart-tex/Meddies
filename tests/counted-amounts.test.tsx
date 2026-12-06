@@ -14,6 +14,7 @@ import { scheduleHistoryDay } from '../src/features/schedules/occurrences'
 import { TodayPanel } from '../src/features/schedules/today-panel'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import type { MedicineType } from '../src/lib/quantity-policy'
+import { doseFacts } from './helpers/dose-facts'
 
 // Puff and drop amounts on Today, History and Medication detail (#343, 265·S8, S9): whole
 // amounts worded by the shared quantity policy beside the strength, the Type icon on the Up next
@@ -89,11 +90,11 @@ function typeGlyph(type: MedicineType) {
   return html
 }
 
-test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 1 drop · took 2 drops" (265·S8)', async () => {
+test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 2 drops" taken (265·S8, 644·C2)', async () => {
   renderWith(clientAt(LATER, [dropsTaken]), <TodayPanel initialNow={LATER} />)
   const list = await screen.findByRole('list', { name: "Today's doses" })
-  expect(within(list).getByText('100 mcg per puff · 2 puffs')).toBeVisible()
-  expect(within(list).getByText('0.5% · 1 drop · took 2 drops')).toBeVisible()
+  expect(doseFacts(list)).toContain('100 mcg per puff · 2 puffs')
+  expect(doseFacts(list)).toContain('0.5% · 2 drops (changed)')
   expect(upNextGlyph()).toBe(typeGlyph('inhaler'))
 })
 

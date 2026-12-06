@@ -17,6 +17,7 @@ import {
   client,
   renderToday,
 } from './helpers/today-schedule'
+import { doseFacts } from './helpers/dose-facts'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -41,7 +42,8 @@ describe('wording', () => {
   const failMedicines = () =>
     server.use(http.get('/api/medicines', () => HttpResponse.json({}, { status: 503 })))
 
-  // Catches Today writing raw decimals ('took 1.5 tablets', '0.5 tablets') unlike History (#282).
+  // Catches Today writing raw decimals ('1.5 tablets', '0.5 tablets') unlike History (#282), and a
+  // changed amount shown beside the planned one instead of in its place (644·C2).
   test('dose amounts use the half glyph, like History and the save toast', async () => {
     const schedule: DailySchedule = {
       ...scheduleFor('09:00'),
@@ -72,7 +74,7 @@ describe('wording', () => {
     const rows = within(await doses()).getAllByRole('listitem')
     const taken = rows.find((row) => row.textContent?.startsWith('08:00'))
     const planned = rows.find((row) => row.textContent?.startsWith('09:00'))
-    expect(taken).toHaveTextContent('took 1½ tablets')
+    expect(doseFacts(taken!)).toEqual(['1½ tablets (changed)'])
     expect(planned).toHaveTextContent('½ tablet')
     expect(planned).not.toHaveTextContent('0.5')
     const upNext = screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot="card"]')
