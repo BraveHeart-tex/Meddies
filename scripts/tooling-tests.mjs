@@ -37,5 +37,6 @@ export const toolingTests = [
   'tests/test-related.test.ts',
   'tests/today-imports.test.ts',
   'tests/verify.test.ts',
+  'tests/verify-mode.test.ts',
   'tests/wait-pr.test.ts',
 ]
