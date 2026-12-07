@@ -58,7 +58,7 @@ export function TakenAmountField({
             {saved && (
               <span
                 id={`${id}-quantity-saved`}
-                className="self-end text-label font-semibold text-muted-foreground"
+                className="self-end text-right text-label font-semibold text-muted-foreground"
               >
                 Saved {saved}
               </span>

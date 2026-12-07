@@ -174,7 +174,8 @@ const takenAtCaptures = [
   {
     slug: '515-a3',
     title: 'scheduled shortcut',
-    text: 'Same as scheduled',
+    // A changed time keeps the saved one under it.
+    text: 'Saved 09:10',
     async prepare(_page: Page, review: Locator) {
       await review.getByRole('button', { name: 'At 08:00' }).click()
     },
