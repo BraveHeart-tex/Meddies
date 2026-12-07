@@ -14,49 +14,30 @@ Reminder configuration and confirmed dose history are separate. A notification b
 
 FCM delivery is best effort. Neither #6 nor provider acceptance guarantees that a reminder arrives.
 
-## Required scenarios to investigate
-
-| Scenario                   | Verification focus                                       |
-| -------------------------- | -------------------------------------------------------- |
-| PWA open                   | In-app dose status and reminder UX                       |
-| PWA closed/backgrounded    | Arrival and action behavior on iPhone and Android        |
-| First-time install         | Permission and Home Screen installation requirements     |
-| Push denied or revoked     | Clear guidance and fallback behavior                     |
-| Offline or delayed service | Retries, duplicate prevention and eventual status        |
-| User confirms a dose       | Suppress or reconcile subsequent reminders               |
-| User misses a reminder     | Configurable follow-up behavior; confirm platform limits |
-
-## Non-negotiable design distinction
-
-Separate the **scheduled dose**, **delivery attempt**, **provider acknowledgement**, **device display**, and **actual user confirmation**. Do not represent any upstream delivery event as proof of medication intake.
-
 ## Reminder Policy - Approved Contract
 
-### Scheduled and follow-up dose reminders
+<a id="required-scenarios-to-investigate"></a><a id="non-negotiable-design-distinction"></a><a id="scheduled-and-follow-up-dose-reminders"></a><a id="suppression-quiet-hours-and-expiry"></a><a id="refill-reminders-and-privacy"></a><a id="remaining-delivery-and-integration-decisions"></a>
 
-- A backend scheduler operates without an open PWA and checks roughly once per minute; actual provider/device arrival may be later. Original reminders target the scheduled due instant, even inside enabled quiet hours.
-- Automatic follow-up targets are +40 and +80 minutes from scheduled due time, with **two total slots**. No automatic send after +80 minutes; at the equality boundary the final slot may still submit. Late processing coalesces eligible jobs rather than bursting stale reminders.
-- An online, server-confirmed 40-minute **snooze** reserves an available follow-up slot, never adds a third one. Only an explicitly confirmed snooze may extend normal +80 expiry; the exact slot, coalescing and five-minute submission rules are governed by #9 below.
+The dated rules below are the contract. Each occurrence has one Original reminder ([#30](#30---approved-dose-reminder-rules-november-17-2026))
+and two Follow-up reminders at due +40 and +80 minutes ([#31](#31---approved-follow-up-reminder-rules-november-17-2026));
+a Snooze ([#36](#36---approved-snooze-rules-november-17-2026)) reserves one of those slots and
+never adds a third. Slot reservation, coalescing and expiry endpoints are [#9](#9---approved-snooze-and-delayed-reminder-boundaries-november-3-2026);
+next-occurrence drops are [#34](#34---approved-next-occurrence-rules-november-17-2026); Quiet hours are
+[#35](#35---approved-quiet-hours-rules-november-17-2026); Medication names are [#37](#37---approved-medication-names-rules-november-17-2026);
+Device registrations are [#29](#29---approved-device-registration-rules-november-16-2026). Schedule edit, Last day, stop and
+pause boundaries are [#8 in topic 03](./medication-domain.md#scheduling---approved-contract).
 
-### Suppression, quiet hours and expiry
-
-- Optional quiet hours run 23:00 inclusive to 08:00 exclusive, Europe/Istanbul. Original dose reminders still target their chosen times; follow-ups and snoozes targeted inside quiet hours are **dropped**, not queued for morning. Dropped slots do not replenish.
-- Stop future unsent dose reminders after the server receives Taken/Skipped. Pause and a newer same-medicine occurrence also suppress the older pending sends; the old occurrence remains in history. Reminders may continue while a save is unconfirmed.
-- At 00:00 Europe/Istanbul after a course's inclusive final day, no further occurrence or unsent dose-related reminder (including snoozes) may be sent. Preserve already-due history; see #8 in [03 - Medication & Dose Domain](./medication-domain.md).
-- Submitted notifications cannot be recalled. Provider acceptance is not confirmed user receipt, and neither delivery nor tapping confirms medication ingestion.
-
-### Refill reminders and privacy
-
-- Refill pushes follow the #10 per-medicine low-stock episode budget in topic 03. They are **not stopped by dose pause**; quiet-hour deferral rechecks the current eligible episode at 08:00 or later rather than sending stale work.
-- Use generic lock-screen notification text by default; displaying medicine names (including refill alerts) requires explicit user opt-in.
-- A refill push opens the Medications list. Use the [refill push wording](../copy.md#refill-push-wording) with either Medication names setting.
-- Recheck expiration, cancellation, preferences and eligibility before submission. Record intended sends and delivery attempts separately. Do not claim exactly-once push receipt, silent iOS background execution or Focus bypass.
-
-## Remaining delivery and integration decisions
-
-**Still unverified:** operational monitoring (#61).
-
-The precise copy and device-settings UX remain design work within these rules.
+- Keep the **scheduled dose**, **Delivery attempt**, provider acknowledgement, device display and
+  user confirmation separate. No delivery event is proof of intake.
+- Taken or Skipped received by the server stops that occurrence's unsent dose reminders, and pause
+  suppresses pending ones; the occurrence stays in history. Reminders may continue while a save is
+  unconfirmed.
+- Refill pushes follow the low-stock episode budget of [#10 in topic 03](./medication-domain.md#10---approved-low-stock-transitions-november-3-2026);
+  dose pause does not stop them. A refill push opens the Medications list and uses the
+  [refill push wording](../copy.md#refill-push-wording) with either Medication names setting.
+- Recheck expiry, cancellation, preferences and eligibility before submission, and record intended
+  sends and Delivery attempts separately. Submitted notifications cannot be recalled. Do not claim
+  exactly-once receipt, silent iOS background execution or Focus bypass.
 
 ## #9 - Approved snooze and delayed-reminder boundaries (November 3, 2026)
 
