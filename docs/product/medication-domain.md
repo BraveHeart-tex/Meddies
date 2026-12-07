@@ -387,10 +387,9 @@ See **Low-stock threshold** and **Stock** (GLOSSARY.md). In UI copy it is "Low-s
 - The threshold counts in the Medicine's Quantity unit and follows its step (#46). It must be above
   zero; zero and negative amounts are rejected. There is no medical maximum; it stays within the
   safe bound.
-- Stock is low while the tracked count is below the threshold (#10 D1), including a count below
-  zero after intake past the count. Equality is not low. The notice always follows the current
-  count and threshold, so threshold edits, dose saves, refills and count corrections show or clear
-  it at once (#10 D3, D4).
+- Low and its episodes follow [#10](#10---approved-low-stock-transitions-november-3-2026), including
+  a count below zero after intake past the count. The notice always follows the current count and
+  threshold, so every confirmed change shows or clears it at once.
 - While low, the Stock row on Medication detail and the Medications list row show "Running low:
   fewer than {threshold} left." with a warning icon; the text carries the meaning, not color. While
   more was taken than counted, the low line comes first, then the past-the-count line (#49).
@@ -402,7 +401,7 @@ See **Low-stock threshold** and **Stock** (GLOSSARY.md). In UI copy it is "Low-s
   save, even if its number fits the corrected Quantity unit. The user can set a new alert while
   tracking is on. An Archived medicine keeps its threshold, shows no low notice and has no
   Low-stock alert. Deleting a Medicine deletes its threshold.
-- Low-stock episodes and the refill push belong to #53 and #54. The notice shows only on Medication detail and the Medications list, not on Today.
+- The notice shows only on Medication detail and the Medications list, not on Today.
 - Each threshold save has its own action ID and follows the
   [session contract](./ux-journeys.md#session-contract); a retry applies once.
 
@@ -423,34 +422,20 @@ See **Low-stock threshold** and **Stock** (GLOSSARY.md). In UI copy it is "Low-s
 | Archived         | Archived with 2 left, alert 5                  | No notice and no Low-stock alert          |
 | Retry            | Threshold save retried with the same action ID | One threshold save                        |
 
-## Required product behavior
-
-1. Manual medication creation must work without a barcode catalog.
-2. A recurring schedule populates Today with expected doses.
-3. Taken and skipped are deliberate, distinct outcomes.
-4. History reflects the confirmed outcome of each dose, not just the current schedule.
-5. The product can display Not logged doses and feed reminder/follow-up logic.
-6. Optional per-medicine inventory tracking is part of the approved MVP; it belongs to the user's medication record, not a mutable catalog record.
-
-## Remaining technical and interaction decisions
-
-Still open, as implementation choices: exact schema, APIs, concurrency and locking, migration format and cross-platform accessibility. Raise a missing product rule for approval rather than choosing a default. Reminder slots and snooze: [04 - Notifications & Reminder Delivery](./reminders.md). Session and export/deletion: topic 02.
+<a id="required-product-behavior"></a><a id="remaining-technical-and-interaction-decisions"></a>
 
 ## Scheduling - Approved Contract
 
-The #8 decision table and the acceptance examples below are normative.
+The #8 decision table, the dated rules under it and the acceptance examples are normative.
 
 ### Recurrence and timezone
 
-Daily and selected-weekday schedules use one or more fixed local clock times. Interval recurrence uses an explicit first date/time and repeats by elapsed whole hours, across midnight. All schedules use Europe/Istanbul regardless of device timezone; late logging never re-anchors recurrence.
+Daily and selected-weekday schedules use one or more fixed local clock times. Interval recurrence
+uses an explicit first date/time (the Anchor) and repeats by elapsed whole hours (D1), across
+midnight. All schedules use Europe/Istanbul regardless of device timezone. Logging and corrections
+never re-anchor recurrence or rewrite planned times.
 
-### Occurrence identity and edit cutoff
-
-Schedule versions and stable occurrence identities preserve already-due expectations and history. An online, server-confirmed edit only replaces occurrences strictly after its effective instant; equality belongs to the old schedule. Logging and corrections never rewrite the planned times.
-
-### End dates, pause and resume
-
-An optional Last day includes its final Istanbul calendar day. No new occurrences or unsent dose-related sends remain at 00:00 the following day; historical occurrences and records remain. Paused periods produce no occurrences/backlog; clock schedules resume at the next configured time and interval schedules require an explicit new anchor. Pending sends also obey outcome, quiet-hour and next-occurrence suppression rules from topic 04.
+<a id="occurrence-identity-and-edit-cutoff"></a><a id="end-dates-pause-and-resume"></a>
 
 ### #8 - Approved scheduling boundaries (November 3, 2026)
 
@@ -462,13 +447,14 @@ An optional Last day includes its final Istanbul calendar day. No new occurrence
 | D3  | Let C be the server-confirmed edit effective instant. Preserve old occurrences with due time <= C, including their identity and records. Replace only occurrences due > C; new-version occurrences must also be due > C. Cancel unsent reminders tied to replaced occurrences. Retained occurrences retain existing reminder eligibility. | Equality belongs to the already-due dose, independent of scheduler processing order. No duplicate dose at C.                       |
 | D4  | End date E stops both new occurrences and all unsent dose-related reminders at 00:00 on E + 1 day in Europe/Istanbul. Includes automatic follow-ups and explicit snoozes. Preserve every earlier occurrence and record for logging/correction.                                                                                            | Makes the course end a clear stop boundary; avoids reminders continuing into the next day. No refill-policy change.                |
 
-An occurrence due after C that already has a Taken or Skipped outcome (recorded early on its
-day) is not replaced: it stays with the earlier schedule version, keeping its identity and record,
-alongside the new version's occurrences.
+Schedule versions and stable occurrence identities keep already-due expectations and history. An
+occurrence due after C that already has a Taken or Skipped outcome (recorded early on its day) is
+not replaced: it stays with the earlier schedule version, keeping its identity and record,
+alongside the new version's occurrences. Clearing it removes it ([#594](#594---approved-clear-dose-rules-december-5-2026)).
 
-An edit changing the end date still follows D3: it cannot erase an already-due
-occurrence. D4 suppresses its remaining sends if the new end boundary has passed.
-See [topic 04](./reminders.md#reminder-policy---approved-contract) for notification submission and snooze rules.
+An edit changing the end date still follows D3: it cannot erase an already-due occurrence. D4
+suppresses its remaining sends if the new end boundary has passed. Pending sends also follow
+outcome, quiet-hour and next-occurrence suppression in [topic 04](./reminders.md#reminder-policy---approved-contract).
 
 #### #25 - Approved Last day rules (November 10, 2026)
 
@@ -543,13 +529,11 @@ describe unsent reminders.
 | D5  | Pause affects dose-related reminders only. Stock notices and refill pushes remain active while paused, including initial low counts, corrections and refills. Resume alone never creates a new low episode.                                                                                                                                                                                                                       | Inventory remains useful independently of the dose schedule.                                         |
 | D6  | Each episode has one logical refill push, with no repeated push after submission or ambiguous acceptance. Known failed attempts may retry that same alert. With quiet hours enabled, defer at 23:00 inclusive until 08:00 exclusive Europe/Istanbul. At submission, recheck tracking, saved Stock, current episode, budget and quiet hours. Recovery after 08:00 may submit the still-valid alert; never revive an ended episode. | Preserves one push per episode and overnight deferral without claiming exactly-once device delivery. |
 
-The in-app low notice persists while saved Stock is low even after its push.
-Confirmed Stock and threshold writes persist episode transitions in the same transaction.
-Closing an episode cancels unsent work. Archiving forfeits the current episode's remaining
-push eligibility, and restoring low Stock does not grant it again. Already submitted
-notifications cannot be retracted.
-Thresholds and counts use the supported units, and stock consumption follows the
-contract above. These decisions do not change dose pause, resume or course-end rules.
+The in-app low notice persists while saved Stock is low even after its push. Confirmed Stock and
+threshold writes persist episode transitions in the same transaction, so an identical retry cannot
+consume Stock or move an episode twice. Closing an episode cancels unsent work. Archiving forfeits
+the current episode's remaining push eligibility, and restoring low Stock does not grant it again.
+Already submitted notifications cannot be retracted.
 
 ### Refill push delivery
 

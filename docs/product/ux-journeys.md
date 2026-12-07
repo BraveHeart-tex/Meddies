@@ -16,25 +16,7 @@
 | History / Progress   | Review past dose outcomes without mixing scheduled and completed events         |
 | Settings / Reminders | Configure reminder intensity, notification permissions and fallback preferences |
 
-## Core journey - initial vertical slice
-
-1. Install/open the PWA and add a medication using a manual name.
-2. Define a recurring schedule.
-3. See the resulting dose on Today.
-4. Close the PWA and receive a reminder (once the delivery feasibility spike is validated).
-5. Reopen the app from the reminder and confirm the dose as taken.
-6. See the recorded outcome in history.
-
-Barcode scanning and inventory/refills are later enhancements, not blockers for the initial medication + schedule + confirmation workflow.
-
-## Design constraints
-
-- Never make a decorative UI element ambiguous with a dose action.
-- Preserve a distinction between Scheduled, Taken, Skipped and Not logged.
-- Make notification permission limitations and offline state intelligible rather than silently promising reliability.
-- Avoid reward mechanics that could misrepresent whether medication has actually been taken.
-- Mobile-first, installable iPhone/Android PWA; keep essential interactions accessible.
-- The primary device is the user's iPhone 17 (402×874 CSS px, DPR 3). Usable height is smaller because of Safari toolbars and safe areas, so content must scroll. Visual checks follow [verification](../verification.md#visual-verification).
+<a id="core-journey---initial-vertical-slice"></a><a id="design-constraints"></a>
 
 ## Approved UX and dose-state boundaries
 
@@ -44,7 +26,7 @@ Barcode scanning and inventory/refills are later enhancements, not blockers for 
 - Actual taken time and quantity are user-reported and distinct from planned due time. Provide correction flows without rewriting past scheduled expectations; see [03 - Medication & Dose Domain](./medication-domain.md).
 - Setup and schedule changes require online server confirmation; dose recording and correction follow the [session contract](#session-contract) below. Never announce server success before acknowledgement.
 - History export, selective deletion, account deletion and post-deletion expectations follow #12 below. History deletion must not silently reverse stock consumption.
-- Use accessible semantic controls, non-color status indicators, reassuring copy and explicit privacy/permission limitations. Do not offer clinical advice or guilt-based motivation.
+- Use accessible semantic controls, non-color status indicators, reassuring copy and explicit privacy/permission limitations. No decorative element may read as a dose action. Do not offer clinical advice, reward mechanics or guilt-based motivation. Layout, the iPhone 17 primary device and visual checks follow [DESIGN.md](../../DESIGN.md#dose-status-and-confirmation) and [PRODUCT.md](../../PRODUCT.md#accessibility--inclusion).
 
 <a id="session-contract"></a>
 
