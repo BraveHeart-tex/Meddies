@@ -10,7 +10,7 @@ import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules
 import { TodayPanel } from '../src/features/schedules/today-panel'
 import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
-import { openAmountCorrection } from './helpers/dose-review'
+import { openAmountCorrection, switchToSkipped } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { listedOption } from './helpers/select'
 import { earlierTime, openTakenTimes, pickTakenTime, queryTakenTime } from './helpers/taken-time'
@@ -307,7 +307,7 @@ test('a stale correction keeps the server outcome, returns focus and permits cor
   const { user } = session()
   const trigger = await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ })
   await user.click(trigger)
-  await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
+  await switchToSkipped(user)
   await user.click(screen.getByRole('button', { name: 'I skipped it' }))
   await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
   expect(
@@ -325,7 +325,7 @@ test('a stale correction keeps the server outcome, returns focus and permits cor
   await user.click(screen.getByRole('button', { name: "Check what's saved" }))
   await user.click(trigger)
   expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent('3 tablets')
-  await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
+  await switchToSkipped(user)
   await user.click(screen.getByRole('button', { name: 'I skipped it' }))
   await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
   await waitFor(async () => expect(await row()).toHaveTextContent('Skipped'))
