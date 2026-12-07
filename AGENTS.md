@@ -20,6 +20,7 @@ commits, closing) at the step that runs them.
 
 Docs state current rules. When behavior changes, rewrite the rule in place; history goes in
 commits and issues, and per-feature detail in the owning module's header comment.
+Document the decision, invariant, or recovery step a reader cannot reliably infer from source. Link the executable owner for mechanics, and replace an existing rule in place when it changes.
 
 | Work                                            | Open                                                                                                                                                                                                                                          |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

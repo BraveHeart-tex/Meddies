@@ -147,29 +147,21 @@ node scripts/create-issue.mjs --title "..." --body-file "$body_file" \
   --category enhancement --areas frontend --priority High
 ```
 
-- Category: `bug` or `enhancement`. Areas: `backend`, `frontend` or `backend,frontend`.
-- Non-parent tickets require `--priority Urgent|High|Medium|Low`. A parent ticket uses
-  `--parent-ticket` instead, without Priority. This mode is separate from `--parent <n>`,
-  which attaches the new issue as a native sub-issue.
-- Optional `--blocked-by <n>,<n>` sets native blockers.
-- `--triage-state` accepts a state label from [triage labels](triage-labels.md), defaulting
-  to `needs-triage`. `ready-for-agent` requires `--approved-breakdown`, an explicit
-  assertion that the user approved the breakdown.
+- Flags and their validation live in [scripts/create-issue.mjs](../scripts/create-issue.mjs).
+  `--parent-ticket` creates a parent without Priority; `--parent <n>` and
+  `--blocked-by <n>,<n>` set native sub-issue and blocker relationships.
+- `ready-for-agent` requires `--approved-breakdown`, an explicit assertion that the user
+  approved the breakdown; every other new ticket defaults to `needs-triage`.
 - Before any GitHub write, the command checks a non-parent body against the
-  [template](#template), [criteria](#criteria) and [size](#size) rules, naming each
-  problem. Check a body for `gh issue edit` with `node scripts/ticket-lint.mjs <file>`.
-  Design tickets (title starts `Design:`) follow the design-ticket skill instead.
-- The command reads Status and Priority from the Meddies Project and checks that native
-  relationship targets belong to it. It creates the repository issue, attaches it to the
-  Project if needed, sets Backlog and applicable Priority, then reads back title, exact
-  body, labels, relationships and Project fields.
-  Success prints only compact JSON with the number, URL, Status, applicable Priority,
-  labels and verified relationships.
-- On partial failure, it exits non-zero with the existing issue URL, unfinished steps and
-  diagnostics. Fix the reported cause and rerun the same inputs with `--resume <n>`.
-  Resume configures that issue without creating another; different content or unexpected
-  relationships fail explicitly. If creation itself fails without returning a URL, inspect
-  GitHub for a possibly created issue before retrying; use `--resume <n>` if it exists.
+  [template](#template), [criteria](#criteria) and [size](#size) rules. Check a body for
+  `gh issue edit` with `node scripts/ticket-lint.mjs <file>`. Design tickets (title starts
+  `Design:`) follow the design-ticket skill instead.
+- After creating, the command reads back title, exact body, labels, relationships and
+  Project fields, and prints the verified receipt as compact JSON.
+- On partial failure it exits non-zero with the issue URL and unfinished steps: fix the
+  cause and rerun the same inputs with `--resume <n>`, which configures that issue without
+  creating another. If creation fails without a URL, check GitHub for a created issue
+  before retrying, and resume it if it exists.
 - Add sibling references once numbers exist with a separate body-file edit, then read back
   the final text:
 
@@ -179,9 +171,7 @@ node scripts/create-issue.mjs --title "..." --body-file "$body_file" \
   ```
 
 - Give each ticket one category label, one state label and at least one area label.
-  A ticket that spans both areas gets `backend` and `frontend`. Use `ready-for-agent`
-  only for tickets from a breakdown the user approved. Every other new ticket gets
-  `needs-triage`.
+  A ticket that spans both areas gets `backend` and `frontend`.
 - Set Priority: Urgent for the head of the critical path, High for the rest of it,
   Medium for work that blocks nothing on it, Low for human checks. Leave parents
   without a priority. Blockers decide what is startable; Priority only orders startable
