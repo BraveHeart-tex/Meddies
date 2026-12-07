@@ -44,20 +44,33 @@ jobs:
           node scripts/release-guard.mjs "$GITHUB_SHA" "$current" --early
 
   vitest:
-    name: Vitest
+    # wait-code-checks.mjs requires each shard by this name; change both together.
+    name: Vitest ${{ matrix.shard }}/2
     needs: eligibility
     if: needs.eligibility.outputs.eligible == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dependencies
-      # HTTP integration tests start the production server from this build.
-      - run: pnpm build
+      # HTTP integration tests start the production server from this build. Journeys runs
+      # the explicit app and Worker typecheck, so this build skips its duplicate one.
+      - name: Production build
+        env:
+          CI_SKIP_BUILD_TYPECHECK: '1'
+        run: pnpm build
+      # Worker integration tests run against this bundle, as `pnpm test` builds it locally.
+      - name: Worker build
+        run: pnpm worker:build
       # No project filter: future projects belong to the release gate too.
-      - run: pnpm test
+      - name: Vitest shard
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
 
   journeys:
     name: Journeys

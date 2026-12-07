@@ -84,7 +84,8 @@ const codeRun = {
   status: 'completed',
   conclusion: 'success',
 }
-const codeJobs = ['Release eligibility', 'Vitest', 'Journeys'].map((name) => ({
+const shards = ['Vitest 1/2', 'Vitest 2/2']
+const codeJobs = ['Release eligibility', ...shards, 'Journeys'].map((name) => ({
   name,
   status: 'completed',
   conclusion: 'success',
@@ -172,6 +173,23 @@ test.each(['failure', 'cancelled', 'skipped', null])(
       expect(codeCheckState([codeRun], jobs, expected).result).toBe('failed')
     }
     expect(codeCheckState([codeRun], [], expected).result).toBe('failed')
+  },
+)
+
+// Regression (#730): Vitest runs as two matrix shards, so one shard's success, or a lone
+// job still named `Vitest`, must not stand in for the pair.
+test.each(['missing', 'failure', 'skipped', 'cancelled'])(
+  'an incomplete Vitest shard pair fails the code gate when a shard is %s',
+  (outcome) => {
+    expect(codeCheckState([codeRun], codeJobs, expected).result).toBe('passed')
+    for (const shard of shards) {
+      const jobs = codeJobs.flatMap((job) =>
+        job.name !== shard ? [job] : outcome === 'missing' ? [] : [{ ...job, conclusion: outcome }],
+      )
+      expect(codeCheckState([codeRun], jobs, expected).result).toBe('failed')
+      const renamed = jobs.concat({ name: 'Vitest', status: 'completed', conclusion: 'success' })
+      expect(codeCheckState([codeRun], renamed, expected).result).toBe('failed')
+    }
   },
 )
 
