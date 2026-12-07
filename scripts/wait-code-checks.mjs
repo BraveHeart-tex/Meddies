@@ -6,7 +6,8 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const required = ['Release eligibility', 'Vitest', 'Journeys']
+// Verify's matrix names one Vitest job per shard; both must succeed.
+const required = ['Release eligibility', 'Vitest 1/2', 'Vitest 2/2', 'Journeys']
 const gh = fileURLToPath(new URL('./gh.sh', import.meta.url))
 
 export function codeCheckState(runs, jobs, { head, branch, repository }) {
@@ -57,7 +58,7 @@ async function waitForCode() {
     const expected = { head, branch, repository }
     let state = codeCheckState(runs, undefined, expected)
     if (state.run?.status === 'completed' && state.run.conclusion === 'success') {
-      // Verify has only three jobs. Request 100 so future jobs do not truncate the proof.
+      // Verify has only four jobs. Request 100 so future jobs do not truncate the proof.
       const { jobs } = api(`repos/${repo}/actions/runs/${state.run.id}/jobs?per_page=100`)
       state = codeCheckState(runs, jobs, expected)
     }

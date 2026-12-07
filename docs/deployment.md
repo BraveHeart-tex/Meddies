@@ -128,21 +128,24 @@ integration not yet configured is not production alert evidence.
 `.github/workflows/verify.yml` runs on pull requests and is called by Release before
 production mutations, using `.node-version`, `packageManager` and a frozen install. It has
 read-only repository access and no production environment or secrets. One eligibility job
-checks current main before two parallel jobs start: `Vitest` builds Next.js and runs
-`pnpm test` (Worker build and every Vitest project); `Journeys` runs lint, format check,
-typecheck, production build, Worker build and every non-`@visual` journey. Both must pass
-before Release can mutate production. `scripts/verify.mjs` remains the local and
-manual-recovery path. The Journeys production build sets `CI_SKIP_BUILD_TYPECHECK=1`
-after the explicit typecheck;
-Vercel and local journey builds keep the check. ESLint and Prettier caches stay local in
-`.cache`.
+checks current main before parallel jobs start: two shards, `Vitest 1/2` and
+`Vitest 2/2`, each build Next.js and the Worker on their own runner, then run
+`vitest run --shard=<n>/2` with no project filter, so together they cover every Vitest
+project, future ones included; `Journeys` runs lint, format check, typecheck, production
+build, Worker build and every non-`@visual` journey. All must pass before Release can
+mutate production. `pnpm test` stays the local full-suite command, and
+`scripts/verify.mjs` the local and manual-recovery path. Every Verify production build sets
+`CI_SKIP_BUILD_TYPECHECK=1` on its build step only, since Journeys' explicit `pnpm typecheck`
+gates the app and Worker in the same run; Vercel and local builds keep the check. ESLint and
+Prettier caches stay local in `.cache`.
 
 On pull requests, `.github/workflows/pr-metadata.yml` validates the title and description
 ([PR descriptions](commits.md#pr-descriptions)). Title/body edits rerun only this lightweight
 workflow, in a separate concurrency group; they never rerun or cancel code verification.
 Its `Merge check` requires successful metadata (`scripts/merge-check.mjs`) and waits for
 Verify's latest run on the exact head SHA, branch and repository (`scripts/wait-code-checks.mjs`).
-All three code jobs must succeed: missing, failed, skipped or cancelled jobs turn it red.
+All four code jobs, both Vitest shards included, must succeed: missing, failed, skipped or
+cancelled jobs turn it red.
 GitHub counts a skipped required check as passing, so the aggregate always runs. It is
 main's only required status check, from the GitHub Actions app. Main's branch protection also
 requires a PR with zero approvals, a head up to date with main, linear history and enforcement

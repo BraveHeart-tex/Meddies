@@ -117,18 +117,64 @@ test.each<[string, boolean]>([
   expect(guard()).toBe(nonRuntime ? 0 : 1)
 })
 
-test('Verify gates parallel Vitest and journeys behind one eligibility check', () => {
+const verifyJob = (workflow: string, job: string) =>
+  workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [\w-]+:\n/)[0] ?? ''
+// A job's steps as the runner sees them, with matrix values substituted.
+const steps = (block: string, matrix: Record<string, string> = {}) =>
+  block
+    .replace(/\$\{\{ matrix\.(\w+) \}\}/g, (_, key: string) => matrix[key]!)
+    .replace(/\n *#.*/g, '')
+    .split('\n      - ')
+    .slice(1)
+
+test('Verify gates parallel Vitest shards and journeys behind one eligibility check', () => {
   const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
   expect(workflow).toContain('value: ${{ jobs.eligibility.outputs.eligible }}')
   expect(workflow.match(/node scripts\/release-guard.mjs/g)).toHaveLength(1)
   for (const job of ['vitest', 'journeys']) {
-    const block = workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  \w+:\n/)[0]
+    const block = verifyJob(workflow, job)
     expect(block).toContain('needs: eligibility')
     expect(block).toContain("if: needs.eligibility.outputs.eligible == 'true'")
     expect(block).toContain('run: pnpm build')
-    expect(block).toContain(job === 'vitest' ? 'run: pnpm test' : 'run: pnpm test:browser')
   }
+  expect(verifyJob(workflow, 'journeys')).toContain('run: pnpm test:browser')
+  const vitest = verifyJob(workflow, 'vitest')
+  expect(vitest.match(/shard: \[(.+)\]/)![1]).toBe('1, 2')
+  // Each shard's runner builds Next.js and the Worker before its unfiltered Vitest slice.
+  for (const shard of ['1', '2']) {
+    const run = steps(vitest, { shard })
+    const at = (command: string) => run.findIndex((step) => step.includes(`run: ${command}`))
+    const slice = at(`pnpm exec vitest run --shard=${shard}/2`)
+    expect(slice).toBe(run.length - 1)
+    expect(run[slice]).not.toContain('--project')
+    for (const prerequisite of ['pnpm build', 'pnpm worker:build']) {
+      expect(at(prerequisite)).toBeGreaterThan(-1)
+      expect(at(prerequisite)).toBeLessThan(slice)
+    }
+  }
+  // scripts/wait-code-checks.mjs requires `Vitest 1/2` and `Vitest 2/2` by these names.
+  expect(vitest).toContain('name: Vitest ${{ matrix.shard }}/2')
   const release = readFileSync(resolve('.github/workflows/release.yml'), 'utf8')
   expect(release).toContain('needs: verify')
   expect(release).toContain("if: needs.verify.outputs.eligible == 'true'")
+})
+
+// Shards skip only the build's duplicate typecheck; Journeys keeps the explicit app and
+// Worker gate (`pnpm typecheck`) before its own build in the same Verify run.
+test('Verify skips build typechecking only in build steps after a mandatory typecheck', () => {
+  const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
+  expect(workflow.match(/CI_SKIP_BUILD_TYPECHECK/g)).toHaveLength(2)
+  for (const job of ['vitest', 'journeys']) {
+    const block = verifyJob(workflow, job)
+    const [header] = block.split('\n    steps:\n')
+    expect(header).not.toContain('CI_SKIP_BUILD_TYPECHECK')
+    const skipping = steps(block).filter((step) => step.includes('CI_SKIP_BUILD_TYPECHECK'))
+    expect(skipping).toHaveLength(1)
+    expect(skipping[0]).toMatch(/CI_SKIP_BUILD_TYPECHECK: '1'[\s\S]*\n {8}run: pnpm build$/)
+  }
+  const journeys = steps(verifyJob(workflow, 'journeys'))
+  const typecheck = journeys.indexOf('run: pnpm typecheck')
+  expect(typecheck).toBeGreaterThan(-1)
+  expect(typecheck).toBeLessThan(journeys.findIndex((step) => step.endsWith('run: pnpm build')))
+  expect(verifyJob(workflow, 'journeys')).not.toContain('continue-on-error')
 })
