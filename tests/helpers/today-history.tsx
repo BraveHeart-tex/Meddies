@@ -18,6 +18,7 @@ import { TodayPanel } from '../../src/features/schedules/today-panel'
 import { SchedulingClockProvider } from '../../src/features/schedules/scheduling-clock'
 import { TodayHeader } from '../../src/features/schedules/today-header'
 import { createQueryClient } from '../../src/lib/session-query-client'
+import { switchToSkipped } from './dose-review'
 import { server } from './msw-server'
 import { formatLongDay } from '../../src/lib/calendar-date'
 
@@ -201,7 +202,7 @@ export const historyRow = async (date: string) =>
 
 export async function correctToSkipped(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ }))
-  await user.click(await screen.findByRole('button', { name: /^I skipped it instead, / }))
+  await switchToSkipped(user)
   await user.click(screen.getByRole('button', { name: 'I skipped it' }))
   await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
 }

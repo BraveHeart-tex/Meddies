@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { focusWindow } from './actions'
+import { switchToSkipped } from './dose-review'
 import { expect, test, type App } from './fixtures'
 import { doseTrigger, drawer, historyRow } from './locators'
 import { addDays, insertScheduledMedicine, insertTakenRecord } from './seed'
@@ -42,7 +43,7 @@ async function startCorrection(page: Page) {
   const dialog = drawer(page)
   await page.goto(historyPath)
   await doseTrigger(historyRow(page, date, dueAt), medicine).click()
-  await dialog.getByRole('button', { name: /^I skipped it instead, / }).click()
+  await switchToSkipped(dialog)
   await dialog.getByRole('button', { name: 'I skipped it' }).click()
   const save = dialog.getByRole('button', { name: 'Save as skipped' })
   await expect(save).toBeEnabled()

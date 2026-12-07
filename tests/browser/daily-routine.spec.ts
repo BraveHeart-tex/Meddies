@@ -12,7 +12,7 @@ import {
   intakeTime,
   toastMessage,
 } from './locators'
-import { openTimeCorrection } from './dose-review'
+import { openTimeCorrection, switchToSkipped } from './dose-review'
 import { datePicker, expectTime, pickTime } from './pickers'
 import { addDays, insertScheduledMedicine, insertTakenRecord } from './seed'
 import { firstTimeControl } from './taken-at'
@@ -226,7 +226,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
 
   await test.step('correct an outcome and return focus to its row', async () => {
     await doseTrigger(pastOmega, omega).click()
-    await dialog.getByRole('button', { name: `I skipped it instead, ${omega} at 14:00` }).click()
+    await switchToSkipped(dialog)
     await expect(dialog.getByRole('button', { name: 'I took it' })).toBeDisabled()
     await dialog.getByRole('button', { name: 'I skipped it' }).click()
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()

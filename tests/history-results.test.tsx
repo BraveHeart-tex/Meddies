@@ -11,6 +11,7 @@ import { HistoryResults } from '../src/features/schedules/history-results'
 import { scheduleKeys } from '../src/features/schedules/queries'
 import { SchedulingClockProvider } from '../src/features/schedules/scheduling-clock'
 import { createQueryClient } from '../src/lib/session-query-client'
+import { switchToSkipped } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { formatLongDay } from '../src/lib/calendar-date'
 
@@ -222,7 +223,7 @@ test('a past-date History correction reconciles its own date, not Today or other
   await doseList('2026-11-04')
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: /^Review dose for Melatonin/ }))
-  await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
+  await switchToSkipped(user)
   await user.click(screen.getByRole('button', { name: 'I skipped it' }))
   await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
   await waitFor(() => expect(reads).toEqual(['2026-11-04']))
