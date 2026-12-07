@@ -20,7 +20,7 @@ Work **lean** throughout:
 - Use 1–3 targeted reads (~200 lines max each) per exec call; keep total output below
   8k tokens to prevent truncation.
 - Scope large diffs by file or hunk so each read stays bounded.
-- Retain each test/visual attempt in a unique log: `mktemp /tmp/meddies-issue-<n>/check.XXXXXX.log`
+- Retain each test/visual attempt in a unique log: `mktemp /tmp/meddies-issue-<n>/check-XXXXXX` (X's last: macOS `mktemp` only fills trailing X's)
   (use a capture attempt directory too). Read failures and the final summary; never overwrite logs.
 - Run the smallest relevant check while iterating.
 - Preflight environment requirements once before implementation when the issue needs
