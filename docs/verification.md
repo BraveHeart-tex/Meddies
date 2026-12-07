@@ -13,54 +13,22 @@ run the targeted checks and the issue's own proof (validation order below).
 pnpm verify:local
 ```
 
-The full local runner, for recovery and for reproducing a Verify failure. It runs lint,
-format check and typecheck in parallel, then, in order, the unit and component
-tests plus every tooling suite, the build and the integration tests: run alongside, the build
-and integration starve the component tests of CPU. A static-check failure stops before the
-second stage; second-stage checks all run and report even when an earlier one fails, except
-that a failed build skips integration. Locally, a warning names dev-stack tests skipped because fixed ports were busy.
-In CI, each dev-stack case fails if its required fixed ports cannot be bound, so a passing
-run proves the lifecycle and cleanup checks executed.
-It runs alongside `pnpm dev`. Its typecheck and build stages fail fast while a dev-mode journey,
-`pnpm lab:capture` or another build holds the
-[generated Next.js files lock](../tests/browser/README.md#running).
-
-Each stage prints `START <stage>` immediately before its action, then `PASS` or `FAIL`
-with its elapsed seconds and diagnostic-log path. Static starts may overlap; later stages
-start after the preceding stage completes. The final summary keeps each result and elapsed
-time. Verbose child stdout and stderr go to one log per stage in the reported temporary
-`meddies-verify-logs-*` directory instead of flooding the console. Logs remain after both
-success and failure, including build-reuse messages; remove the directory when diagnostics
-are no longer needed (the operating system may also clean temporary files).
-
-Observable child termination names the signal and stage, keeps available diagnostics and
-fails that stage. Handled runner `SIGINT` and `SIGTERM` name every active interrupted stage,
-forward the signal to active child process groups on POSIX (direct children on Windows),
-stop launching stages and print a failing summary. Their exit codes are 130 and 143;
-ordinary success/failure remains 0/1. A missing test JSON report cannot mask the original
-child failure. Uncatchable signals such as `SIGKILL` cannot produce a final report; only
-output already written to diagnostic logs can survive. These messages report observed
-signals, not why they were sent.
-
-The `tooling` Vitest project (scripts, workflows and the journey harness, listed in
-`scripts/tooling-tests.mjs`) runs in every local verification, independent of changed paths
-or Git availability. No tooling checks are CI-only or change-selected. The runner prints this
-policy, reports the combined test stage and names it as skipped if static checks fail or the
-runner is interrupted before tests start. The dev-stack port warning above identifies any skipped cases within a
-completed test stage. CI runs every Vitest project, `tooling` included, in parallel with
-journeys before Release ([Verify workflow](deployment.md#verify-workflow)).
+The full local runner ([scripts/verify.mjs](../scripts/verify.mjs)), for recovery and for
+reproducing a Verify failure. It runs static checks, then every Vitest project (`tooling`
+included, never change-selected), the build and the integration tests, keeping one
+diagnostic log per stage. Locally, a warning names dev-stack tests skipped because their
+fixed ports were busy; in CI those cases fail instead. It runs alongside `pnpm dev`, but its
+typecheck and build fail fast while a dev-mode journey, `pnpm lab:capture` or another build
+holds the [generated Next.js files lock](../tests/browser/README.md#running).
 
 Locally, a change touching only `docs/**` and Markdown runs `pnpm format:check` instead of
 targeted tests. Its PR runs Verify in Markdown mode when every file is on the Markdown
 allowlist, and in full otherwise; Release skips the same paths.
 
-Formatting is written, not reported, wherever it can be. The agent hook
-(`scripts/agent-format-hook.mjs`, wired in `.claude/settings.json` and `.codex/hooks.json`)
-formats each file an editor tool writes. A local `pnpm verify:local` runs Prettier on
-uncommitted files before its format check, covering shell edits; CI only checks.
-
-The verify and journey wrappers reuse a build only when its inputs are unchanged and their
-success marker exists, so a hand-run `pnpm build` is always rebuilt.
+Formatting is written, not reported, wherever it can be: the agent hook
+(`scripts/agent-format-hook.mjs`) formats each file an editor tool writes, and
+`pnpm verify:local` runs Prettier on uncommitted files before its format check. CI only
+checks.
 
 Validation runs in this order:
 
@@ -237,27 +205,11 @@ pnpm sim:check serve               # only serve, until Ctrl-C
 ```
 
 Each step builds when stale, serves the production build on `http://localhost:4310`
-(`--port`) against an empty journey Worker, and stops it when done. Conditions no config
-file shows:
-
-- **Session:** a local proxy adds the synthetic journey session cookie to every request,
-  and `next start` gets the journey Auth.js values: `.env.local` lets only the maintainer's
-  email sign in, and the Home Screen app keeps its own cookies.
-- **Worker:** the empty local D1 shows Today's empty state; without a Worker, Today is
-  unavailable.
-- **Home Screen:** `install` writes the web clip into the simulator's data directory and
-  restarts SpringBoard, with no Safari taps, whose labels follow the simulator's language.
-  The icon is named for its port and tapped by name after paging from the first Home
-  Screen page; another port needs `install` again. A new clip's first launch shows a white
-  screen for several seconds.
-- **agent-device:** `launch` attaches to SpringBoard, since agent-device brings its
-  session's app back to the front, and first quits `com.apple.webapp`, the process every
-  Home Screen app runs in. A session another workspace holds blocks the device; release it
-  with the `agent-device close --session <name>` its error names.
-- **Frames:** `frames` prints, per run of frames, the first row from the top whose pixels
-  across the column (at least 2 px wide) match the color. Rows are video pixels. Early
-  frames show the Home Screen's launch zoom, so read rows from the first frame on the app's
-  canvas. The simulator writes frames only when the screen changes.
+(`--port`) against an empty journey Worker with the synthetic journey session, and stops it
+when done; [tests/simulator](../tests/simulator/) owns the mechanics. Today
+shows its empty state. Another port needs `install` again, and a new clip's first launch
+shows a white screen for several seconds. A session another workspace holds blocks the
+device; release it with the `agent-device close --session <name>` its error names.
 
 A simulator recording supports a visual check; it is not device evidence. Physical iPhone
 checks stay outstanding human acceptance.
@@ -319,9 +271,8 @@ An agent works on its own branch from current main, never on main, and hands off
    node scripts/wait-pr.mjs <n>
    ```
 
-   Yield to that command without manual polling or repeated status updates. It waits on GitHub
-   events, reports check state changes and a single-line heartbeat every 75 seconds to stderr,
-   then prints one JSON line to stdout when every workflow run on the pushed HEAD has finished.
+   Yield to that command without manual polling or repeated status updates. It prints one
+   JSON line when every workflow run on the pushed HEAD has finished.
    Act on `result`:
    - `passed`: hand off, unless `mergeState` is `BEHIND`.
    - `failed`: fix each check in `failed` and push again.
