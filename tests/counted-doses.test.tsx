@@ -11,7 +11,6 @@ import { scheduleToday } from '../src/features/schedules/occurrences'
 import { TodayPanel } from '../src/features/schedules/today-panel'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { createQueryClient } from '../src/lib/session-query-client'
-import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { pickTakenTime } from './helpers/taken-time'
 
@@ -112,8 +111,7 @@ function renderWith(ui: React.ReactNode) {
   return userEvent.setup()
 }
 
-// The frame's "Taken at 08:00 · 2 puffs" is the review's Taken at and Amount facts
-// (taken-facts.tsx).
+// The frame's "Taken at 08:00 · 2 puffs" is the review form's Taken at and Amount rows (515·A1).
 test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#265)', async () => {
   const { writes } = api(inhaler, [schedule])
   const user = renderWith(<TodayPanel initialNow={now} />)
@@ -134,14 +132,12 @@ test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#
     await screen.findByRole('button', { name: 'Review dose for Salbutamol scheduled at 08:00' }),
   )
   const review = await screen.findByRole('dialog', { name: 'Salbutamol' })
-  expect(review).toHaveTextContent('2 puffs')
-  expect(review).toHaveTextContent('08:00')
-  await openAmountCorrection(user, review)
-  const change = within(review).getByLabelText(/^Amount/)
+  const change = await within(review).findByRole('textbox', { name: 'Amount' })
   expect(change).toHaveValue('2')
+  expect(review).toHaveTextContent('Taken at08:00 today')
   await user.click(within(review).getByRole('button', { name: 'Fewer: Amount' }))
   expect(change).toHaveValue('1')
-  expect(change).toHaveAccessibleDescription('puff')
+  expect(change).toHaveAccessibleDescription(/^puff Saved 2\spuffs$/)
   expect(within(review).getByRole('button', { name: 'Fewer: Amount' })).toBeDisabled()
   await user.click(within(review).getByRole('button', { name: 'Save changes' }))
   await waitFor(() => expect(writes).toHaveLength(2))

@@ -9,8 +9,8 @@ import { SchedulingClockProvider } from '@/features/schedules/scheduling-clock'
 import { createQueryClient } from '@/lib/session-query-client'
 import { server } from './helpers/msw-server'
 
-// Save states in the Dose review footer (#519): the inline Amount change saves with the same
-// badges, Alerts and primary labels as every dose save, pinned above the primary action.
+// Save states in the Dose review footer (#519): a change in the review form (515·A1) saves with
+// the same badges, Alerts and primary labels as every dose save, pinned above the primary action.
 
 const record: DoseOutcomeRecord = {
   outcome: 'Taken',
@@ -54,7 +54,7 @@ function api(respond: (body: Patch, count: number) => Promise<Response> | Respon
   return state
 }
 
-/** Opens the review, then Amount, and taps minus once to 0.5. */
+/** Opens the review and taps minus once on its open Amount stepper, to 0.5. */
 async function changeAmount() {
   const client = createQueryClient()
   const view = (entry: TakenDose) => (
@@ -69,9 +69,9 @@ async function changeAmount() {
   await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))
   const dialog = screen.getByRole('dialog', { name: 'Magnesium' })
   const review = within(dialog)
-  const amount = () => review.getByRole('button', { name: /^Amount\b/ })
-  await user.click(amount())
-  await user.click(review.getByRole('button', { name: 'Fewer: Amount' }))
+  const amount = () => review.getByRole('textbox', { name: 'Amount' })
+  // The review is the Taken form, which loads after the drawer opens (#660).
+  await user.click(await review.findByRole('button', { name: 'Fewer: Amount' }))
   const footer = () => dialog.querySelector('[data-slot="drawer-footer"]') as HTMLElement
   const primary = () => within(footer()).getAllByRole('button')[0]
   return {
@@ -178,10 +178,9 @@ test('a conflict keeps the review open and read-only until she checks what is sa
   const alert = await within(footer()).findByText("This dose has changed. Check what's saved now.")
   update(newer)
   expect(dialog).toBeVisible()
-  // The open Amount panel keeps the draft, locked, as approved.
+  // The review form keeps the draft, locked, as approved.
   expect(amount()).toBeDisabled()
-  expect(review.getByRole('textbox', { name: 'Amount' })).toBeDisabled()
-  expect(review.getByRole('textbox', { name: 'Amount' })).toHaveValue('½')
+  expect(amount()).toHaveValue('½')
   expect(review.getByRole('button', { name: /^Taken at\b/ })).toBeDisabled()
   expect(primary()).toHaveTextContent("Check what's saved")
   const save = within(footer()).getByRole('button', { name: 'Save changes' })
@@ -194,8 +193,7 @@ test('a conflict keeps the review open and read-only until she checks what is sa
   await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))
   const reopened = within(screen.getByRole('dialog', { name: 'Magnesium' }))
   expect(reopened.queryByText("This dose has changed. Check what's saved now.")).toBeNull()
-  await user.click(reopened.getByRole('button', { name: /^Amount\b/ }))
-  await user.click(reopened.getByRole('button', { name: 'Fewer: Amount' }))
+  await user.click(await reopened.findByRole('button', { name: 'Fewer: Amount' }))
   await user.click(reopened.getByRole('button', { name: 'Save changes' }))
   await reopened.findByText('Not saved.')
   expect(state.patches[1]).toMatchObject({ expectedRevision: 5, quantity: 1.5 })

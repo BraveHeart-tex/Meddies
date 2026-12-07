@@ -7,12 +7,17 @@
   - text: Scheduled
   - time
     - text: 08:00 today
+  - text: What happened?
+  - group "What happened?"
+    - button "I took it" [pressed=true]
+    - button "I skipped it"
   - group
-    - list
-      - listitem
-        - button "Taken at 09:10 today, 1 h 10 min after scheduled"
-          - time
-      - listitem
-        - button "Amount 1 tablet"
-    - button "I skipped it instead, Magnesium at 08:00"
+    - text: What you took: Magnesium
+    - button "Taken at 09:10 today, 1 h 10 min after scheduled"
+    - group
+      - text: Amount
+      - button "Fewer: Amount"
+      - textbox "Amount"
+      - button "More: Amount"
+      - text: tablet
   - button "Clear dose"

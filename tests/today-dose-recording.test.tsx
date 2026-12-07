@@ -218,9 +218,9 @@ describe('recording a dose', () => {
     expect(within(dialog).queryByText('Due now')).not.toBeInTheDocument()
   })
 
-  // Catches the review losing its single fact group or Taken at not opening the saved values
-  // (515·A1, #283 F6).
-  test('a Taken review shows each saved fact once and Taken at opens the saved values', async () => {
+  // Catches the review losing the logging form's rows, Taken at not opening the saved values, or a
+  // change losing its saved value (515·A1; #283 F6).
+  test('a Taken review opens the logging form at the saved values and saves a change', async () => {
     const now = '2026-11-14T07:00:00.000Z'
     schedulesApi(now)
     const record: DoseOutcomeRecord = {
@@ -285,63 +285,50 @@ describe('recording a dose', () => {
     expect(within(dialog).getAllByRole('heading')).toHaveLength(1)
     expect(within(dialog).getByText('Taken', { selector: '[data-slot=badge]' })).toBeVisible()
     expect(dialog).toHaveTextContent('Scheduled 09:00 today')
-    const facts = within(dialog).getByRole('list')
-    const [takenAt, amount] = within(facts).getAllByRole('listitem')
-    expect(takenAt).toHaveTextContent('Taken at08:50 today10 min before scheduled')
-    expect(amount).toHaveTextContent('Amount1 tablet')
-    expect(within(amount).getByRole('button', { name: /^Amount 1\s+tablet$/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
+    const trigger = await within(dialog).findByRole('button', { name: /^Taken at 08:50 today/ })
+    const amount = () => within(dialog).getByRole('textbox', { name: 'Amount' })
+    expect(trigger).toHaveTextContent('Taken at08:50 today10 min before scheduled')
+    expect(amount()).toHaveValue('1')
     expect(dialog).not.toHaveTextContent(/Taken 1.tablet at/)
-    expect(
-      within(dialog).queryByRole('button', { name: /^Change time or amount/ }),
-    ).not.toBeInTheDocument()
-    expect(
-      within(dialog).getByRole('button', { name: 'I skipped it instead, Morning Tablet at 09:00' }),
-    ).toHaveTextContent('I skipped it instead')
-    await user.click(within(takenAt).getByRole('button', { name: /^Taken at 08:50 today/ }))
-    const day = within(dialog).getByRole('button', { name: 'Saturday, 14 November' })
-    await waitFor(() => expect(day).toHaveFocus())
-    expect(day).toHaveAttribute('aria-pressed', 'true')
+    expect(within(dialog).queryByRole('button', { name: /instead/ })).not.toBeInTheDocument()
+    await user.click(trigger)
+    // A saved minute that matches no quick time opens on Earlier, with its day and time.
+    expect(within(dialog).getByRole('button', { name: 'Earlier' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(dialog).getByRole('button', { name: 'Saturday, 14 November' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(
       within(dialog).getByRole('combobox', { name: 'Taken time in Istanbul hour' }),
     ).toHaveTextContent('08')
     expect(
       within(dialog).getByRole('combobox', { name: 'Taken time in Istanbul minute' }),
     ).toHaveTextContent('50')
-    await user.keyboard('{Escape}')
-    const trigger = within(takenAt).getByRole('button', { name: /^Taken at 08:50 today/ })
-    expect(trigger).toHaveFocus()
+    await user.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await user.click(trigger)
     await user.click(within(dialog).getByRole('button', { name: 'At 09:00' }))
-    expect(takenAt).toHaveTextContent('09:00 todaySame as scheduled')
-    expect(within(dialog).getByRole('button', { name: /^Now · / })).toBeVisible()
+    expect(trigger).toHaveTextContent('Taken at09:00 todaySaved 08:50')
     expect(within(dialog).queryByText('250 mg')).not.toBeInTheDocument()
-    const yesterday = within(dialog).getByRole('button', { name: 'Friday, 13 November' })
-    await user.click(yesterday)
-    expect(within(dialog).getByRole('button', { name: 'At 09:00' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    await user.click(trigger)
+    await user.click(within(dialog).getByRole('button', { name: 'Earlier' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Friday, 13 November' }))
     expect(within(dialog).getByText('250 mg')).toBeVisible()
-    await user.click(within(amount).getByRole('button', { name: /^Amount/ }))
-    await user.click(within(amount).getByRole('button', { name: 'More: Amount' }))
-    await user.click(within(amount).getByRole('button', { name: 'More: Amount' }))
-    await user.click(within(amount).getByRole('button', { name: 'Amount' }))
-    await user.click(within(takenAt).getByRole('button', { name: /^Taken at 09:00 on/ }))
-    expect(within(amount).getByRole('button', { name: /^Amount 2/ })).toBeVisible()
-    expect(takenAt).toHaveTextContent('24 h before scheduled')
+    await user.click(within(dialog).getByRole('button', { name: 'More: Amount' }))
+    await user.click(within(dialog).getByRole('button', { name: 'More: Amount' }))
+    expect(amount()).toHaveValue('2')
+    expect(within(dialog).getByText('Saved 1 tablet')).toBeVisible()
+    expect(trigger).toHaveTextContent('Taken at09:00 on Fri 13 NovSaved 08:50')
     const save = within(dialog).getByRole('button', { name: 'Save changes' })
     await user.click(save)
     const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent('Not saved.')
     expect(alert).toHaveTextContent('time taken')
     expect(alert.nextElementSibling).toBe(save)
-    expect(within(takenAt).getByRole('button', { name: /^Taken at 09:00 on/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(correction).toMatchObject({
       outcome: 'Taken',
       expectedOutcome: 'Taken',
@@ -350,8 +337,8 @@ describe('recording a dose', () => {
       quantity: 2,
     })
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(takenAt).toHaveTextContent('08:50 today10 min before scheduled')
-    expect(amount).toHaveTextContent('1 tablet')
+    expect(trigger).toHaveTextContent('08:50 today10 min before scheduled')
+    expect(amount()).toHaveValue('1')
     reject = false
     await user.click(trigger)
     await user.click(within(dialog).getByRole('button', { name: 'At 09:00' }))
@@ -360,7 +347,8 @@ describe('recording a dose', () => {
     expect(correction).toMatchObject({ takenAt: record.dueAt, quantity: 1 })
   })
 
-  test('a Skipped dose shows one status and scheduled time before opening the record flow', async () => {
+  // Catches a Skipped review losing its answer, or "I took it" needing a second step.
+  test('a Skipped review switches to Taken in one tap, with Now and Save as taken', async () => {
     schedulesApi(initialNow)
     const record: DoseOutcomeRecord = {
       scheduleId: scheduleFor('09:00').id,
@@ -389,15 +377,26 @@ describe('recording a dose', () => {
       'datetime',
       record.dueAt,
     )
-    const change = within(dialog).getByRole('button', {
-      name: 'I took it instead, Morning Tablet at 09:00',
-    })
-    expect(change).toHaveTextContent('I took it instead')
-    await user.click(change)
-    expect(within(dialog).getByText('What happened?')).toBeVisible()
+    const footer = () => dialog.querySelector('[data-slot="drawer-footer"]')
+    expect(within(dialog).getByRole('button', { name: 'I skipped it' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(dialog).queryByRole('button', { name: /^Taken at/ })).not.toBeInTheDocument()
+    expect(footer()).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Clear dose' })).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
+    const takenAt = await within(dialog).findByRole('button', { name: /^Taken at/ })
+    expect(takenAt).toHaveTextContent('Taken atNow · 08:55')
+    expect(takenAt).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dialog).getByRole('textbox', { name: 'Amount' })).toHaveValue('1')
+    expect(within(dialog).queryByRole('button', { name: 'Clear dose' })).not.toBeInTheDocument()
     // Skipped to Taken saves like every other Taken save (#283 F16).
-    expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
+    const actions = within(footer() as HTMLElement).getAllByRole('button')
+    expect(actions.map((button) => button.textContent)).toEqual(['Save as taken', 'Cancel'])
+    await user.click(actions[1]!)
+    expect(within(dialog).queryByRole('button', { name: /^Taken at/ })).not.toBeInTheDocument()
+    expect(footer()).toBeNull()
   })
 
   test('a read started before the save cannot overwrite the confirmed outcome', async () => {

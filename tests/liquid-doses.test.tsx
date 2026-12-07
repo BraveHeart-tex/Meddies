@@ -11,7 +11,6 @@ import { scheduleToday } from '../src/features/schedules/occurrences'
 import { TodayPanel } from '../src/features/schedules/today-panel'
 import type { UnscheduledDose } from '../src/features/unscheduled-doses/contract'
 import { createQueryClient } from '../src/lib/session-query-client'
-import { openAmountCorrection } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { earlierTime, pickTakenTime } from './helpers/taken-time'
 
@@ -145,12 +144,11 @@ test('a scheduled Liquid dose saves as taken and changes in 1 ml steps', async (
 
   await user.click(screen.getByRole('button', { name: /^Review dose for Amoxicillin/ }))
   const review = await screen.findByRole('dialog', { name: 'Amoxicillin' })
-  await openAmountCorrection(user, review)
-  const change = within(review).getByLabelText(/^Amount/)
+  const change = await within(review).findByRole('textbox', { name: 'Amount' })
   expect(change).toHaveValue('4')
   await user.click(screen.getByRole('button', { name: 'More: Amount' }))
   expect(change).toHaveValue('5')
-  expect(change).toHaveAccessibleDescription('ml')
+  expect(change).toHaveAccessibleDescription(/^ml Saved 4\sml$/)
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   await waitFor(() => expect(writes).toHaveLength(2))
   expect(writes[1]).toMatchObject({ outcome: 'Taken', quantity: 5, expectedRevision: 0 })

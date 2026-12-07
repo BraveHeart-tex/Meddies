@@ -44,7 +44,6 @@ async function startCorrection(page: Page) {
   await page.goto(historyPath)
   await doseTrigger(historyRow(page, date, dueAt), medicine).click()
   await switchToSkipped(dialog)
-  await dialog.getByRole('button', { name: 'I skipped it' }).click()
   const save = dialog.getByRole('button', { name: 'Save as skipped' })
   await expect(save).toBeEnabled()
   return save
