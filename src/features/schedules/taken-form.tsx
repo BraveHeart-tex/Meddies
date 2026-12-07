@@ -5,8 +5,6 @@ import { flushSync } from 'react-dom'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { DoseStrength } from '@/features/medicines/dose-strength'
-import { InfoIcon } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import { Card } from '@/components/ui/card'
@@ -101,8 +99,6 @@ export function TakenForm({
   const changedSinceSave =
     uncertain && submitted !== JSON.stringify(schema.safeParse(values).data ?? null)
 
-  // Only Now saves an early dose; another chosen time shows its own offset instead.
-  const earlyNow = values.when === 'now' && now < scheduled
   const today = now.slice(0, 10)
   const nowAllowed = isTakenDateAllowed(today, dose.dueAt)
   const takenAt = values.when === 'now' && !nowAllowed ? null : takenAtLocal(values, now, scheduled)
@@ -147,12 +143,6 @@ export function TakenForm({
           {/* Closing the drawer is this form's Clear form: dismissal discards the draft. */}
           {draft.restored && (
             <p className="text-body-sm text-muted-foreground">{saveMessages.draftRestored}</p>
-          )}
-          {earlyNow && (
-            <Alert>
-              <InfoIcon aria-hidden="true" />
-              <AlertDescription>Saving now records an early dose.</AlertDescription>
-            </Alert>
           )}
           <Card className="gap-0 py-0">
             <TakenTimeRow

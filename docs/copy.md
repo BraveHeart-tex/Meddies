@@ -129,8 +129,8 @@ Both versions use a title only.
 
 ## Snooze wording
 
-While it asks "What happened?", the dose drawer offers "Snooze 40 min" under
-"Choose what happened". While saving it reads "Snoozing...". Only server confirmation adds the status "Reminder at {time}", or
+While it asks "What happened?" with nothing chosen, the dose drawer's footer offers only
+"Snooze 40 min". While saving it reads "Snoozing...". Only server confirmation adds the status "Reminder at {time}", or
 "No reminder" / "{time} is in quiet hours." Snooze never creates a Toast or implies intake
 or guaranteed delivery.
 
@@ -185,7 +185,7 @@ Say what happened, what is safe, and what to do next.
 
 The target warmth.
 
-Skipped confirmation asks “Skip this dose?”; keep explicit result buttons. Dose strength
+Skipping is confirmed by its chosen answer and “Save as skipped”, with no extra question. Dose strength
 disclosure names the strength based on the Taken time, or says the dose will be saved without one.
 
 | Instead of                                                       | Write                                                                                       |
@@ -193,7 +193,6 @@ disclosure names the strength based on the Taken time, or says the dose will be 
 | No doses scheduled for today.                                    | No doses scheduled today                                                                    |
 | No medicines saved yet.                                          | No medications yet                                                                          |
 | Today could not be refreshed. Connect to the internet and retry. | Couldn’t update Today. Showing previously loaded details.                                   |
-| Confirm skipped dose                                             | Skip this dose                                                                              |
 | Unsaved details from earlier.                                    | Unsaved details restored.                                                                   |
 | That date is not available.                                      | Nothing to show for that day.                                                               |
 | Save could not be confirmed.                                     | That might not have saved. Check your connection, then retry. Retrying won't save it twice. |

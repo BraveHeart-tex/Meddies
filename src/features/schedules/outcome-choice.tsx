@@ -26,7 +26,6 @@ export function OutcomeChoice({
         data-base-ui-swipe-ignore="y"
         aria-labelledby={`outcome-${doseId}`}
         variant="choice"
-        size="lg"
         spacing={2.5}
         className="grid w-full grid-cols-2"
         value={value ? [value] : []}
@@ -42,15 +41,9 @@ export function OutcomeChoice({
               key={outcome}
               value={outcome}
               disabled={disabled(outcome)}
-              className="w-full [&>svg]:size-6 [&>svg]:text-muted-foreground"
+              className="min-h-15 w-full justify-start gap-2.5 rounded-xl px-3.5 text-body-lg [&>svg]:size-5 [&>svg]:text-muted-foreground aria-pressed:[&>svg]:text-primary"
             >
-              {value === outcome ? (
-                <span className="grid size-6 place-items-center [&>svg]:size-3.5 rounded-full bg-primary text-primary-foreground">
-                  <OutcomeIcon aria-hidden="true" />
-                </span>
-              ) : (
-                <OutcomeIcon aria-hidden="true" />
-              )}
+              <OutcomeIcon aria-hidden="true" />
               {outcome === 'Taken' ? 'I took it' : 'I skipped it'}
             </ToggleGroupItem>
           )
