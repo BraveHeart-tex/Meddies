@@ -330,3 +330,82 @@ test('the other path having run contradicts the selected mode', () => {
   )
   expect(codeCheckState([codeRun], markdownAsFull, expected).result).toBe('failed')
 })
+
+const verifyWorkflow = readFileSync('.github/workflows/verify.yml', 'utf8')
+const setupAction = readFileSync('.github/actions/setup-dependencies/action.yml', 'utf8')
+const imagePattern = /^mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-[a-z]+@sha256:[0-9a-f]{64}$/
+
+/** Problems with the Journeys container: its image must pin the installed Playwright. */
+function journeysImageProblems(workflow: string, playwrightVersion: string) {
+  const images = [...workflow.matchAll(/^ {6}image: (\S+)$/gm)].map((match) => match[1]!)
+  if (images.length !== 1) return [`expected one job container image, found ${images.length}`]
+  const image = images[0]!
+  const problems: string[] = []
+  const pinned = image.match(imagePattern)
+  if (!pinned) problems.push(`${image} is not a version tag with a sha256 digest`)
+  else if (pinned[1] !== playwrightVersion)
+    problems.push(`image v${pinned[1]} differs from @playwright/test ${playwrightVersion}`)
+  if (!workflow.includes(`environment: ${image}\n`))
+    problems.push('setup-dependencies does not key its cache by the image')
+  if (/playwright install|ms-playwright|apt-get/.test(workflow))
+    problems.push('the workflow installs a browser or system package')
+  return problems
+}
+
+// Regression (#733): an image that drifts from the installed Playwright runs journeys on a
+// browser build the package does not expect, and a tag alone can be republished.
+test('the Journeys image pins the installed Playwright version by digest', () => {
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).devDependencies[
+    '@playwright/test'
+  ] as string
+  expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+  expect(journeysImageProblems(verifyWorkflow, version)).toEqual([])
+  expect(verifyWorkflow).toMatch(/ {2}journeys:\n(?: {4}.*\n)+? {4}container:\n {6}image: /)
+
+  const image = verifyWorkflow.match(/^ {6}image: (\S+)$/m)![1]!
+  const retag = (to: string) => verifyWorkflow.replaceAll(image, to)
+  expect(journeysImageProblems(retag(image.replace(`v${version}`, 'v1.0.0')), version)).toEqual([
+    `image v1.0.0 differs from @playwright/test ${version}`,
+  ])
+  const unpinned = image.replace(/@sha256:.*/, '')
+  expect(journeysImageProblems(retag(unpinned), version)).toEqual([
+    `${unpinned} is not a version tag with a sha256 digest`,
+  ])
+  const unkeyed = verifyWorkflow.replace(`environment: ${image}\n`, '')
+  expect(journeysImageProblems(unkeyed, version)).toEqual([
+    'setup-dependencies does not key its cache by the image',
+  ])
+})
+
+/** Renders the dependency cache key with the given expression values. */
+function dependencyKey(values: Record<string, string>) {
+  const key = setupAction.match(/^ {8}key: (.+)$/m)![1]!
+  return key.replace(/\$\{\{ (.+?) \}\}/g, (_, expression: string) => {
+    expect(values, expression).toHaveProperty([expression])
+    return values[expression]!
+  })
+}
+
+// Regression (#733): node_modules installed on the Ubuntu host and in the image carry
+// different native binaries, so neither may restore the other's entry.
+test('host and container installed dependencies never share a cache entry', () => {
+  const image = verifyWorkflow.match(/^ {6}image: (\S+)$/m)![1]!
+  const policy = "hashFiles('pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.npmrc')"
+  const common = {
+    'runner.os': 'Linux',
+    'runner.arch': 'X64',
+    'steps.node.outputs.node-version': 'v22.22.0',
+    [policy]: 'policy-hash',
+  }
+  expect(setupAction).toMatch(/environment:\n(?: {4}.*\n)*? {4}default: host\n/)
+  const host = dependencyKey({ ...common, 'inputs.environment': 'host' })
+  const container = dependencyKey({ ...common, 'inputs.environment': image })
+  expect(host).not.toBe(container)
+  for (const key of [host, container]) {
+    expect(key).toContain('v22.22.0')
+    expect(key).toContain('policy-hash')
+  }
+  const template = setupAction.match(/^ {8}key: (.+)$/m)![1]!
+  for (const input of [...Object.keys(common), 'inputs.environment'])
+    expect(template).toContain(`\${{ ${input} }}`)
+})
