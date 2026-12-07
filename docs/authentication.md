@@ -40,15 +40,13 @@ Device registration, then clears this browser's cookie; a failed removal never s
 registration stays until Turn off or the sender drops its token. Sign-out does not revoke copied
 cookies on other devices or sign out of Google. Session expiry keeps the registration.
 
-Google sign-in requests `openid email profile`. The encrypted session retains the optional
-Google `given_name` as display data; blank or missing names remain absent. The Auth.js browser
-session exposes that value as `user.givenName` for Today, alongside the stable `user.id` and
-absolute expiry. Existing sessions without the claim keep working and receive the unnamed
-greeting. The name never determines identity or ownership, and client session updates cannot
-change it. The separate `GET /api/session` endpoint exposes only the authenticated ID and
-absolute expiry, with `no-store`; unauthenticated requests return 401. Auth endpoints retain
-Auth.js CSRF, state and PKCE protections. Provider profiles, tokens and error causes are not
-logged.
+Google sign-in requests `openid email profile`. The optional Google `given_name` is
+display-only: the encrypted session keeps it, the Auth.js browser session exposes it as
+`user.givenName` for Today's greeting, and blank, missing or older-session names stay absent.
+It never determines identity or ownership, and client session updates cannot change it.
+`GET /api/session` exposes only the stable `user.id` and absolute expiry, with `no-store`, and
+returns 401 when unauthenticated. Auth endpoints retain Auth.js CSRF, state and PKCE
+protections. Provider profiles, tokens and error causes are not logged.
 
 Session end clears all private browser state; [client state](client-state.md#session-end)
 lists what it covers.

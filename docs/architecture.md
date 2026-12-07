@@ -6,12 +6,10 @@ configurable handler pipelines and generic command or repository frameworks.
 
 ## Source layout
 
-- `src/app`: routes, root layout and metadata.
-- `src/components`, `src/lib`: shared components, utilities and server integrations.
-- `src/features/<feature>`: one folder per feature, such as `medicines` and `schedules`.
-- `worker/`: the Worker, its D1 schema and `migrations/`.
-- `experiments/`: isolated feasibility evidence with its own manifests and npm locks,
-  outside root app checks. The root has one pnpm lockfile.
+Routes live in `src/app`, features in `src/features/<feature>`, shared code in
+`src/components` and `src/lib`, and the Worker with its schema and `migrations/` in
+`worker/`. `experiments/` holds isolated feasibility evidence with its own manifests and npm
+locks, outside root app checks; the root has one pnpm lockfile.
 
 ## Environment
 
@@ -86,170 +84,60 @@ rows by owner.
 
 ## Persistence rules
 
-- **Medicines:** save IDs are immutable and unique per owner. An identical retry returns
-  its original receipt, even after edits; a changed payload returns conflict. Production
-  reads include effective-dated strength revisions, the current revision, medication revision,
-  last action ID, latest recorded Taken instant and permanent ever-had-schedule/dose facts.
-  The initial strength period covers all earlier instants. `PATCH /api/medicines` accepts
-  `correctDetails` with a target strength revision or `changeStrength` with a UTC instant
-  explicitly named in `Europe/Istanbul`; both require an action UUID and expected medication
-  revision. Name and Strength corrections amend their period and linked dose snapshots, retaining
-  previous details for export. A Strength change adds a period without rewriting saved doses,
-  rejects future instants and instants before any recorded Taken time (including changed or
-  removed records), and permits equality. At equal effective instants the later revision wins
-  for new doses. The database validates, applies and stores the exact retry receipt atomically.
-  `POST /api/medicines/type-correction` reviews the requested Type against all Schedule versions
-  and current Taken amounts. `PATCH` on the same route submits the Medicine revision and
-  review version, the explicit repairs, a fresh Stock count if tracked and any Name or Strength
-  changes for the selected period. The correction route accepts a bounded 128 KiB repair payload.
-  The Medicine revision protects Medicine and Stock edits. The review version also advances
-  with Schedule version and dose writes. The insertion statement compares both versions.
-  The correction updates Type across Strength periods, stores amended Schedule amounts with
-  original retry values, and overlays repaired quantities on exact dose revisions for reads.
-  The receipt and earlier details and amounts are retained. Other writers still validate
-  against the current Type at insertion, including an older Worker on the migrated schema.
-  `PATCH /api/medicines` also accepts `archive` and `restore`, each with an action UUID
-  and expected medication revision. Archive appends a stop version when needed and sets
-  `archivedAt`; restore clears `archivedAt` without changing any Schedule version or replaying
-  reminders. Each stores its exact retry receipt with revision + 1 and `lastActionId` in the
-  same atomic write. Only an explicit schedule change can expect doses after restore.
-  Schedule reads mark an archive's stop version `archiveStop: true`; while it is a restored
-  Medicine's current version, screens read "No schedule" and Set schedule changes from it.
-  `PATCH /api/medicines` accepts `delete` with an action UUID and expected medication
-  revision only while both permanent usage facts are false. One receipt insert deletes
-  the Medicine, strength revisions and record edit/archive/restore data atomically.
-  Owner-scoped deletion receipts outlive the record and block creation replay, including
-  inserts from an older Worker. The response contains a `deletion` receipt with the action,
-  Medicine, expected revision and server-confirmed `deletedAt`; refused attempts write nothing.
-- **Stock:** `PATCH /api/medicines` accepts `stockOn`, `stockOff`, `stockCorrection`, `stockRefill` and `stockThreshold` with an
-  action UUID and expected Medicine revision. `stockOn` supplies the Medicine type and
-  `startingCount`; `stockCorrection` supplies the Medicine type and `count`. The atomic
-  write compares that type against the owned active Medicine. A correction requires tracking
-  to be on and atomically replaces the count and reconciliation point, recording a
-  `countCorrection` movement even when the count is unchanged. It does not rewrite intake.
-  A refill supplies the Medicine type and positive `amount`, requires tracking on, and
-  atomically adds to the count with a `refill` movement retaining the amount and Quantity unit.
-  Only when the stored count is below zero does it replace the count with the amount and
-  reset `stock_started_at` to server time. Otherwise it preserves the reconciliation point,
-  including at exactly zero. It never rewrites doses or intake movements. The resulting count
-  must stay within the Quantity unit's safe bound; a refusal writes nothing.
-  `stockThreshold` supplies the Medicine type and a positive `threshold`, or explicit `null`
-  to turn the alert off. It requires tracking on, compares the Medicine type and saves the
-  threshold and receipt without changing the count, reconciliation point or movements.
-  Thresholds use the Quantity unit's step and safe bound. Reads include `stock.threshold`
-  when configured and `stock.low: true` only for an active, tracked Medicine whose raw
-  stored count is below it, including below zero. Equality is sufficient. The low flag is
-  derived, never stored. Tracking off keeps the threshold; tracking on evaluates the fresh
-  count against it. A Type change clears the threshold in the same write, including from an
-  older Worker. A tracked Type correction requires a fresh count and creates a
-  `countCorrection` movement in the corrected unit at the new reconciliation point.
-  Prior Stock movements and their units are retained. Untracked Stock stays off.
-  Archive keeps the threshold without marking Stock low.
-  Stock uses the shared quantity grid and safe bound with zero allowed. Starting counts
-  are reconciliation movements with their server time and Quantity unit, retained when
-  tracking turns off. Once a Medicine has had a Schedule, a dose or tracked Stock,
-  `correctDetails` refuses a Type change; only the dedicated Type correction
-  (`/api/medicines/type-correction`, under Medicines above) changes it, and it refuses an
-  archived Medicine. Archive keeps Stock read-only.
-  Add medicine accepts an optional `startingCount`; the Medicine, movement and immutable
-  creation receipt commit together. Stock action receipts replay exactly before state
-  validation. Medicine deletion cascades to stock movements and action receipts.
-  Intake (#47) needs no request of its own: an insertion trigger on each dose version (first
-  log, correction, Unscheduled log, change or removal) records one intake movement with the
-  difference between what its previous and new versions count, applied to the stored count in
-  the same statement, so retries and refused writes move nothing. A version counts against the
-  current reconciliation point (`stock_started_at`) by minute. The stored count rounds to tenths
-  and keeps a negative remainder; reads show it floored at 0 with `intakePastCount`. Dose saves
-  never change the Medicine revision.
-- **Dose strength:** scheduled doses resolve by Taken time, or due time for Skipped;
-  Unscheduled doses resolve by Taken time. Database insertion triggers save period identity,
-  strength, label and Quantity unit, including writes from an older Worker during rollout.
-  A time/outcome change resolves again; keeping the same time and outcome preserves the saved
-  period, including explicit Detail corrections and a Strength change at the same instant.
-  Original strength snapshots and the Detail correction ledger retain earlier values for export.
-- **Schedules:** Schedule versions are immutable and owner-scoped, with the same retry and
-  conflict behavior. A medicine has one initial version; every edit, Last day change or
-  stop, pause or resume appends one successor to the version it names, atomically, at the Worker-derived
-  Edit time, and earlier versions keep their doses and outcomes. First-save start dates are
-  today or later in Istanbul. Only times strictly after server confirmation produce
-  occurrences, and a retry keeps that cutoff across midnight. Snapshots list current
-  schedules separately from `earlierSchedules`; the Query cache combines both for Today and
-  filters earlier versions from medication lists. Paused versions keep the routine, start
-  date and Last day but expect no doses. `pausedAt`
-  keeps the immutable Edit time; `pausedOn` derives the pause day and returns null once the
-  schedule is Ended. Resume keeps the routine and Last day, clears the pause, and requires a new
-  Anchor for Interval schedules. Nullable `anchorDate` separates a resumed Interval Anchor from
-  its preserved start date; versions without it count from `startDate`. Request rules: the `contract.ts` parsers
-  and the `worker/schedules.ts` header.
-- **Occurrences:** identity is the immutable schedule UUID plus its UTC due instant, so
-  reloads and device travel leave it unchanged. Clock conversion uses Istanbul's UTC+03:00
-  rules, never the device timezone.
-- **Outcomes:** `PUT /api/schedules` records Taken (actual intake time and quantity) or
-  Skipped (confirmation time) with the attempt's action UUID, kept on the original row. Owner,
-  schedule version and due instant identify one outcome; identical retries return it and
-  conflicting submissions return 409. `PATCH /api/schedules` appends a correction revision,
-  guarded by expected revision and outcome, idempotent by action UUID. Originals stay intact;
-  Today and History project the latest revision.
-- **Clear dose:** the `clearDose` Worker command appends a cleared revision, guarded by
-  expected outcome and revision and idempotent by action UUID, and returns its immutable
-  `cleared` receipt. Reads omit the cleared outcome, stock follows the latest revision, and
-  unsent reminders and Snoozes recheck it at send time; dropped slots stay dropped.
-- **Re-log after Clear dose:** a `PUT` on a cleared dose appends a revision under its own
-  action UUID, which its retry replays. A save without one is rejected, since it cannot be
-  told from a late retry of an attempt made before the clear; that attempt's UUID replays the
-  original receipt.
-- **Retained-only doses:** when a replaced Schedule version kept an Occurrence only because it
-  had a Dose outcome, clearing it removes it from reads and a new save is rejected.
-- **Unscheduled doses:** `POST /api/schedules/unscheduled` saves Taken intake with an
-  action UUID, medication, intake instant and quantity. `PATCH` names the dose, action UUID
-  and expected revision; `removed: false` changes intake and quantity, `removed: true`
-  appends a removal. Immutable owner-scoped revisions retain exact retry receipts, even
-  after later changes or removal. Intake validation uses the Worker clock and medication
-  unit. Today and History responses include a separate `unscheduledDoses` array for the
-  intake's Istanbul History date; Occurrences and next-dose calculations stay unchanged.
-- **Dose history:** `GET /api/dose-history?medicineId=&before=` reads one medication's Taken
-  doses at their latest values: scheduled under any of its Schedule versions and Unscheduled,
-  grouped by the Istanbul day of their intake time, newest first. A page holds whole days; `before`
-  is the oldest day returned and null after the first Taken dose. The first page adds the summary:
-  the last dose and today, 7-day and 30-day totals. Totals sum the Quantity unit per saved strength
-  snapshot. An Archived medicine reads normally; an unknown or another owner's medication returns
-  404 `not_found`.
-- **Device registrations:** `/api/device-registration` reads with `GET ?installationId=`
-  and saves (`PUT`), renews (`PATCH`) and removes (`DELETE`) with a JSON body. The Firebase
-  installation ID is the row key: save upserts it, updating an existing row only for its
-  owner or when the supplied token matches. The conditional write can move the row to the
-  caller; a refused move leaves it unchanged and answers `registered: false`. Save derives
-  `registered` from the write. Renew updates only the caller's row; remove is idempotent.
-  Every response is `{ registered }`; the
-  token is stored for the sender and never returned or logged. The browser gets both from
-  Firebase in `device-registrations/notification-device.ts`, loaded on first use, and
-  `public/sw.js` displays incoming messages. `device-registrations/registration-upkeep.tsx`
-  renews or removes a remembered registration once per signed-in launch and on Sign out.
-- **Quiet hours:** `/api/quiet-hours` reads with `GET` and sets with `PUT`
-  `{ actionId, quietHours }`; every response is `{ quietHours }`. An account with no
-  `account_preferences` row reads as off. A set inserts an owner-scoped receipt keyed by its
-  action UUID whose trigger applies the value in the same statement, so a retry returns its
-  original outcome and writes nothing, and a reused action ID with another value returns
-  conflict. The due-reminder operation reads the preference at send time.
-- **Medication names:** `/api/medication-names` reads with `GET` and sets with `PUT`
-  `{ actionId, medicationNames }`; every response is `{ medicationNames }`. It shares the
-  `account_preferences` row with Quiet hours, reads as off without one, and keeps its own receipts
-  with the Quiet hours retry and conflict rules; the two read and set independently. The
-  due-reminder operation reads it, and the Medicine labels, at send time and adds labels to the
-  provider message only when on.
-- **Snoozes:** `/api/snoozes` accepts `POST { actionId, scheduleId, dueAt }` and answers
-  `{ outcome: 'snoozed' | 'dropped', targetAt }` or `{ outcome: 'rejected', reason }`; a
-  rejection writes nothing. An accepted Snooze is one `snoozes` row keyed by its reserved
-  Follow-up reminder and its action UUID, so a retry returns its original outcome and a reused
-  action ID naming another dose returns conflict. The due-reminder operation sends it and drops
-  the automatic reminders it rules out at send time.
-- **Catalog products:** `GET /api/catalog-products?barcode=` normalizes a scanned barcode value
-  (EAN-8, UPC-A, EAN-13 or GTIN-14) to a left-padded GTIN-14 and reads the `catalog_products` row
-  keyed by it, answering `{ outcome: 'match', name, strength, type, supportedForm }` or
-  `{ outcome: 'noMatch' }`; a failed check digit is noMatch without a Worker call. A value Add
-  medicine would reject reads as null; `unresolved` and `unsupported` rows read `type: null`, and
-  `unsupported` also `supportedForm: false`. The table has no foreign keys to or from personal
-  tables, and lookups log no barcode values.
+These guarantees hold for every personal-data write. Request shapes live in each feature's
+`contract.ts`; storage detail in the owning Worker module's header; product exceptions in the
+[product docs](product/README.md).
+
+- **Owner scope:** every read and write on personal rows is scoped by the signed session's
+  owner ID; an unknown or another owner's row is `not_found`. Catalog products are shared
+  reference rows with no foreign keys to or from personal tables, and lookups log no barcode
+  values. Device registration tokens are stored for the sender and never returned or logged.
+- **Atomic writes:** validation, the state change, its derived effects and the exact retry
+  receipt commit in one statement or roll back together, through a receipt insert and
+  database triggers. Triggers also bind writes from an older Worker during rollout: strength
+  snapshots on each dose version, one intake Stock movement per dose version, Type checks and
+  threshold clearing. Races are arbitrated by database constraints, not preflight reads. A
+  refused write writes nothing.
+- **Action identity:** every mutation carries an action UUID, kept with an immutable
+  owner-scoped receipt. An exact retry is read by that ID before clock, revision or state
+  validation and returns its original receipt, even after later edits, removal or deletion;
+  the same ID with a changed payload returns conflict (409). Edits also name the expected
+  revision (and, for doses, outcome) and append by compare-and-append. Deletion receipts
+  outlive the Medicine and block creation replay. Dose saves never change the Medicine
+  revision.
+- **Immutable versions:** Schedule versions, dose revisions, strength periods and Unscheduled
+  dose revisions are appended, never rewritten; originals keep their action ID, earlier
+  versions keep their doses and outcomes, and reads project the latest revision. At equal effective instants the later strength revision wins
+  for new doses. A version
+  has one successor, so a replaced version rejects further edits. Occurrence identity is the
+  Schedule version UUID plus its UTC due instant; clock conversion uses Istanbul's UTC+03:00
+  rules, never the device timezone. Only times strictly after server confirmation produce
+  occurrences, and a retry keeps that cutoff across midnight.
+- **Clear dose and re-log:** Clear dose appends a cleared revision with its own receipt;
+  reads omit the cleared outcome, Stock follows the latest revision, and unsent reminders and
+  Snoozes recheck it at send time. A re-log appends under its own action UUID, which its retry
+  replays. A save without one is rejected, since it cannot be told from a late retry of an
+  attempt made before the clear; that attempt's UUID replays the original receipt. A cleared
+  dose that a replaced Schedule version kept only for its outcome leaves reads and rejects new
+  saves.
+- **Send-time rechecks:** Quiet hours, Medication names, Snoozes and dose outcomes are read by
+  the due-reminder operation at send time; setting them writes no reminder rows.
+- **Wire mapping:** map selected rows to wire fields explicitly; snapshot null metadata and
+  omitted mutation fields are compatibility contracts.
+
+| Area                                               | Owner                                                        | Product rules                                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Medicines, Strength, archive, restore, delete      | `worker/medicines.ts`                                        | [medicine record](product/medication-domain.md#275---approved-medicine-record-rules-november-14-2026)            |
+| Type correction                                    | `worker/medicine-type-correction.ts`                         | [types and units](product/medication-domain.md#medicine-types-and-quantity-units)                                |
+| Stock, intake, count correction, refill, threshold | `worker/medicines.ts`, migrations `0026`, `0028`, `0030`     | [stock tracking](product/medication-domain.md#46---approved-stock-tracking-rules-november-19-2026) and following |
+| Schedules, pause, resume, stop, archive stop       | `worker/schedules.ts`                                        | [scheduling](product/medication-domain.md#scheduling---approved-contract)                                        |
+| Dose saves                                         | `worker/doses/mutations.ts`                                  | [dose logging](product/medication-domain.md#domain-and-dose-logging---approved-contract)                         |
+| Corrections, Clear dose, re-log                    | `worker/doses/corrections.ts`                                | [Clear dose](product/medication-domain.md#594---approved-clear-dose-rules-december-5-2026)                       |
+| Unscheduled doses                                  | `worker/doses/unscheduled.ts`                                | [Unscheduled](product/medication-domain.md#28---approved-unscheduled-dose-rules-november-13-2026)                |
+| Dose history                                       | `worker/doses/history.ts`                                    | [Dose history](product/medication-domain.md#385---approved-dose-history-rules-november-17-2026)                  |
+| Device registrations                               | `worker/device-registrations.ts`                             | [reminders](product/reminders.md#29---approved-device-registration-rules-november-16-2026)                       |
+| Quiet hours, Medication names, Snoozes             | `worker/quiet-hours.ts`, `medication-names.ts`, `snoozes.ts` | [reminders](product/reminders.md)                                                                                |
+| Catalog products                                   | `worker/catalog-products.ts`                                 | [Catalog](product/catalog-barcode.md)                                                                            |
 
 Client retry and action-ID rules: [client state](client-state.md#saves).
 
