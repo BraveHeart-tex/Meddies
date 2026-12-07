@@ -85,7 +85,7 @@ const codeRun = {
   conclusion: 'success',
 }
 const shards = ['Vitest 1/2', 'Vitest 2/2']
-const codeJobs = ['Release eligibility', ...shards, 'Journeys'].map((name) => ({
+const codeJobs = ['Release eligibility', ...shards, 'Static checks', 'Journeys'].map((name) => ({
   name,
   status: 'completed',
   conclusion: 'success',
@@ -190,6 +190,22 @@ test.each(['missing', 'failure', 'skipped', 'cancelled'])(
       const renamed = jobs.concat({ name: 'Vitest', status: 'completed', conclusion: 'success' })
       expect(codeCheckState([codeRun], renamed, expected).result).toBe('failed')
     }
+  },
+)
+
+// Regression (#731): lint, format and typecheck moved out of Journeys, so a green Journeys
+// must not pass the code gate while Static checks is absent or unsuccessful.
+test.each(['missing', 'failure', 'skipped', 'cancelled'])(
+  'the code gate fails when Static checks is %s',
+  (outcome) => {
+    const jobs = codeJobs.flatMap((job) =>
+      job.name !== 'Static checks'
+        ? [job]
+        : outcome === 'missing'
+          ? []
+          : [{ ...job, conclusion: outcome }],
+    )
+    expect(codeCheckState([codeRun], jobs, expected).result).toBe('failed')
   },
 )
 

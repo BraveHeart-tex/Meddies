@@ -131,21 +131,22 @@ read-only repository access and no production environment or secrets. One eligib
 checks current main before parallel jobs start: two shards, `Vitest 1/2` and
 `Vitest 2/2`, each build Next.js and the Worker on their own runner, then run
 `vitest run --shard=<n>/2` with no project filter, so together they cover every Vitest
-project, future ones included; `Journeys` runs lint, format check, typecheck, production
-build, Worker build and every non-`@visual` journey. All must pass before Release can
-mutate production. `pnpm test` stays the local full-suite command, and
+project, future ones included; `Static checks` runs `pnpm lint`, `pnpm format:check` and
+`pnpm typecheck` once each on its own runner; `Journeys` runs the production build, Worker
+build and every non-`@visual` journey without waiting for it. All must pass before Release
+can mutate production. `pnpm test` stays the local full-suite command, and
 `scripts/verify.mjs` the local and manual-recovery path. Every Verify production build sets
-`CI_SKIP_BUILD_TYPECHECK=1` on its build step only, since Journeys' explicit `pnpm typecheck`
-gates the app and Worker in the same run; Vercel and local builds keep the check. ESLint and
-Prettier caches stay local in `.cache`.
+`CI_SKIP_BUILD_TYPECHECK=1` on its build step only, since `Static checks`' explicit
+`pnpm typecheck` gates the app and Worker in the same run; Vercel and local builds keep the
+check. ESLint and Prettier caches stay local in `.cache`.
 
 On pull requests, `.github/workflows/pr-metadata.yml` validates the title and description
 ([PR descriptions](commits.md#pr-descriptions)). Title/body edits rerun only this lightweight
 workflow, in a separate concurrency group; they never rerun or cancel code verification.
 Its `Merge check` requires successful metadata (`scripts/merge-check.mjs`) and waits for
 Verify's latest run on the exact head SHA, branch and repository (`scripts/wait-code-checks.mjs`).
-All four code jobs, both Vitest shards included, must succeed: missing, failed, skipped or
-cancelled jobs turn it red.
+All five code jobs, both Vitest shards and `Static checks` included, must succeed: missing,
+failed, skipped or cancelled jobs turn it red.
 GitHub counts a skipped required check as passing, so the aggregate always runs. It is
 main's only required status check, from the GitHub Actions app. Main's branch protection also
 requires a PR with zero approvals, a head up to date with main, linear history and enforcement
@@ -192,10 +193,10 @@ inputs. Tests pin the workflow patterns and prove release-guard parity.
 `.github/workflows/release.yml` runs on `main` pushes, except non-runtime-only ones, and on
 manual dispatch on `main`, which always runs. It calls Verify for the event SHA, then
 enters the `production` environment. Before dependency setup, Verify checks current main:
-a SHA superseded by any runtime commit succeeds early without Vitest or journeys, and its
-release job is skipped. Head and non-runtime-only advances proceed; lookup or history
-errors fail closed. The release job directly requires Verify success (both parallel jobs)
-and its eligible output.
+a SHA superseded by any runtime commit succeeds early without Vitest, static checks or
+journeys, and its release job is skipped. Head and non-runtime-only advances proceed;
+lookup or history errors fail closed. The release job directly requires Verify success
+(every parallel job, `Static checks` included) and its eligible output.
 A newer push cancels an in-progress Verify, and the newer Verify starts without waiting.
 A separate non-canceling concurrency group on the release job covers every mutation:
 
