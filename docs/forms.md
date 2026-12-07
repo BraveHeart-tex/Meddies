@@ -14,24 +14,17 @@ Visual rules and copy: [DESIGN.md](../DESIGN.md).
   and submitted values with `z.output`; editing values may be wider (an empty unit before a
   choice, blank numeric text) and only the schema converts them. Pass explicit
   `defaultValues` to `useForm<Input, unknown, Output>`.
-- **Controls:** render every field with `Controller` and `Field`, `FieldLabel`,
-  `FieldDescription` and `FieldError`. Set `data-invalid` on `Field`, `aria-invalid` on the
-  control and `aria-describedby` to the error then the help. Put `noValidate` on the form so
-  inline errors replace browser bubbles; keep useful native attributes such as
-  `autoComplete` and `enterKeyHint`. Base UI controls (Select, ToggleGroup) map
-  `value`/`onValueChange` to `field.value`/`field.onChange`, forward `field.onBlur`, and
-  attach `field.ref` to the element that should take focus.
-- **Date and time:** `DatePicker` and `TimePicker` are fully controlled and stateless, so
-  `reset(defaults)` updates them without keys; their JSDoc gives the value format, focus
-  target and blur behavior. Pass `field.ref` straight to `ref`, and DatePicker the Istanbul
-  `today`. Read current time through
-  [`useSchedulingClock()`](../src/features/schedules/scheduling-clock.tsx) in feature
-  components. Pass `clock.now` as the `TimePicker`'s `now` callback so it reads fresh time
-  when opening; shared primitives receive the callback rather than reading the device clock.
-  A half-chosen time is incomplete:
-  `z.string().refine(isTimeOfDay, 'Choose a time.')` with `isTimeOfDay` from
-  `@/lib/time-of-day`. [`taken-form.tsx`](../src/features/schedules/taken-form.tsx) shows both
-  bound.
+- **Controls:** render every field with `Controller` and the shadcn `Field` parts. Bind the
+  label, set `aria-invalid` and point `aria-describedby` to the error then the help; put
+  `noValidate` on the form so inline errors replace browser bubbles. Base UI controls forward
+  `field.onBlur` and attach `field.ref` to the element that should take focus.
+- **Date and time:** `DatePicker` and `TimePicker` are controlled and stateless, so
+  `reset(defaults)` updates them; their JSDoc gives value format, focus target and blur
+  behavior. Feature components read time through
+  [`useSchedulingClock()`](../src/features/schedules/scheduling-clock.tsx) and pass `clock.now`
+  as the picker's `now` callback; shared primitives never read the device clock. A half-chosen
+  time is incomplete (`isTimeOfDay` from `@/lib/time-of-day`), as
+  [`taken-form.tsx`](../src/features/schedules/taken-form.tsx) shows.
 - **Validation:** keep the defaults: validate on submit, then revalidate erroneous fields on
   change. `shouldFocusError` focuses the first invalid control in registration order. When
   a control mounts conditionally above others (the intake form's _Other_ date and time),
@@ -47,16 +40,11 @@ Visual rules and copy: [DESIGN.md](../DESIGN.md).
   errors clear on the next submit. After server confirmation, `reset(defaults)`. Known
   offline (`navigator.onLine` false) shows the [_Connect to save_ state](../DESIGN.md#forms),
   and nothing is queued.
-- **Save hooks:** each save hook (`useMedicineSave`, `useScheduleSave`, `useScheduleStop`)
-  owns transport, attempt identity ([one action ID per attempt](client-state.md#saves)),
-  confirmation matching, confirmed cache publication and
-  session draft clearing, and its session store supplies the synchronous duplicate-submit
-  lock. The form submits validated values, observes readonly save state, and keeps reset,
-  navigation and messages. Feature specifics live in each hook's comments.
-- **Intake form exception:** `taken-form.tsx` takes errors and the saving state from
-  `useDoseOutcomeMutation`, which observes the session dose save store (`dose-saves.ts`) for
-  Taken, Skipped and corrections. The store's pending flag is the duplicate-submit lock; the
-  form holds values only, so the store stays the single mutation owner.
+- **Save hooks** (`useMedicineSave`, `useScheduleSave`, `useScheduleStop`) own transport,
+  [attempt identity](client-state.md#saves), confirmation, cache publication, draft clearing
+  and the duplicate-submit lock; the form keeps values, reset, navigation and messages.
+  `taken-form.tsx` instead observes the session dose save store through
+  `useDoseOutcomeMutation`, whose pending flag is its lock.
 - **Dynamic rows:** `useFieldArray` with its generated `id` as the React key, row-level
   errors from the row's schema path, and per-row labels such as _Time 2_.
 - **State ownership:** React Hook Form owns only the values on screen. Session drafts and

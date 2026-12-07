@@ -15,26 +15,14 @@ implementation: copy its streaming source. Saves, drafts and session end follow
 
 ## Reference: Today
 
-- Page: [`src/app/page.tsx`](../src/app/page.tsx) authenticates, renders the shell and
-  [`TodayHeader`](../src/features/schedules/today-header.tsx), and streams one data handoff
-  in `<Suspense>` with `PrivateQueryHandoff`.
-- Server prefetch: [`schedules/prefetch.ts`](../src/features/schedules/prefetch.ts) into the
-  request client from [`request-query-client.ts`](../src/lib/request-query-client.ts).
-- Section: Today's own panel [`today-panel.tsx`](../src/features/schedules/today-panel.tsx),
-  which imports no Medications screens, and
-  [`today-schedule.tsx`](../src/features/schedules/today-schedule.tsx); stable host
-  [`today-doses-section.tsx`](../src/features/schedules/today-doses-section.tsx) (the cached
-  section on warm navigation, else
-  [`today-skeleton.tsx`](../src/features/schedules/today-skeleton.tsx)).
-- Deferred code: the dose drawers' Taken form and Unscheduled dose form, with their form
-  libraries, load once the browser is idle after the rows render, or at once when a drawer
-  opens first, through [`deferred-component.ts`](../src/lib/deferred-component.ts). Code dose
-  rows import statically stays free of them; the shared Taken time helpers live in
-  [`taken-time.ts`](../src/features/schedules/taken-time.ts).
-- Query keys and options: [`schedules/queries.ts`](../src/features/schedules/queries.ts),
-  [`medicines/queries.ts`](../src/features/medicines/queries.ts).
-- Specs: [`today-streaming.spec.ts`](../tests/browser/today-streaming.spec.ts),
-  [`today-schedule-loading.test.tsx`](../tests/today-schedule-loading.test.tsx).
+[`src/app/page.tsx`](../src/app/page.tsx) authenticates, renders the shell and streams one
+data handoff in `<Suspense>` through
+[`PrivateQueryHandoff`](../src/lib/private-query-handoff.tsx), fed by
+[`schedules/prefetch.ts`](../src/features/schedules/prefetch.ts). The stable section host
+shows the cached section on warm navigation, else the skeleton. The dose drawers' forms load
+through [`deferred-component.ts`](../src/lib/deferred-component.ts) once the browser is idle or
+a drawer opens; statically imported row code stays free of them. Proof:
+[`today-streaming.spec.ts`](../tests/browser/today-streaming.spec.ts).
 
 Lessons from Today:
 
