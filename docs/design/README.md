@@ -106,15 +106,6 @@ what ships. Each design-critical screen has exactly one built frame, titled by t
   callers only.
 - To open a dose drawer in a built frame, wrap the list in `ReminderLinkProvider` and pass
   the Occurrence ID in its `occurrence` prop, as in Dose review (`515·A1`).
-- In Dose review (`515·A1`), open Amount and tap minus once to review the changed Amount
-  and pinned footer. `pnpm lab:capture 515-` captures this state as `515-a2-402x874.png`.
-- The same capture command proves the production Taken at panel from Dose review. Select
-  **At 08:00** for the scheduled shortcut. Select Sun 8 Nov and 23:30 and open Amount for the
-  earlier strength period. Select Sun 8 Nov and 07:30 and save with a validation rejection for
-  the pinned **Not saved.** Alert.
-- It also proves Dose review's save states from that changed Amount: **Save changes** held
-  pending for saving, its PATCH failing for **Might not have saved**, the browser offline for
-  **Connect to save**, and an HTTP 409 for the read-only conflict with **Check what's saved**.
 - A design's build ticket moves its frames for design-critical screens to `built/` and deletes
   the rest. Deleting a frame retargets every citation of it to the built frame that
   replaces it; `tests/design-citations.test.ts` fails on a citation to a deleted frame. A redesign's build ticket replaces the built frame in place.
@@ -145,16 +136,10 @@ pnpm lab:capture 241-            # prints the capture folder
 pnpm lab:capture 241- --scale 3  # inspect details like icons
 ```
 
-Before building the Worker or starting services, the command launches and closes a browser
-probe using the capture runner's Chromium configuration. If browser setup is missing, it exits
-with the launch error and a setup command. Install explicitly with
-`pnpm exec playwright install --with-deps chromium`; capture never installs dependencies.
-
-It writes one normal-text `<slug>-402x874.png` (screen-size) and `<slug>.json` per
-frame, with one entry in the existing `captures` array. An integer `--scale <n>` greater
-than 1 adds a `<slug>-402x874@<n>x.png` at the same CSS viewport and normal text size.
-For example, `--scale 3` adds a 1206×2622 PNG and preserves the standard PNG and JSON.
-Use `--out <dir>` to choose the output folder, in either order with `--scale`.
+It writes `<slug>-402x874.png` and `<slug>.json` per frame; `--scale <n>` adds
+`<slug>-402x874@<n>x.png`, and `--out <dir>` chooses the folder. When Chromium is missing it
+exits with the setup command and installs nothing. Browser preflight and options live in
+`scripts/lab-capture.mjs`.
 
 For capture review, use separate, fresh output folders before and after the change:
 
@@ -163,12 +148,9 @@ pnpm lab:capture 241- --out /tmp/241-before
 pnpm lab:capture 241- --out /tmp/241-after --compare /tmp/241-before
 ```
 
-Compare mode pairs standard PNGs by frame slug within the requested prefix. Each shared
-frame gets a `<slug>-diff.png` with changed pixels in magenta on a transparent background.
-The output folder's `<prefix>comparison.json` maps each shared slug to its inclusive,
-zero-based image-pixel bounds (`minX`, `minY`, `maxX`, `maxY`), or `null` for identical
-images. Frames present in only one folder produce no diff. An unreadable matching PNG or
-a pair with different dimensions makes the command fail.
+Each frame in both folders gets a `<slug>-diff.png` with changed pixels in magenta, and
+`<prefix>comparison.json` maps each slug to its changed-pixel bounds, or `null` when identical.
+Pairing and failure rules live in `scripts/lab-capture-compare.mjs`.
 
 The command hides the Next dev overlay and exits non-zero on horizontal overflow or a
 console error. The design-ticket skill (`.agents/skills/design-ticket/`) runs the full
