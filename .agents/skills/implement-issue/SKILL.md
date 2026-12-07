@@ -102,7 +102,7 @@ Work **lean** throughout:
    A significant visual change runs `pnpm lab:capture` for those frames before building
    and again after. For visual checks, first use the existing
    [capture commands](../../../docs/design/README.md#capture),
-   [screen captures](../../../tests/browser/README.md#screen-captures) and relevant browser
+   [screen captures](../../../tests/browser/README.md#screen-captures) (its table indexes every opt-in case by screen) and relevant browser
    fixtures. Extend an opt-in visual case when interaction coverage is missing; use an
    ad-hoc browser session only for checks the existing infrastructure cannot cover.
    _Done when_ relevant tests and changed-file lint pass, and every changed outline and

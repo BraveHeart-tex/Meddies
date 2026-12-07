@@ -188,6 +188,32 @@ schedule (`…0d0002`) at 09:00 on 15 June 2035, and screenshots each path in
 Paths must be Today (`/`) or Medications (`/medications…`); the run fails on horizontal
 overflow.
 
+Every other case is opt-in by flag. Find the screen here, then run
+`<FLAG>=1 MEDDIES_VISUAL_OUT=<dir> pnpm test:browser:visual screen-capture --grep "<test>"`.
+For a new state of a screen already listed, extend that case rather than writing a new spec.
+
+| Flag                            | Screen and states                                      | Test (`--grep`)                              | Spec                                 |
+| ------------------------------- | ------------------------------------------------------ | -------------------------------------------- | ------------------------------------ |
+| `MEDDIES_DOSE_CAPTURE`          | Dose drawer: older dose from History, Unscheduled dose | capture older and Unscheduled dose drawers   | `screen-capture-doses.spec.ts`       |
+| `MEDDIES_CLEAR_CAPTURE`         | Dose drawer: Clear dose confirm and recovery           | capture Clear dose confirmation and recovery | `screen-capture-doses.spec.ts`       |
+| `MEDDIES_LOG_DOSE_CAPTURE`      | Log a dose: dose choice and its Taken form             | capture Log a dose choice and its Taken form | `screen-capture-log-dose.spec.ts`    |
+| `MEDDIES_GROUP_CAPTURE`         | Group dose drawer: form, recovery, conflict            | capture group dose                           | `screen-capture-group-doses.spec.ts` |
+| `MEDDIES_HISTORY_CARDS_CAPTURE` | History: selected past day cards                       | capture the selected past day cards          | `screen-capture-doses.spec.ts`       |
+| `MEDDIES_COPY_CAPTURE`          | Empty, no-schedule and future-schedule copy            | capture schedule copy at normal text         | `screen-capture-doses.spec.ts`       |
+| `MEDDIES_AMOUNT_CAPTURE`        | Schedule Amount inputs                                 | capture schedule amount inputs               | `screen-capture-doses.spec.ts`       |
+| `MEDDIES_RECORD_CAPTURE`        | Medication record forms, Edit details groups           | capture medication record forms and recovery | `screen-capture-record.spec.ts`      |
+| `MEDDIES_SAVE_CAPTURE`          | Save recovery and receipts                             | capture save recovery copy                   | `screen-capture-recovery.spec.ts`    |
+| `MEDDIES_READ_CAPTURE`          | Read recovery: unavailable and cached screens          | capture read recovery copy                   | `screen-capture-recovery.spec.ts`    |
+| `MEDDIES_STOCK_CAPTURE`         | Stock row, stock Drawer, Stop tracking                 | capture the Stock row and stock Drawer       | `screen-capture-stock.spec.ts`       |
+| `MEDDIES_LOW_STOCK_CAPTURE`     | Low-stock alert states                                 | capture low-stock alert states               | `screen-capture-stock.spec.ts`       |
+| `MEDDIES_ARCHIVED_CAPTURE`      | Archived medications                                   | capture archived medications                 | `screen-capture-manage.spec.ts`      |
+| `MEDDIES_ARCHIVE_CAPTURE`       | Medication archive                                     | medication archive                           | `screen-capture-manage.spec.ts`      |
+| `MEDDIES_RESTORE_CAPTURE`       | Medication restore                                     | medication restore                           | `screen-capture-manage.spec.ts`      |
+| `MEDDIES_DELETE_CAPTURE`        | Medication deletion                                    | medication deletion                          | `screen-capture-manage.spec.ts`      |
+| `MEDDIES_TOAST_CAPTURE`         | Long-label and two stacked confirmation Toasts         | long label confirmation, two stacked         | `screen-capture-manage.spec.ts`      |
+| `MEDDIES_ADD_CAPTURE`           | Cold Add medicine recording (video)                    | capture one Add tap while the list streams   | `screen-capture.spec.ts`             |
+| `MEDDIES_FOCUS_CAPTURE`         | Add medicine row focus                                 | capture Add medicine row focus               | `screen-capture.spec.ts`             |
+
 ```sh
 MEDDIES_VISUAL_OUT=/tmp/meddies-screens MEDDIES_SCREENS='/,/medications,/medications?medicine=00000000-0000-4000-8000-0000000d0001' pnpm test:browser:visual screen-capture
 ```
