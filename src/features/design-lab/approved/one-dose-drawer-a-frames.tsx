@@ -3,7 +3,6 @@ import { OneDoseDrawer } from './one-dose-drawer-a-drawers'
 import { Behind } from './one-dose-drawer-a-screens'
 import {
   dueDose,
-  laterDose,
   olderDose,
   savedOlder,
   savedSkipped,
@@ -19,36 +18,6 @@ import {
 /** One dose drawer for logging and for reviewing a saved dose (#715). */
 export const oneDoseDrawerAFrames: readonly LabFrame[] = [
   {
-    slug: '715-a1',
-    citation: '715·A1',
-    title: 'Due now, before an answer',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer medicine={scheduledMedicine} dose={dueDose} />
-      </Behind>
-    ),
-  },
-  {
-    slug: '715-a2',
-    citation: '715·A2',
-    title: 'Answered I took it',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer medicine={scheduledMedicine} dose={dueDose} start={{ outcome: 'Taken' }} />
-      </Behind>
-    ),
-  },
-  {
-    slug: '715-a3',
-    citation: '715·A3',
-    title: 'Answered I skipped it',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer medicine={scheduledMedicine} dose={dueDose} start={{ outcome: 'Skipped' }} />
-      </Behind>
-    ),
-  },
-  {
     slug: '715-a4',
     citation: '715·A4',
     title: 'Taken at open with its quick picks',
@@ -59,16 +28,6 @@ export const oneDoseDrawerAFrames: readonly LabFrame[] = [
           dose={dueDose}
           start={{ outcome: 'Taken', open: true }}
         />
-      </Behind>
-    ),
-  },
-  {
-    slug: '715-a5',
-    citation: '715·A5',
-    title: 'Later today, answered I took it',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer medicine={scheduledMedicine} dose={laterDose} start={{ outcome: 'Taken' }} />
       </Behind>
     ),
   },

@@ -60,8 +60,6 @@ function openDose(time: string, status: 'Due now' | 'Upcoming'): DoseOccurrence 
 
 /** Due now: 09:40 today. */
 export const dueDose = openDose('09:40', 'Due now')
-/** Later today: 12:00, not due yet. */
-export const laterDose = openDose('12:00', 'Upcoming')
 
 /** 08:00 today, taken at 08:05 as 1 tablet. */
 export const savedTaken: Saved = { outcome: 'Taken', local: '2026-11-09T08:05', amount: '1' }

@@ -229,35 +229,19 @@ export function DoseActions({
   const reviewAlert = needsReview && drawerOpen && (
     <DoseReviewAlert error={error} onReview={reviewCurrent} />
   )
-  // Once answered, only a saved answer being changed keeps the question.
-  const asking = !clearing && (correcting || (!recorded && editor === null))
-  const other: Outcome = editor === 'Taken' ? 'Skipped' : 'Taken'
+  // Logging keeps the question with its answer; a saved answer keeps it only while changed.
+  const asking = !clearing && (correcting || (!recorded && (editor === null || skippable)))
   const amountFooter = dose.status === 'Taken' && !correcting && amount.footer
   const actions =
     !clearing &&
     (amountFooter ||
       (editor !== null ? (
-        <>
-          <div ref={setActionsSlot} className="contents" />
-          {!recorded && skippable && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full"
-              disabled={outcomeBlocked(other)}
-              onClick={() => choose(other)}
-            >
-              {other === 'Taken' ? 'I took it instead' : 'I skipped it instead'}
-            </Button>
-          )}
-        </>
+        <div ref={setActionsSlot} className="contents" />
       ) : (
-        asking && (
+        asking &&
+        (canSnooze || snooze.attempt?.reason) && (
           <>
-            {(canSnooze || snooze.attempt?.reason) && <SnoozeFeedback state={snooze} />}
-            <Button type="button" size="drawer" className="w-full" disabled>
-              Choose what happened
-            </Button>
+            <SnoozeFeedback state={snooze} />
             {canSnooze && (
               <SnoozeButton
                 state={snooze}
@@ -388,11 +372,7 @@ export function DoseActions({
             doseId={dose.id}
             value={editor}
             disabled={outcomeBlocked}
-            onChoose={(outcome) => {
-              // The question goes away with the answer, so focus can't stay on it.
-              if (!recorded) title.current?.focus()
-              choose(outcome)
-            }}
+            onChoose={choose}
           />
         )}
         {!clearing && (!recorded || correcting || editor === 'Taken') && (
@@ -414,7 +394,6 @@ export function DoseActions({
         )}
         {!clearing && skippable && (!recorded || correcting || editor === 'Skipped') && (
           <SkippedForm
-            medicine={medicine}
             open={editor === 'Skipped'}
             saving={saving}
             reviewRequired={needsReview}
