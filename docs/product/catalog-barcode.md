@@ -93,35 +93,22 @@ These approved rules apply to the planned Scanner validation update.
 
 ## Approved catalog boundary
 
-- Manual medicine entry works without a catalog match or barcode. UserMedication, schedules and dose history must exist independently of any external CatalogProduct identifier.
-- Scanned names and catalog records are identity **hints for confirmation**, not medical advice, dose recommendations or a prescribing source.
-- Catalog replacement, corrections and imports must not cascade into changes or deletion of the user's personal medication records, stock or intake history.
-- Barcode-assisted onboarding is a later capability, not a prerequisite for the approved private-MVP manual entry flow. Source licensing, coverage and practical package recognition must be validated before vendor adoption.
+- Lookup is shipped: Catalog products are D1 rows keyed by GTIN-14, read through the Worker
+  ([catalog-products.ts](../../worker/catalog-products.ts)) with no keys to or from personal
+  tables.
+- Manual entry works without a Catalog match or barcode. A Medicine, its schedules and dose
+  history exist independently of any Catalog product identifier, and a Catalog refresh,
+  correction or import never changes or deletes them, their Stock or their history.
+- A Catalog name is an identity **hint for confirmation**, not medical advice, a dose
+  recommendation or a prescribing source.
 
-Candidate datasets and camera libraries below remain investigatory until separately selected.
+<a id="candidate-turkish-data-sources-discussed"></a><a id="before-vendorsource-selection"></a>
 
-## Candidate Turkish data sources discussed
+## Open source gates
 
-- **TİTCK** official Turkish medicines-related datasets and publications.
-- **Selçuk Ecza** catalog / barcode and Excel-style product datasets.
-- Türkiye İlaç Kataloğu datasets available via **Hugging Face**.
-- Turkish Medicine API-style community sources.
+Before relying on a Catalog source beyond the private MVP:
 
-These are research leads, not approved integrations. Earlier investigation identified a Turkish catalog dataset containing approximately 6,084 products; coverage, provenance, update cadence, completeness and permitted usage must be verified independently.
-
-## Current preferred storage direction
-
-Keep catalog data in **Cloudflare D1**, in a separately indexed model from user medication schedules and histories. Catalog changes are expected to be infrequent. Avoid introducing Redis without a measured need. An earlier local SQLite lookup approach was considered; the later D1-centric architecture is the current preference.
-
-## Before vendor/source selection
-
-- Verify data license and reuse rights; do not assume public availability means redistributable.
-- Measure coverage for currently sold Turkish medications and real package formats.
-- Check identifier normalization and GTIN/DataMatrix support.
-- Define catalog versioning, refresh/import strategy and error handling.
-- Handle unknown and duplicate identifiers, manual corrections and user confirmation.
+- Verify license and reuse rights; public availability is not redistribution permission.
+- Record provenance and measure coverage for currently sold Turkish medicines and real packs.
+- Define versioning, refresh and import, and handling of unknown and duplicate identifiers.
 - Verify camera permission and scan performance on iOS and Android PWAs.
-
-## Important boundary
-
-A catalog record provides a **product label/identity hint**, not a prescribing instruction. User-controlled schedules and historical intake belong to separate domain models.
