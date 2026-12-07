@@ -47,6 +47,10 @@ test('Settings checks session end before showing the signed-out destination and 
     page.getByText("You're signed out of Meddies in this browser.", { exact: true }),
   ).toBeVisible()
   await page.goBack()
+  // Sign-out replaced the Settings entry, so Back reaches Medications, which leaves for sign-in.
+  // Wait for sign-in so later checks and the fixture teardown run in its document.
+  await expect(page).toHaveURL(`${app.origin}/?returnTo=%2Fmedications`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Meddies' })).toBeVisible()
   await expect(page.getByText('Private draft', { exact: true })).toHaveCount(0)
   expect((await page.request.get('/api/session')).status()).toBe(401)
 })
