@@ -137,6 +137,17 @@ project, future ones included; `Static checks` runs `pnpm lint`, `pnpm format:ch
 build and every non-`@visual` journey without waiting for it. All must pass before Release
 can mutate production.
 
+`Journeys` runs in the `mcr.microsoft.com/playwright` image, pinned by the version tag of the
+installed `@playwright/test` and its sha256 digest, so Chromium and its system libraries are
+preinstalled and the job installs no browser or apt package. A Playwright upgrade updates
+the tag and digest in the same change; `tests/merge-check.test.ts` fails otherwise. Resolve
+the digest with:
+
+```sh
+curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json' \
+  https://mcr.microsoft.com/v2/playwright/manifests/v<version>-noble | grep -i docker-content-digest
+```
+
 Markdown mode is the one exception to full verification on every PR. A pull request selects it
 only when its complete diff, from the merge base of the event's base and head to the head,
 adds or edits regular, non-executable `.md` files under `docs/`, at
@@ -187,7 +198,8 @@ merge check named `Merge check (queue draft edit)` so Mergify never reads a skip
 `Merge check`.
 
 Verify and Release restore installed `node_modules` with an exact cache key: OS,
-architecture, resolved Node version, and hashes of the lockfile, package manifest and pnpm
+architecture, environment (`host`, or a job container's pinned image, so native packages
+from the runner and the image never share an entry), resolved Node version, and hashes of the lockfile, package manifest and pnpm
 install policy. A miss runs a frozen install; there are no prefix restores. Only main runs
 save the dependency cache, immediately after a successful install.
 

@@ -136,11 +136,21 @@ jobs:
     if: needs.eligibility.outputs.eligible == 'true' && needs.eligibility.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Chromium and its OS libraries come preinstalled in the image, so the job installs no
+    # browser or apt package. Keep the tag equal to package.json's `@playwright/test`, with
+    # its verified digest, and pass the same reference to setup-dependencies so host and
+    # container node_modules never share a cache entry; tests/merge-check.test.ts enforces both.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      # Playwright's recommendation for Chromium in Docker: the default 64 MB /dev/shm crashes it.
+      options: --ipc=host
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dependencies
+        with:
+          environment: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       - name: Restore Next.js build cache
         id: next-cache
         uses: actions/cache/restore@v4
@@ -171,28 +181,6 @@ jobs:
 
       - name: Worker build
         run: pnpm worker:build
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      # Restore and save separately so a failing journey still saves a fresh browser cache.
-      - name: Restore Playwright browsers
-        id: playwright-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium
-        if: (steps.playwright-cache.outputs.cache-hit != 'true')
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Save Playwright browsers
-        if: (steps.playwright-cache.outputs.cache-hit != 'true')
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
-      - name: Install Chromium system dependencies
-        if: (steps.playwright-cache.outputs.cache-hit == 'true')
-        run: pnpm exec playwright install-deps chromium
       - name: Browser journeys
         run: pnpm test:browser
       - name: Upload browser artifacts

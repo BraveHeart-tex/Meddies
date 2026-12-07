@@ -1,5 +1,9 @@
 name: Setup dependencies
 description: Restore installed dependencies or install the frozen lockfile
+inputs:
+  environment:
+    description: Where native packages run; a job container passes its pinned image reference
+    default: host
 runs:
   using: composite
   steps:
@@ -8,13 +12,14 @@ runs:
       id: node
       with:
         node-version-file: .node-version
-    # Exact matches only: native packages and install policy must match this runner.
+    # Exact matches only: native packages and install policy must match this runner and,
+    # through `environment`, its container image.
     - name: Restore installed dependencies
       id: dependencies
       uses: actions/cache/restore@v4
       with:
         path: node_modules
-        key: ${{ runner.os }}-${{ runner.arch }}-dependencies-v1-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.npmrc') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.environment }}-dependencies-v1-node-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.npmrc') }}
     - name: Install dependencies
       if: steps.dependencies.outputs.cache-hit != 'true'
       shell: bash
