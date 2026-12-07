@@ -158,25 +158,64 @@ describe('recording a dose', () => {
     },
   )
 
-  test('recording a dose reads in plain wording', async () => {
-    schedulesApi(initialNow)
+  // Catches a disabled Save placeholder, the question leaving with its answer, an "instead"
+  // button, or the skip Alert coming back (#721).
+  test('logging keeps the answer on screen, and the other answer changes it', async () => {
+    const dueNow = '2026-11-14T06:10:00.000Z' // 09:10, 10 min after the 09:00 dose
+    schedulesApi(dueNow)
+    const user = renderToday(dueNow)
+    await doses()
+    await user.click(screen.getByRole('button', { name: /^Record dose for Morning Tablet/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
+    const took = () => within(dialog).getByRole('button', { name: 'I took it' })
+    const skipped = () => within(dialog).getByRole('button', { name: 'I skipped it' })
+    const noLoggingExtras = () => {
+      expect(within(dialog).queryByRole('button', { name: /instead/ })).not.toBeInTheDocument()
+      expect(within(dialog).queryByText('Choose what happened')).not.toBeInTheDocument()
+      expect(within(dialog).queryByText('Skip this dose?')).not.toBeInTheDocument()
+    }
+
+    expect(within(dialog).getByText('What happened?')).toBeVisible()
+    expect(took()).toHaveAttribute('aria-pressed', 'false')
+    expect(skipped()).toHaveAttribute('aria-pressed', 'false')
+    expect(within(dialog).queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: /^Snooze dose for Morning Tablet/ }),
+    ).toHaveTextContent('Snooze 40 min')
+    noLoggingExtras()
+
+    await user.click(took())
+    expect(within(dialog).getByText('What happened?')).toBeVisible()
+    expect(took()).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(dialog).getByRole('group', { name: 'What you took: Morning Tablet' }),
+    ).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeEnabled()
+    expect(within(dialog).queryByRole('button', { name: /^Snooze/ })).not.toBeInTheDocument()
+    noLoggingExtras()
+
+    await user.click(skipped())
+    expect(within(dialog).getByText('What happened?')).toBeVisible()
+    expect(skipped()).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(dialog).queryByRole('group', { name: 'What you took: Morning Tablet' }),
+    ).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Save as skipped' })).toBeEnabled()
+    expect(within(dialog).queryByRole('button', { name: 'Save as taken' })).not.toBeInTheDocument()
+    noLoggingExtras()
+  })
+
+  // Catches the early-dose note coming back on a Later today dose (#721).
+  test('a Later today dose answered Taken shows no early-dose note', async () => {
+    schedulesApi(initialNow) // 08:55, before the 09:00 dose
     const user = renderToday()
     await doses()
     await user.click(screen.getByRole('button', { name: /^Record dose for Morning Tablet/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Morning Tablet' })
-    expect(within(dialog).getByText('What happened?')).toBeVisible()
-    expect(within(dialog).getByRole('button', { name: 'Choose what happened' })).toBeDisabled()
-    expect(within(dialog).queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'I skipped it' }))
-    expect(within(dialog).queryByText('What happened?')).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('heading', { name: 'Morning Tablet' })).toHaveFocus()
-    expect(within(dialog).getByRole('group', { name: 'Skip Morning Tablet' })).toHaveTextContent(
-      'Skip this dose?',
-    )
-    await user.click(within(dialog).getByRole('button', { name: 'I took it instead' }))
-    expect(
-      within(dialog).getByRole('group', { name: 'What you took: Morning Tablet' }),
-    ).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
+    expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeEnabled()
+    expect(within(dialog).queryByText(/early dose/i)).not.toBeInTheDocument()
+    expect(within(dialog).queryByText('Due now')).not.toBeInTheDocument()
   })
 
   // Catches the review losing its single fact group or Taken at not opening the saved values

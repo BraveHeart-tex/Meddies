@@ -166,13 +166,13 @@ describe('next actions', () => {
     const button = (name: string) =>
       within(screen.getByRole('dialog', { name: 'Morning Tablet' })).getByRole('button', { name })
 
-    // Catches the hero saving on tap, asking again, or opening with a locked answer.
+    // Catches the hero saving on tap, opening with nothing chosen, or a locked answer.
     test.each([
-      ['I took it', 'Save as taken', 'I skipped it instead', 'Save as skipped'],
-      ['I skipped it', 'Save as skipped', 'I took it instead', 'Save as taken'],
+      ['I took it', 'Save as taken', 'I skipped it', 'Save as skipped'],
+      ['I skipped it', 'Save as skipped', 'I took it', 'Save as taken'],
     ])(
-      '%s opens the drawer without asking again, and the answer can change, saving nothing',
-      async (tapped, save, instead, otherSave) => {
+      '%s opens the drawer with that answer chosen, and the other answer changes it, saving nothing',
+      async (tapped, save, other, otherSave) => {
         twoDoses()
         const writes: string[] = []
         server.events.on('request:start', ({ request }) => {
@@ -183,8 +183,10 @@ describe('next actions', () => {
         await user.click(screen.getByRole('button', { name: `${tapped}, Morning Tablet at 09:00` }))
         await screen.findByRole('dialog', { name: 'Morning Tablet' })
         expect(button(save)).toBeEnabled()
-        expect(screen.queryByText('What happened?')).not.toBeInTheDocument()
-        await user.click(button(instead))
+        expect(button(tapped)).toHaveAttribute('aria-pressed', 'true')
+        expect(screen.queryByRole('button', { name: /instead/ })).not.toBeInTheDocument()
+        await user.click(button(other))
+        expect(button(other)).toHaveAttribute('aria-pressed', 'true')
         expect(button(otherSave)).toBeEnabled()
         expect(screen.queryByRole('button', { name: save })).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Close dose details' }))

@@ -127,12 +127,20 @@ test('the daily routine runs from Today through History to sign out', async ({ p
 
   await test.step('a Not logged row opens with no outcome chosen', async () => {
     await doseTrigger(ironRow, iron).click()
-    await expect(dialog.getByRole('button', { name: 'Choose what happened' })).toBeDisabled()
+    await expect(dialog.getByText('What happened?')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'I skipped it' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await expect(dialog.getByRole('button', { name: /^Save/ })).toHaveCount(0)
   })
 
   await test.step('Skip names the dose, records nothing else and returns focus', async () => {
     await dialog.getByRole('button', { name: 'I skipped it' }).click()
-    await expect(dialog.getByRole('group', { name: `Skip ${iron}` })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'I skipped it' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
     await expect(toastMessage(page, `${iron} 08:00 · Skipped`)).toBeVisible()
     await expectFocusReturned(ironRow)
@@ -209,7 +217,8 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await doseTrigger(pastIron, iron).click()
     await expect(dialog).toContainText(iron)
     await expect(dialog).toContainText('08:00')
-    await expect(dialog.getByRole('button', { name: 'Choose what happened' })).toBeDisabled()
+    await expect(dialog.getByText('What happened?')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: /^Save/ })).toHaveCount(0)
     await dialog.getByRole('button', { name: 'Close dose details' }).click()
     await expectFocusReturned(pastIron)
     await expect(pastIron).toContainText('Not logged')
@@ -220,7 +229,6 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await dialog.getByRole('button', { name: `I skipped it instead, ${omega} at 14:00` }).click()
     await expect(dialog.getByRole('button', { name: 'I took it' })).toBeDisabled()
     await dialog.getByRole('button', { name: 'I skipped it' }).click()
-    await expect(dialog.getByRole('group', { name: `Skip ${omega}` })).toBeVisible()
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
     await expect(
       toastMessage(page, new RegExp(`^${omega} 14:00 on Thu 14 Jun · Changed to Skipped`)),

@@ -27,7 +27,7 @@ const dose: DoseOccurrence = {
 const beforeTheMinute = '2026-11-05T05:59:00.000Z'
 const duringTheMinute = '2026-11-05T06:00:30.000Z'
 const afterTheMinute = '2026-11-05T06:01:00.000Z'
-const earlyAlert = 'Saving now records an early dose.'
+const earlyNote = /early dose/i
 
 /** The form with its Taken time choices in view. */
 async function renderForm(serverNow: string, restore?: Parameters<typeof TakenForm>[0]['restore']) {
@@ -56,18 +56,22 @@ async function renderForm(serverNow: string, restore?: Parameters<typeof TakenFo
 
 const scheduledChoice = () => queryTakenTime('At 09:00')
 
-test('before the scheduled minute the form warns and hides the scheduled choice', async () => {
+// A Later today dose answered Taken (#721): catches the early-dose note coming back, or Now
+// being refused before the scheduled minute.
+test('before the scheduled minute the form shows no early-dose note and hides the scheduled choice', async () => {
   await renderForm(beforeTheMinute)
-  expect(screen.getByText(earlyAlert)).toBeVisible()
+  expect(screen.queryByText(earlyNote)).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(queryTakenTime(nowTime)).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Save as taken' })).toBeEnabled()
   expect(scheduledChoice()).not.toBeInTheDocument()
 })
 
-test('during the scheduled minute the form offers Now and another time, not the scheduled one, with no warning', async () => {
+test('during the scheduled minute the form offers Now and another time, not the scheduled one', async () => {
   await renderForm(duringTheMinute)
   expect(queryTakenTime(nowTime)).toBeVisible()
   expect(queryTakenTime(earlierTime)).toBeVisible()
   expect(scheduledChoice()).not.toBeInTheDocument()
-  expect(screen.queryByText(earlyAlert)).not.toBeInTheDocument()
 })
 
 test('the scheduled choice appears from the next minute without changing the selection', async () => {
@@ -77,7 +81,6 @@ test('the scheduled choice appears from the next minute without changing the sel
   await waitFor(() => expect(scheduledChoice()).toBeVisible())
   expect(scheduledChoice()).toHaveAttribute('aria-pressed', 'false')
   expect(queryTakenTime(nowTime)).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.queryByText(earlyAlert)).not.toBeInTheDocument()
 })
 
 test('a restored scheduled choice keeps rendering during the scheduled minute', async () => {
@@ -96,18 +99,6 @@ async function pickHour(user: ReturnType<typeof userEvent.setup>, hour: string) 
 
 const futureError = 'Choose a time that has passed.'
 
-// Regression: the early-dose alert followed the clock, so it stayed beside another chosen time.
-test('the early-dose alert shows only while Now is chosen', async () => {
-  const { user } = await renderForm(beforeTheMinute)
-  expect(screen.getByText(earlyAlert)).toBeVisible()
-  await pickTakenTime(user, '10 min ago')
-  expect(screen.queryByText(earlyAlert)).not.toBeInTheDocument()
-  await pickTakenTime(user, nowTime)
-  expect(screen.getByText(earlyAlert)).toBeVisible()
-  await pickTakenTime(user, earlierTime)
-  expect(screen.queryByText(earlyAlert)).not.toBeInTheDocument()
-})
-
 // Regression: a future Earlier time was rejected only after Save.
 test('a future Earlier time shows its error as soon as it is picked, and a past one clears it', async () => {
   const { user } = await renderForm(beforeTheMinute)
@@ -115,7 +106,6 @@ test('a future Earlier time shows its error as soon as it is picked, and a past 
   await pickTakenTime(user, earlierTime)
   await pickHour(user, '10')
   expect(screen.getByText(futureError)).toBeVisible()
-  expect(screen.queryByText(earlyAlert)).not.toBeInTheDocument()
   await pickHour(user, '08')
   expect(screen.queryByText(futureError)).not.toBeInTheDocument()
 })
