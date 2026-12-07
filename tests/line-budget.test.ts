@@ -12,7 +12,7 @@ test(
     const testDir = mkdtempSync('tests/line-budget-fixtures-')
     onTestFinished(() => rmSync(testDir, { recursive: true, force: true }))
 
-    const sourceFiles = [379, 380, 400, 401].map((count) => {
+    const sourceFiles = [379, 380, 400].map((count) => {
       const file = join(sourceDir, `count-${count}.ts`)
       writeFileSync(
         file,
@@ -34,6 +34,31 @@ test(
       `${sourceFiles[1]}: 380`,
       `${sourceFiles[2]}: 400`,
       `${testFile}: 380`,
+    ])
+  },
+)
+
+test(
+  'line-budget reports every file over 400 counted lines and fails',
+  { timeout: 30_000 },
+  (t) => {
+    const sourceDir = mkdtempSync('src/line-budget-fixtures-')
+    t.onTestFinished(() => rmSync(sourceDir, { recursive: true, force: true }))
+    const files = [401, 425].map((count) => {
+      const file = join(sourceDir, `count-${count}.ts`)
+      writeFileSync(file, '\n// Skipped line\n' + 'void 0\n'.repeat(count))
+      return file
+    })
+    const result = spawnSync(process.execPath, ['scripts/line-budget.mjs', ...files], {
+      encoding: 'utf8',
+      timeout: 25_000,
+    })
+    if (result.error) throw result.error
+
+    expect(result.status, result.stdout + result.stderr).toBe(1)
+    expect(result.stdout.trim().split('\n')).toEqual([
+      `${files[0]}: 401 (1 over 400-line limit)`,
+      `${files[1]}: 425 (25 over 400-line limit)`,
     ])
   },
 )

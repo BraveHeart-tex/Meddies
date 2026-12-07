@@ -117,7 +117,8 @@ Work **lean** throughout:
    one-line reason.
 
 7. **Verify locally.** Start only after implementation, tests, captures, outlines, review
-   fixes and targeted checks are complete, with no changes ongoing.
+   fixes and targeted checks are complete, with no changes ongoing. Before final broad checks,
+   every Step 4 acceptance assertion and affected component test must pass cleanly in targeted runs.
    Reload `base=$(cat /tmp/meddies-issue-<n>/base)`. Run checks from [validation order](../../../docs/verification.md#required-checks):
    `pnpm typecheck`, changed-file lint and the issue's required proof; `pnpm format:check`
    alone for docs-only changes. `pnpm verify:local` is for reproducing a Verify failure, not
@@ -142,7 +143,9 @@ Work **lean** throughout:
 
 9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): run one
    background `node scripts/wait-pr.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"` and yield
-   to its completion. It reports state changes and a heartbeat; no manual polling, repeated
+   to its completion. In Codex, use the longest supported `yield_time_ms` per wait call
+   (e.g. `120000`-`300000`), never short (`1000`-`10000`) polling waits.
+   It reports state changes and a heartbeat; no manual polling, repeated
    status checks or status spam. On a failure read the failed job log
    (`scripts/gh.sh run view <run> --log-failed`), fix and push. If main moved, rebase, recompute
    `/tmp/meddies-issue-<n>/base` and push. After each push to the open PR, run

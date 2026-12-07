@@ -30,5 +30,8 @@ for (const file of process.argv.slice(2)) {
   if (!diagnostic) continue
   const count = diagnostic.message.match(/^File has too many lines \((\d+)\)\./)?.[1]
   if (!count) throw new Error(`${file}: Unexpected max-lines diagnostic: ${diagnostic.message}`)
-  if (Number(count) >= minLines && Number(count) <= maxLines) console.log(`${file}: ${count}`)
+  if (Number(count) > maxLines) {
+    console.log(`${file}: ${count} (${Number(count) - maxLines} over ${maxLines}-line limit)`)
+    process.exitCode = 1
+  } else if (Number(count) >= minLines) console.log(`${file}: ${count}`)
 }

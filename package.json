@@ -16,7 +16,7 @@
   "scripts": {
     "test": "pnpm worker:build && vitest run",
     "test:unit": "vitest run --project unit --project lint-rules --project component",
-    "test:related": "vitest related --run --project unit --project lint-rules --project component --project tooling",
+    "test:related": "node scripts/test-related.mjs",
     "test:tooling": "vitest run --project tooling",
     "test:integration": "pnpm worker:build && vitest run --project integration",
     "test:browser": "playwright test --project=phone --grep-invert @visual",
