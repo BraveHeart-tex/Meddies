@@ -92,8 +92,7 @@ scheduled time in the heading and names its actual Taken time and quantity separ
 - Clear dose: `{head} Cleared`.
 
 When Taken time falls on a different day, name that day. Use the date formats above, including
-the year when it differs from the current Istanbul year. Keep the existing delivery,
-deduplication, timeout and action behavior.
+the year when it differs from the current Istanbul year.
 
 ## Reminder wording
 
@@ -129,17 +128,17 @@ Both versions use a title only.
 
 ## Snooze wording
 
-While it asks "What happened?" with nothing chosen, the dose drawer's footer offers only
-"Snooze 40 min". While saving it reads "Snoozing...". Only server confirmation adds the status "Reminder at {time}", or
-"No reminder" / "{time} is in quiet hours." Snooze never creates a Toast or implies intake
-or guaranteed delivery.
+The action reads "Snooze 40 min", and "Snoozing..." while saving. A confirmed Snooze reads
+"Reminder at {time}", or "No reminder" / "{time} is in quiet hours." Snooze copy never
+implies intake or guaranteed delivery. Placement and behavior: [DESIGN.md](../DESIGN.md#screens)
+and [Snooze saves](client-state.md#saves).
 
 A rejection uses "Not saved." with its reason:
 
 - Notifications off: "Turn on notifications to snooze." and "Open Settings".
 - No slots: "No reminders are left for this dose."
 - Expired: "It's too late to snooze this dose."
-- Already pending: "This dose is already snoozed." Refresh to show its reminder time.
+- Already pending: "This dose is already snoozed."
 - Remaining slot in Quiet hours: "No reminder is left outside quiet hours."
 - Changed dose: "This dose has changed. Check what's saved now." and "Check what's saved".
 
@@ -183,10 +182,8 @@ Say what happened, what is safe, and what to do next.
 
 ## Calibration examples
 
-The target warmth.
-
-Skipping is confirmed by its chosen answer and “Save as skipped”, with no extra question. Dose strength
-disclosure names the strength based on the Taken time, or says the dose will be saved without one.
+The target warmth. Dose strength disclosure names the strength for the Taken time, or says the
+dose will be saved without one.
 
 | Instead of                                                       | Write                                                                                       |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -202,10 +199,8 @@ For Strength, keep the pack example short: “On the pack, e.g. 200 mg. Not your
 - **Archive:** “Moves to Archived medications and stops the schedule. Unsent reminders are
   cancelled. History and stock stay unchanged. You can restore it later.”
 - **Restore:** “Returns to Medications. Its schedule and reminders won’t restart.”
-- Keep “unsent” so the copy does not promise recall of submitted pushes. An empty Archived
-  medications list needs only its heading; a populated list needs no introductory filler.
-- Delete remains available only for a medication that has never had a schedule or dose, and its
-  confirmation says deletion cannot be undone.
+- Keep “unsent” so the copy does not promise recall of submitted pushes.
+- **Delete:** the confirmation says deletion cannot be undone.
 
 ## Scheduling examples
 
