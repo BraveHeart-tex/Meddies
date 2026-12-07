@@ -126,16 +126,22 @@ const steps = (block: string, matrix: Record<string, string> = {}) =>
     .replace(/\n *#.*/g, '')
     .split('\n      - ')
     .slice(1)
+    .map((step) => step.trimEnd())
 
-test('Verify gates parallel Vitest shards and journeys behind one eligibility check', () => {
+const staticCommands = ['pnpm lint', 'pnpm format:check', 'pnpm typecheck']
+
+test('Verify gates parallel Vitest shards, Static checks and journeys behind one eligibility check', () => {
   const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
   expect(workflow).toContain('value: ${{ jobs.eligibility.outputs.eligible }}')
   expect(workflow.match(/node scripts\/release-guard.mjs/g)).toHaveLength(1)
-  for (const job of ['vitest', 'journeys']) {
+  for (const job of ['vitest', 'static', 'journeys']) {
     const block = verifyJob(workflow, job)
-    expect(block).toContain('needs: eligibility')
+    expect(block).toMatch(/\n    needs: eligibility\n/)
     expect(block).toContain("if: needs.eligibility.outputs.eligible == 'true'")
-    expect(block).toContain('run: pnpm build')
+    expect(block).not.toContain('continue-on-error')
+  }
+  for (const job of ['vitest', 'journeys']) {
+    expect(verifyJob(workflow, job)).toContain('run: pnpm build')
   }
   expect(verifyJob(workflow, 'journeys')).toContain('run: pnpm test:browser')
   const vitest = verifyJob(workflow, 'vitest')
@@ -152,16 +158,47 @@ test('Verify gates parallel Vitest shards and journeys behind one eligibility ch
       expect(at(prerequisite)).toBeLessThan(slice)
     }
   }
-  // scripts/wait-code-checks.mjs requires `Vitest 1/2` and `Vitest 2/2` by these names.
+  // scripts/wait-code-checks.mjs requires `Vitest 1/2`, `Vitest 2/2` and `Static checks`
+  // by these names.
   expect(vitest).toContain('name: Vitest ${{ matrix.shard }}/2')
-  const release = readFileSync(resolve('.github/workflows/release.yml'), 'utf8')
-  expect(release).toContain('needs: verify')
-  expect(release).toContain("if: needs.verify.outputs.eligible == 'true'")
+  expect(verifyJob(workflow, 'static')).toContain('name: Static checks')
 })
 
-// Shards skip only the build's duplicate typecheck; Journeys keeps the explicit app and
-// Worker gate (`pnpm typecheck`) before its own build in the same Verify run.
-test('Verify skips build typechecking only in build steps after a mandatory typecheck', () => {
+// Regression (#731): each static command runs once, in its own job on its own runner, and
+// no job waits on it, so Journeys starts its build without the static commands.
+test('Verify runs each static command once in Static checks, which no job waits on', () => {
+  const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
+  const run = steps(verifyJob(workflow, 'static'))
+  expect(run.slice(0, 2)).toEqual([
+    'uses: actions/checkout@v4\n        with:\n          persist-credentials: false',
+    'uses: ./.github/actions/setup-dependencies',
+  ])
+  expect(run.slice(2)).toEqual(staticCommands.map((command) => `run: ${command}`))
+  for (const command of staticCommands) {
+    expect(workflow.split('\n').filter((line) => line.endsWith(`run: ${command}`))).toHaveLength(1)
+  }
+  expect(workflow).not.toMatch(/needs:.*static/)
+  expect(verifyJob(workflow, 'journeys')).not.toMatch(/pnpm (lint|format:check|typecheck)\b/)
+})
+
+// A failed Static checks fails the reusable Verify call; the release job needs that call
+// with no status function, so a static failure skips every production mutation.
+test('Release requires the whole reusable Verify, Static checks included', () => {
+  const release = readFileSync(resolve('.github/workflows/release.yml'), 'utf8')
+  const verify = verifyJob(release, 'verify')
+  expect(verify).toContain('uses: ./.github/workflows/verify.yml')
+  expect(verify).not.toContain('continue-on-error')
+  const job = verifyJob(release, 'release')
+  expect(job).toContain('needs: verify')
+  expect(job).toContain("if: needs.verify.outputs.eligible == 'true'")
+  expect(job.split('\n    steps:\n')[0]).not.toMatch(
+    /always\(\)|failure\(\)|cancelled\(\)|!success/,
+  )
+})
+
+// Builds skip only their duplicate typecheck; Static checks keeps the explicit app and
+// Worker gate (`pnpm typecheck`) in the same Verify run.
+test('Verify skips build typechecking only in build steps while Static checks typechecks', () => {
   const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
   expect(workflow.match(/CI_SKIP_BUILD_TYPECHECK/g)).toHaveLength(2)
   for (const job of ['vitest', 'journeys']) {
@@ -172,9 +209,6 @@ test('Verify skips build typechecking only in build steps after a mandatory type
     expect(skipping).toHaveLength(1)
     expect(skipping[0]).toMatch(/CI_SKIP_BUILD_TYPECHECK: '1'[\s\S]*\n {8}run: pnpm build$/)
   }
-  const journeys = steps(verifyJob(workflow, 'journeys'))
-  const typecheck = journeys.indexOf('run: pnpm typecheck')
-  expect(typecheck).toBeGreaterThan(-1)
-  expect(typecheck).toBeLessThan(journeys.findIndex((step) => step.endsWith('run: pnpm build')))
-  expect(verifyJob(workflow, 'journeys')).not.toContain('continue-on-error')
+  expect(steps(verifyJob(workflow, 'static'))).toContain('run: pnpm typecheck')
+  expect(verifyJob(workflow, 'static')).not.toContain('CI_SKIP_BUILD_TYPECHECK')
 })

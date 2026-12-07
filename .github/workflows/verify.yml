@@ -59,8 +59,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dependencies
-      # HTTP integration tests start the production server from this build. Journeys runs
-      # the explicit app and Worker typecheck, so this build skips its duplicate one.
+      # HTTP integration tests start the production server from this build. Static checks
+      # runs the explicit app and Worker typecheck, so this build skips its duplicate one.
       - name: Production build
         env:
           CI_SKIP_BUILD_TYPECHECK: '1'
@@ -72,8 +72,11 @@ jobs:
       - name: Vitest shard
         run: pnpm exec vitest run --shard=${{ matrix.shard }}/2
 
-  journeys:
-    name: Journeys
+  # Runs beside the builds: every Verify build skips its duplicate typecheck because this
+  # job's `pnpm typecheck` gates the app and Worker in the same run.
+  static:
+    # wait-code-checks.mjs requires this job by name; change both together.
+    name: Static checks
     needs: eligibility
     if: needs.eligibility.outputs.eligible == 'true'
     runs-on: ubuntu-latest
@@ -86,6 +89,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+
+  journeys:
+    name: Journeys
+    needs: eligibility
+    if: needs.eligibility.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-dependencies
       - name: Restore Next.js build cache
         id: next-cache
         uses: actions/cache/restore@v4

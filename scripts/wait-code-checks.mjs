@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Verify's matrix names one Vitest job per shard; both must succeed.
-const required = ['Release eligibility', 'Vitest 1/2', 'Vitest 2/2', 'Journeys']
+const required = ['Release eligibility', 'Vitest 1/2', 'Vitest 2/2', 'Static checks', 'Journeys']
 const gh = fileURLToPath(new URL('./gh.sh', import.meta.url))
 
 export function codeCheckState(runs, jobs, { head, branch, repository }) {
