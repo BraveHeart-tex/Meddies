@@ -24,7 +24,7 @@ Writes require connectivity, and the open session keeps loaded data, drafts and 
 
 - Today's doses and the next required action.
 - My Medications with current inventory.
-- Add a medication manually first, with barcode-assisted setup as a subsequent slice.
+- Add a medication manually; barcode-assisted setup only fills the same form ([topic 05](./catalog-barcode.md#scope)).
 - Define recurring dose schedules.
 - Mark scheduled doses taken or skipped, with a clear history.
 - Installable experience on iPhone and Android.
@@ -41,3 +41,7 @@ Clarity and reliable medication records take precedence over reward mechanics. T
 ## Explicit private-MVP exclusions
 
 No public registration or multi-tenant/caregiver features; medical advice, drug-interaction or dosage recommendations; Medicine types or Quantity units outside [Medicine types and quantity units](./medication-domain.md#medicine-types-and-quantity-units); taper or alternating-cycle schedules; recurrence anchored to actual intake or automatic travel-timezone adaptation; email reminder delivery, unlimited follow-ups or inferred missed intake; real-time cross-device synchronization, advertising analytics or speculative infrastructure. Barcode-assisted lookup follows the manual-medicine core and requires independent rights/device validation.
+
+## Delivery guardrails
+
+Tickets are vertical slices per [ticket shape](../tickets.md#shape); progress lives in GitHub issues. Prove risky mobile-platform capabilities on a real device early, and do not build horizontal infrastructure that cannot yet demonstrate the core promise.

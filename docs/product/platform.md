@@ -1,19 +1,23 @@
 # 06 - Architecture, Storage & Integration
 
-## Selected architecture and evidence status
+How it is built and run: [architecture](../architecture.md) and [deployment](../deployment.md).
+Spike history lives in #3-#7.
 
-| Concern               | Selected or preferred direction                                                                                                                         | Evidence / remaining work                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Client / app host     | **Next.js mobile-first PWA on Vercel**                                                                                                                  | Vercel deployment demonstrated in #3                              |
-| D1 access boundary    | **Authenticated Cloudflare Worker** called by Vercel Node                                                                                               | Remote path demonstrated in #5; hardening separate                |
-| Background scheduling | **Cloudflare Cron Trigger / Worker** every minute, with an authenticated command for the approved [cron-job.org](http://cron-job.org) alternative (#30) | Reliability validation still required                             |
-| Durable persistence   | **Cloudflare D1 with Drizzle ORM** via Worker                                                                                                           | Remote migration, atomic writes and claims demonstrated in #5     |
-| Push                  | **Firebase Cloud Messaging**                                                                                                                            | Real-iPhone closed and locked delivery shown in #6; sender in #30 |
-| Medication catalog    | Indexed D1 catalog tables separate from user records                                                                                                    | Data licensing and coverage unresolved                            |
-| Cache                 | **No Redis by default**                                                                                                                                 | Add only on measured need                                         |
-| Database alternatives | **Neon/PostgreSQL** acceptable conditional fallback; Convex not selected                                                                                | No D1 blocker currently warrants fallback                         |
+<a id="selected-architecture-and-evidence-status"></a>
 
-The D1 decision prioritizes a cost-conscious, low-operations setup for a very small initial audience while preserving production engineering practices. **Neon inactivity behavior was a concern** and Convex was considered more BaaS than needed.
+## Selected architecture
+
+- **App:** Next.js mobile-first PWA on Vercel.
+- **Data:** Cloudflare D1 with Drizzle, reached only through an authenticated Cloudflare Worker
+  called by Vercel Node. D1 was chosen for low cost and low operations at a very small audience.
+- **Scheduling:** a Worker Cron Trigger every minute, with an authenticated command for the
+  approved [cron-job.org](http://cron-job.org) alternative (#30).
+- **Push:** Firebase Cloud Messaging.
+- **Catalog:** indexed D1 tables kept separate from user records.
+- **No Redis** without a measured need. Standard Web Push, Neon/PostgreSQL and an external
+  scheduler are conditional fallbacks, not parallel deployments; no D1 blocker warrants one.
+  Keep shared behavior independent of invocation transport; avoid generic multi-provider
+  frameworks without a measured need.
 
 ## Frontend streaming, Query and session contract - approved November 6, 2026
 
@@ -39,18 +43,6 @@ These are conceptual modules, not a finalized table schema.
 - Observability sufficient to distinguish scheduled delivery, provider acceptance, user receipt and explicit intake.
 - Online writes and in-memory session recovery follow the topic 02 [session contract](./ux-journeys.md#session-contract).
 
-## Feasibility evidence and remaining gates
-
-| Evidence | Established boundary                                                                                                                          | Still not established                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| #3       | Isolated Next.js/Vercel deployment and measured sample request limits                                                                         | Sustained throughput, complete production readiness                                        |
-| #4       | Google allowlist/session lifecycle tested in a narrow deployment, with user-observed real-account checks                                      | Final production revocation/ownership policies                                             |
-| #5       | Vercel to authenticated Worker to D1/Drizzle, remote migration, atomic stock/intake rollback, idempotency and competing reminder-claim leases | Full production schema and capacity, provider delivery guarantees                          |
-| #7       | Synthetic encrypted D1 → private R2 → isolated D1 restore and independent key-recovery round trip                                             | Automated daily schedule, independent key custody, live restore and deleted-account safety |
-| #6       | Real-iPhone (iOS 27.2.1) Home Screen install, permission from a tap, closed and locked FCM delivery, Focus and revoked permission             | Worker sender credentials, tap navigation and reinstall (#30)                              |
-
-Keep shared application behavior independent of invocation transport; avoid generic multi-provider frameworks without a measured need. Standard Web Push, Neon/PostgreSQL and an authenticated external scheduler are conditional fallbacks, not parallel MVP deployments.
-
 ## Approved operations, privacy and recovery requirements
 
 - Private Google identity limited to an allowlist of approved accounts, each with its own data; server-side ownership checks and private deployment configuration; no hard-coded global user. Personal medication/catalog storage remain logically separate, and catalog replacements must never modify personal history.
@@ -69,6 +61,12 @@ Keep shared application behavior independent of invocation transport; avoid gene
 - **User and device:** A focused set of browser accessibility, cached-navigation and online uncertainty/conflict journeys plus mandatory real-iPhone closed-app/locked-device notification and deep-link tests. Browser or simulator tests do not establish iPhone push delivery.
 - **Failures:** Cover retries, partial acceptance, stale dose writes against tracked Stock, stale reminder processing, backup failures, history/account deletion, and deleted-account suppression on restore. Topic 02 governs session and export/deletion expectations.
 
+<a id="feasibility-evidence-and-remaining-gates"></a>
+
 ## Evidence limits
 
-The evidence table proves only narrow runtime properties. Capacity, long-term quotas and pricing, production correctness, real-iPhone delivery, backup automation and deleted-account recovery each need recorded evidence before any production-readiness claim.
+The spikes (#3-#7) proved only narrow runtime properties. Before any production-readiness claim,
+record evidence for: sustained throughput, capacity, long-term quotas and pricing; the full
+production schema and final revocation and ownership policies; provider delivery guarantees and
+real-iPhone delivery; minute scheduler reliability; and an automated daily backup schedule, independent key custody, live
+restore and deleted-account safety on restore.
