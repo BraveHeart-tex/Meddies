@@ -85,11 +85,19 @@ const codeRun = {
   conclusion: 'success',
 }
 const shards = ['Vitest 1/2', 'Vitest 2/2']
-const codeJobs = ['Release eligibility', ...shards, 'Static checks', 'Journeys'].map((name) => ({
+const job = (name: string, conclusion: string | null = 'success') => ({
   name,
   status: 'completed',
-  conclusion: 'success',
-}))
+  conclusion,
+})
+const fullPath = [...shards, 'Static checks', 'Journeys']
+const codeJobs = ['Release eligibility', 'Verify mode: full', ...fullPath].map((name) => job(name))
+const markdownJobs = [
+  job('Release eligibility'),
+  job('Verify mode: markdown'),
+  job('Markdown checks'),
+  ...fullPath.map((name) => job(name, 'skipped')),
+]
 
 test('the aggregate CLI reads Verify runs for the exact head and requires their jobs', () => {
   const dir = mkdtempSync(join(tmpdir(), 'meddies-code-checks-'))
@@ -168,8 +176,8 @@ test('a newer failed or pending Verify supersedes an older green run', () => {
 test.each(['failure', 'cancelled', 'skipped', null])(
   'rejects code jobs that are %s',
   (conclusion) => {
-    for (const job of codeJobs) {
-      const jobs = codeJobs.map((entry) => (entry === job ? { ...job, conclusion } : entry))
+    for (const target of codeJobs) {
+      const jobs = codeJobs.map((entry) => (entry === target ? { ...target, conclusion } : entry))
       expect(codeCheckState([codeRun], jobs, expected).result).toBe('failed')
     }
     expect(codeCheckState([codeRun], [], expected).result).toBe('failed')
@@ -253,4 +261,72 @@ test('only Mergify queue-draft edits skip metadata and name the gate apart', () 
     expect(skipped({ ...github, event: { ...github.event, action } })).toBe(false)
   }
   expect(workflow).toContain("&& 'Merge check (queue draft edit)' || 'Merge check'")
+})
+
+// Regression (#732): a Markdown-only PR passes on its lightweight path only when that path
+// is the one Verify selected and proved; skipped heavy jobs alone never certify it.
+test('each mode passes only with a successful proof and its own path', () => {
+  expect(codeCheckState([codeRun], codeJobs, expected)).toMatchObject({
+    result: 'passed',
+    mode: 'full',
+  })
+  expect(codeCheckState([codeRun], markdownJobs, expected)).toMatchObject({
+    result: 'passed',
+    mode: 'markdown',
+  })
+  const fullWithMarkdownSkipped = [...codeJobs, job('Markdown checks', 'skipped')]
+  expect(codeCheckState([codeRun], fullWithMarkdownSkipped, expected).result).toBe('passed')
+})
+
+test.each(['missing', 'failure', 'skipped', 'cancelled'])(
+  'markdown mode fails when Markdown checks is %s',
+  (outcome) => {
+    const jobs = markdownJobs.flatMap((entry) =>
+      entry.name !== 'Markdown checks'
+        ? [entry]
+        : outcome === 'missing'
+          ? []
+          : [job('Markdown checks', outcome)],
+    )
+    expect(codeCheckState([codeRun], jobs, expected).result).toBe('failed')
+  },
+)
+
+test('a missing, unsuccessful, duplicated or unknown mode proof fails', () => {
+  const withProofs = (jobs: ReturnType<typeof job>[], ...proofs: ReturnType<typeof job>[]) =>
+    jobs.filter((entry) => !entry.name.startsWith('Verify mode: ')).concat(proofs)
+  for (const jobs of [codeJobs, markdownJobs]) {
+    const proof = jobs.find((entry) => entry.name.startsWith('Verify mode: '))!
+    for (const proofs of [
+      [],
+      [job(proof.name, 'failure')],
+      [job(proof.name, 'skipped')],
+      [job(proof.name, 'cancelled')],
+      [job(proof.name, null)],
+      [job('Verify mode: ')],
+      [job('Verify mode: light')],
+      [job('Verify mode: full'), job('Verify mode: markdown')],
+      [proof, proof],
+    ])
+      expect(codeCheckState([codeRun], withProofs(jobs, ...proofs), expected).result).toBe('failed')
+  }
+})
+
+test('the other path having run contradicts the selected mode', () => {
+  // Markdown proof, but heavy jobs ran, or only skipped heavy jobs and no Markdown checks.
+  for (const name of fullPath) {
+    const ran = markdownJobs.map((entry) => (entry.name === name ? job(name) : entry))
+    expect(codeCheckState([codeRun], ran, expected).result).toBe('failed')
+  }
+  const skippedOnly = markdownJobs.filter((entry) => entry.name !== 'Markdown checks')
+  expect(codeCheckState([codeRun], skippedOnly, expected).result).toBe('failed')
+  // Full proof with a successful or failed Markdown job, or with only the Markdown path.
+  for (const conclusion of ['success', 'failure'])
+    expect(
+      codeCheckState([codeRun], [...codeJobs, job('Markdown checks', conclusion)], expected).result,
+    ).toBe('failed')
+  const markdownAsFull = markdownJobs.map((entry) =>
+    entry.name === 'Verify mode: markdown' ? job('Verify mode: full') : entry,
+  )
+  expect(codeCheckState([codeRun], markdownAsFull, expected).result).toBe('failed')
 })

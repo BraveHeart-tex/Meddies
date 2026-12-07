@@ -129,6 +129,9 @@ const steps = (block: string, matrix: Record<string, string> = {}) =>
     .map((step) => step.trimEnd())
 
 const staticCommands = ['pnpm lint', 'pnpm format:check', 'pnpm typecheck']
+const eligible = "needs.eligibility.outputs.eligible == 'true'"
+const fullPath = `${eligible} && needs.eligibility.outputs.mode == 'full'`
+const markdownPath = `${eligible} && needs.eligibility.outputs.mode == 'markdown'`
 
 test('Verify gates parallel Vitest shards, Static checks and journeys behind one eligibility check', () => {
   const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
@@ -137,7 +140,7 @@ test('Verify gates parallel Vitest shards, Static checks and journeys behind one
   for (const job of ['vitest', 'static', 'journeys']) {
     const block = verifyJob(workflow, job)
     expect(block).toMatch(/\n    needs: eligibility\n/)
-    expect(block).toContain("if: needs.eligibility.outputs.eligible == 'true'")
+    expect(block).toContain(`if: ${fullPath}\n`)
     expect(block).not.toContain('continue-on-error')
   }
   for (const job of ['vitest', 'journeys']) {
@@ -174,8 +177,10 @@ test('Verify runs each static command once in Static checks, which no job waits 
     'uses: ./.github/actions/setup-dependencies',
   ])
   expect(run.slice(2)).toEqual(staticCommands.map((command) => `run: ${command}`))
+  // Markdown checks runs its own format check on the lightweight path, never with these.
+  const fullJobs = workflow.replace(`\n  markdown:\n${verifyJob(workflow, 'markdown')}`, '\n')
   for (const command of staticCommands) {
-    expect(workflow.split('\n').filter((line) => line.endsWith(`run: ${command}`))).toHaveLength(1)
+    expect(fullJobs.split('\n').filter((line) => line.endsWith(`run: ${command}`))).toHaveLength(1)
   }
   expect(workflow).not.toMatch(/needs:.*static/)
   expect(verifyJob(workflow, 'journeys')).not.toMatch(/pnpm (lint|format:check|typecheck)\b/)
@@ -211,4 +216,65 @@ test('Verify skips build typechecking only in build steps while Static checks ty
   }
   expect(steps(verifyJob(workflow, 'static'))).toContain('run: pnpm typecheck')
   expect(verifyJob(workflow, 'static')).not.toContain('CI_SKIP_BUILD_TYPECHECK')
+})
+
+// Regression (#732): a Markdown-only PR runs formatting and the citation suite with no
+// production build, Worker build or browser; every heavy job needs the full mode.
+test('Verify routes the lightweight path to Markdown checks and heavy jobs to full', () => {
+  const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
+  const markdown = verifyJob(workflow, 'markdown')
+  expect(markdown).toContain('name: Markdown checks')
+  expect(markdown).toMatch(/\n    needs: eligibility\n/)
+  expect(markdown).toContain(`if: ${markdownPath}\n`)
+  expect(steps(markdown).slice(2)).toEqual([
+    'run: pnpm format:check',
+    'run: pnpm exec vitest run --project unit tests/design-citations.test.ts',
+  ])
+  expect(markdown).not.toMatch(/pnpm (build|worker:build|test:browser)|playwright/)
+  const heavy = /pnpm (build|worker:build|test:browser|lint|typecheck)\b|vitest run --shard/
+  for (const job of workflow.split(/\n  (?=[\w-]+:\n)/).slice(1)) {
+    if (heavy.test(job)) expect(job).toContain(`if: ${fullPath}\n`)
+  }
+  // The proof job names the selected mode and fails on anything but a known one.
+  const mode = verifyJob(workflow, 'mode')
+  expect(mode).toContain("name: 'Verify mode: ${{ needs.eligibility.outputs.mode }}'")
+  expect(mode).toContain(`if: ${eligible}\n`)
+  expect(mode).not.toContain('continue-on-error')
+  expect(mode).toContain(
+    '[[ "$MODE" == full || ( "$MODE" == markdown && "$GITHUB_EVENT_NAME" == pull_request ) ]]',
+  )
+})
+
+// Regression (#732): Release's reusable call on main cannot select the lightweight path.
+// verify-mode.mjs selects full for any non-PR event; the graph must feed it nothing else.
+test('workflow_call on main always verifies in full', () => {
+  const workflow = readFileSync(resolve('.github/workflows/verify.yml'), 'utf8')
+  const eligibility = verifyJob(workflow, 'eligibility')
+  expect(eligibility).toContain('mode: ${{ steps.mode.outputs.mode }}')
+  const select = steps(eligibility).find((step) => step.includes('id: mode'))!
+  expect(select).toContain('run: node scripts/verify-mode.mjs')
+  expect(select).not.toMatch(/GITHUB_EVENT_NAME|GITHUB_REF|if:/)
+  expect(workflow.match(/outputs\.mode == 'markdown'/g)).toHaveLength(1)
+  const verifyMode = resolve('scripts/verify-mode.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'verify-mode-main-'))
+  try {
+    for (const event of ['push', 'workflow_dispatch']) {
+      const output = join(dir, event)
+      writeFileSync(output, '')
+      const run = spawnSync(process.execPath, [verifyMode], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: event,
+          GITHUB_REF: 'refs/heads/main',
+          GITHUB_OUTPUT: output,
+        },
+      })
+      expect(run.status, run.stderr).toBe(0)
+      expect(readFileSync(output, 'utf8')).toBe('mode=full\n')
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -4,7 +4,9 @@
 
 Main accepts only a squash-merged PR whose head contains current main and whose
 `Merge check` passed; admins included. `Merge check` passes only when current-head metadata
-and every [Verify](deployment.md#verify-workflow) code job succeeded. Locally,
+succeeded and [Verify](deployment.md#verify-workflow) proved its selected mode and passed every
+job of that mode: full verification for any code change, or the Markdown checks for a PR that
+only edits allowlisted Markdown. Locally,
 run the targeted checks and the issue's own proof (validation order below).
 
 ```sh
@@ -49,7 +51,8 @@ completed test stage. CI runs every Vitest project, `tooling` included, in paral
 journeys before Release ([Verify workflow](deployment.md#verify-workflow)).
 
 Locally, a change touching only `docs/**` and Markdown runs `pnpm format:check` instead of
-targeted tests; its PR still runs Verify, and Release skips the same paths.
+targeted tests. Its PR runs Verify in Markdown mode when every file is on the Markdown
+allowlist, and in full otherwise; Release skips the same paths.
 
 Formatting is written, not reported, wherever it can be. The agent hook
 (`scripts/agent-format-hook.mjs`, wired in `.claude/settings.json` and `.codex/hooks.json`)

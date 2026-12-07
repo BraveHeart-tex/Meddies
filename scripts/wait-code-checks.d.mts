@@ -19,4 +19,4 @@ export function codeCheckState(
   runs: CodeRun[],
   jobs: CodeJob[] | undefined,
   expected: { head: string; branch: string; repository: string },
-): { result: 'pending' | 'passed' | 'failed'; run?: CodeRun }
+): { result: 'pending' | 'passed' | 'failed'; run?: CodeRun; mode?: 'full' | 'markdown' }

@@ -1,13 +1,20 @@
 /**
  * Merge check's code half: reuse Verify for the exact PR head, never an edited-event run
  * or another branch's checks. Missing, skipped, cancelled and failed jobs cannot pass.
+ * Exactly one successful `Verify mode: <mode>` job names the selected path; that path's jobs
+ * must succeed and the other path's must have skipped, so a missing or contradictory mode fails.
  * GitHub's default token needs actions:read; this runs before any branch is handed off.
  */
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Verify's matrix names one Vitest job per shard; both must succeed.
-const required = ['Release eligibility', 'Vitest 1/2', 'Vitest 2/2', 'Static checks', 'Journeys']
+const paths = new Map([
+  ['full', ['Vitest 1/2', 'Vitest 2/2', 'Static checks', 'Journeys']],
+  ['markdown', ['Markdown checks']],
+])
+const modeProof = 'Verify mode: '
+const succeeded = (job) => job.status === 'completed' && job.conclusion === 'success'
 const gh = fileURLToPath(new URL('./gh.sh', import.meta.url))
 
 export function codeCheckState(runs, jobs, { head, branch, repository }) {
@@ -23,12 +30,16 @@ export function codeCheckState(runs, jobs, { head, branch, repository }) {
   if (!run || run.status !== 'completed') return { result: 'pending', run }
   if (run.conclusion !== 'success') return { result: 'failed', run }
   if (!jobs) return { result: 'pending', run }
-  const ok = required.every((name) =>
-    jobs.some(
-      (job) => job.name === name && job.status === 'completed' && job.conclusion === 'success',
-    ),
-  )
-  return { result: ok ? 'passed' : 'failed', run }
+  const proofs = jobs.filter((job) => job.name.startsWith(modeProof))
+  const mode =
+    proofs.length === 1 && succeeded(proofs[0]) ? proofs[0].name.slice(modeProof.length) : ''
+  if (!paths.has(mode)) return { result: 'failed', run }
+  const others = [...paths].flatMap(([name, names]) => (name === mode ? [] : names))
+  const ok =
+    ['Release eligibility', ...paths.get(mode)].every((name) =>
+      jobs.some((job) => job.name === name && succeeded(job)),
+    ) && jobs.every((job) => !others.includes(job.name) || job.conclusion === 'skipped')
+  return { result: ok ? 'passed' : 'failed', run, mode }
 }
 
 async function waitForCode() {
@@ -58,11 +69,12 @@ async function waitForCode() {
     const expected = { head, branch, repository }
     let state = codeCheckState(runs, undefined, expected)
     if (state.run?.status === 'completed' && state.run.conclusion === 'success') {
-      // Verify has only four jobs. Request 100 so future jobs do not truncate the proof.
+      // Verify has seven jobs. Request 100 so future jobs do not truncate the proof.
       const { jobs } = api(`repos/${repo}/actions/runs/${state.run.id}/jobs?per_page=100`)
       state = codeCheckState(runs, jobs, expected)
     }
-    const summary = `Verify ${state.run?.id ?? 'not started'}: ${state.result} (${head})`
+    const mode = state.mode ? `, ${state.mode} mode` : ''
+    const summary = `Verify ${state.run?.id ?? 'not started'}: ${state.result}${mode} (${head})`
     if (summary !== previous) console.log(summary)
     previous = summary
     if (state.result === 'passed') return

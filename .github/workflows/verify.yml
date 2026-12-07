@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       eligible: ${{ steps.early.outputs.eligible }}
+      mode: ${{ steps.mode.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,12 +43,51 @@ jobs:
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "$current"
           node scripts/release-guard.mjs "$GITHUB_SHA" "$current" --early
+      # `markdown` only for a pull request whose whole diff is allowlisted Markdown; every
+      # other run, Release's reusable call included, selects `full`.
+      - name: Select verification mode
+        id: mode
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/verify-mode.mjs
+
+  # The mode proof: wait-code-checks.mjs reads the selected mode from this job's name and
+  # requires that mode's jobs; change both together.
+  mode:
+    name: 'Verify mode: ${{ needs.eligibility.outputs.mode }}'
+    needs: eligibility
+    if: needs.eligibility.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm the selected mode
+        env:
+          MODE: ${{ needs.eligibility.outputs.mode }}
+        run: |
+          [[ "$MODE" == full || ( "$MODE" == markdown && "$GITHUB_EVENT_NAME" == pull_request ) ]]
+
+  # The lightweight path: no production build, Worker build or browser.
+  markdown:
+    # wait-code-checks.mjs requires this job by name in markdown mode; change both together.
+    name: Markdown checks
+    needs: eligibility
+    if: needs.eligibility.outputs.eligible == 'true' && needs.eligibility.outputs.mode == 'markdown'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-dependencies
+      - run: pnpm format:check
+      - run: pnpm exec vitest run --project unit tests/design-citations.test.ts
 
   vitest:
     # wait-code-checks.mjs requires each shard by this name; change both together.
     name: Vitest ${{ matrix.shard }}/2
     needs: eligibility
-    if: needs.eligibility.outputs.eligible == 'true'
+    if: needs.eligibility.outputs.eligible == 'true' && needs.eligibility.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -78,7 +118,7 @@ jobs:
     # wait-code-checks.mjs requires this job by name; change both together.
     name: Static checks
     needs: eligibility
-    if: needs.eligibility.outputs.eligible == 'true'
+    if: needs.eligibility.outputs.eligible == 'true' && needs.eligibility.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -93,7 +133,7 @@ jobs:
   journeys:
     name: Journeys
     needs: eligibility
-    if: needs.eligibility.outputs.eligible == 'true'
+    if: needs.eligibility.outputs.eligible == 'true' && needs.eligibility.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
