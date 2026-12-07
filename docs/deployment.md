@@ -126,91 +126,41 @@ integration not yet configured is not production alert evidence.
 ## Verify workflow
 
 `.github/workflows/verify.yml` runs on pull requests and is called by Release before
-production mutations, using `.node-version`, `packageManager` and a frozen install. It has
-read-only repository access and no production environment or secrets. One eligibility job
-checks current main and selects the mode (`scripts/verify-mode.mjs`) before parallel jobs
-start. Full mode runs two shards, `Vitest 1/2` and
-`Vitest 2/2`, each build Next.js and the Worker on their own runner, then run
-`vitest run --shard=<n>/2` with no project filter, so together they cover every Vitest
-project, future ones included; `Static checks` runs `pnpm lint`, `pnpm format:check` and
-`pnpm typecheck` once each on its own runner; `Journeys` runs the production build, Worker
-build and every non-`@visual` journey without waiting for it. All must pass before Release
-can mutate production.
+production mutations. It has read-only repository access and no production environment or
+secrets. The workflow owns its jobs, shards, caches and container pins;
+`scripts/verify-mode.mjs` selects the mode.
 
-`Journeys` runs in the `mcr.microsoft.com/playwright` image, pinned by the version tag of the
-installed `@playwright/test` and its sha256 digest, so Chromium and its system libraries are
-preinstalled and the job installs no browser or apt package. A Playwright upgrade updates
-the tag and digest in the same change; `tests/merge-check.test.ts` fails otherwise. Resolve
-the digest with:
-
-```sh
-curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json' \
-  https://mcr.microsoft.com/v2/playwright/manifests/v<version>-noble | grep -i docker-content-digest
-```
-
-Markdown mode is the one exception to full verification on every PR. A pull request selects it
-only when its complete diff, from the merge base of the event's base and head to the head,
-adds or edits regular, non-executable `.md` files under `docs/`, at
-`.agents/skills/<skill>/SKILL.md` or at `tests/browser/README.md`. Any other path, a rename,
-copy, delete, type or mode change, an empty diff, or a diff git cannot produce selects full
-mode, as does every run that is not a pull request: Release's reusable call always verifies in
-full. Markdown mode runs only `Markdown checks`: `pnpm format:check` and
-`tests/design-citations.test.ts`, with no production build, Worker build or browser. Every run
-also publishes its selected mode as a job named `Verify mode: <mode>`, which fails on an
-unknown mode or on Markdown mode outside a pull request. `pnpm test` stays the local
-full-suite command, and `scripts/verify.mjs` the local and manual-recovery path. Every Verify production build sets
-`CI_SKIP_BUILD_TYPECHECK=1` on its build step only, since `Static checks`' explicit
-`pnpm typecheck` gates the app and Worker in the same run; Vercel and local builds keep the
-check. ESLint and Prettier caches stay local in `.cache`.
+Full verification is the default: every Vitest project, lint, format check, typecheck, the
+production and Worker builds and every non-`@visual` journey. Markdown mode is the one
+exception, for a pull request whose complete diff from the merge base only adds or edits
+regular, non-executable `.md` files under `docs/`, at `.agents/skills/<skill>/SKILL.md` or
+at `tests/browser/README.md`. Any other path, a rename, copy, delete, type or mode change, an
+empty diff, or a diff git cannot produce selects full mode, as does every run that is not a
+pull request: Release always verifies in full. Markdown mode runs only `pnpm format:check`
+and `tests/design-citations.test.ts`. `pnpm verify:local` stays the local and
+manual-recovery path.
 
 On pull requests, `.github/workflows/pr-metadata.yml` validates the title and description
-([PR descriptions](commits.md#pr-descriptions)). Title/body edits rerun only this lightweight
-workflow, in a separate concurrency group; they never rerun or cancel code verification.
-Its `Merge check` requires successful metadata (`scripts/merge-check.mjs`) and waits for
-Verify's latest run on the exact head SHA, branch and repository (`scripts/wait-code-checks.mjs`).
-That run needs exactly one successful `Verify mode: <mode>` job, a successful
-`Release eligibility`, and every job of the selected mode: both Vitest shards, `Static checks`
-and `Journeys` in full mode, `Markdown checks` in Markdown mode. The other mode's jobs must have
-skipped. A missing, failed, skipped, cancelled or contradictory job turns it red, so skipped
-heavy jobs alone never pass a Markdown change.
-GitHub counts a skipped required check as passing, so the aggregate always runs. It is
-main's only required status check, from the GitHub Actions app. Main's branch protection also
-requires a PR with zero approvals, a head up to date with main, linear history and enforcement
-for admins; the repository allows only squash merges, titled by the PR. Release calls only
-Verify and gates on its release jobs directly. Read the protection back with:
+([PR descriptions](commits.md#pr-descriptions)); title/body edits rerun only that workflow
+and never cancel code verification. Its `Merge check` (`scripts/merge-check.mjs`) is main's
+only required status check. It passes only when metadata succeeded and Verify's latest run
+on the exact head SHA published one selected mode and passed every job of that mode; a
+missing, failed, skipped, cancelled or contradictory job turns it red, so skipped heavy jobs
+alone never pass a Markdown change. Main's branch protection also requires a PR with zero
+approvals, a head up to date with main, linear history and enforcement for admins; the
+repository allows only squash merges, titled by the PR. Read the protection back with:
 
 ```sh
 gh api repos/BraveHeart-tex/Meddies/branches/main/protection \
   --jq '{checks: .required_status_checks, reviews: .required_pull_request_reviews.required_approving_review_count, admins: .enforce_admins.enabled}'
 ```
 
-A new run cancels the same pull request's in-progress run within its own workflow. Mergify
-([.mergify.yml](../.mergify.yml)) queues every PR to main that is not a draft, lacks the
-`do-not-merge` label and passes main's branch protection, which Mergify injects as queue and
-merge conditions; it squash-merges with GitHub's squash settings. A push, a new draft state or
-the label takes the PR out of the queue, and it rejoins once it qualifies again. The queue
-tests a queued PR through a draft PR it opens on a `mergify/merge-queue/` branch; Verify
-runs on it, in the mode its own diff selects, and its `Merge check` decides the queue.
-`PR metadata` passes that draft without validation, because main squash-merges the queued PR, whose own `Merge check`
-validated its metadata. Mergify rewrites the draft's description as the queue moves; that
-edit runs in its own concurrency group, so it cancels nothing, and skips every job, with the
-merge check named `Merge check (queue draft edit)` so Mergify never reads a skipped
-`Merge check`.
-
-Verify and Release restore installed `node_modules` with an exact cache key: OS,
-architecture, environment (`host`, or a job container's pinned image, so native packages
-from the runner and the image never share an entry), resolved Node version, and hashes of the lockfile, package manifest and pnpm
-install policy. A miss runs a frozen install; there are no prefix restores. Only main runs
-save the dependency cache, immediately after a successful install.
-
-Verify also restores Turbopack's `.next/cache`, keyed by OS, a hash of `pnpm-lock.yaml`
-and `next.config.ts`, and the commit SHA, with prefix restore keys. Only main runs save it,
-so pull requests cannot poison or evict it. To clear it:
-
-```sh
-gh cache list --key Linux-next-cache- --limit 1000 --json id --jq '.[].id' \
-  | xargs -n1 gh cache delete
-```
+Mergify ([.mergify.yml](../.mergify.yml)) queues every PR to main that is not a draft, lacks
+the `do-not-merge` label and passes branch protection, and squash-merges it. A push, a draft
+state or the label takes the PR out of the queue. The merge-queue exception: the queue tests
+a PR through a draft on a `mergify/merge-queue/` branch, where Verify runs in the mode its own
+diff selects and `PR metadata` passes without validation, since the queued PR's own
+`Merge check` validated its metadata.
 
 ## Ordered releases
 

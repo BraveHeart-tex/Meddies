@@ -130,29 +130,23 @@ Work **lean** throughout:
    and push the branch. Generate the [PR description](../../../docs/commits.md#pr-descriptions):
    `node scripts/generate-pr-evidence.mjs /tmp/meddies-issue-<n>/issue.json /tmp/meddies-issue-<n>/pr-body.md`.
    Replace every `TODO` with complete [evidence](../../../docs/verification.md#evidence).
-   Keep the final CI checks-panel wording, or supply a valid checks URL now; it must need no
-   later edit. Validate the exact body and title BEFORE creation:
+   Validate the exact body and title BEFORE creation:
    `node scripts/generate-pr-evidence.mjs --validate /tmp/meddies-issue-<n>/issue.json /tmp/meddies-issue-<n>/pr-body.md "<type(#n): subject>"`.
    Then run `scripts/gh.sh pr create --draft --base main --title "<type(#n): subject>" --body-file /tmp/meddies-issue-<n>/pr-body.md`,
    adding `--attach <png>` per reviewed screenshot when visual checks are evidence. Read
    the saved body back and save `scripts/gh.sh pr view --json number --jq .number` output to
    `/tmp/meddies-issue-<n>/pr-number` for step 9.
-   No cosmetic `gh pr edit` while CI runs. An edit during CI is only for evidence after a new
-   push, including `refresh-pr-evidence-head.mjs`; prepare affected evidence before the push.
    _Done when_ the PR exists with the prevalidated declaration and complete evidence.
 
 9. **Hand off green.** Follow [handoff](../../../docs/verification.md#handoff): run one
    background `node scripts/wait-pr.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"` and yield
    to its completion. In Codex, use the longest supported `yield_time_ms` per wait call
-   (e.g. `120000`-`300000`), never short (`1000`-`10000`) polling waits.
-   It reports state changes and a heartbeat; no manual polling, repeated
-   status checks or status spam. On a failure read the failed job log
-   (`scripts/gh.sh run view <run> --log-failed`), fix and push. If main moved, rebase, recompute
-   `/tmp/meddies-issue-<n>/base` and push. After each push to the open PR, run
-   `node scripts/refresh-pr-evidence-head.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"`
-   and update every affected evidence line before waiting again. Keep logs from every attempt.
-   Do not merge or run `finish-issue.mjs`.
-   _Done when_ `Merge check` is green on the current head and the evidence names that head.
+   (e.g. `120000`-`300009. **Hand off green.** [Handoff](../../../docs/verification.md#handoff) owns the policy and
+the `wait-pr.mjs`results. Run one background`node scripts/wait-pr.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"`and yield to it (in
+Codex, the longest supported`yield_time_ms`). On a failure read
+`scripts/gh.sh run view <run> --log-failed`, fix and push; if main moved, rebase, recompute
+`/tmp/meddies-issue-<n>/base`and push. After each push run`node scripts/refresh-pr-evidence-head.mjs "$(cat /tmp/meddies-issue-<n>/pr-number)"`and
+update affected evidence before waiting again. Do not merge or run`finish-issue.mjs`.
 
 ## UI build routing
 

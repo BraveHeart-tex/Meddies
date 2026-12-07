@@ -92,14 +92,12 @@ and [service tokens](https://developers.cloudflare.com/cloudflare-one/access-con
 
 ## Initial release setup
 
-As inspected on 2026-11-03, GitHub `BraveHeart-tex/Meddies` defaults to `main`;
-Vercel project `meddies` is linked to that repository with production branch `main`
-and no deploy hooks. Auth and Worker capability variables are Production-only.
-Vercel authentication protects generated deployment URLs (`all_except_custom_domains`);
-the public custom production domain is `meddies.borakaraca.dev`.
-`vercel.json` sets `git.deploymentEnabled.main` to `false`, preserving other branches'
-Git previews while disabling independent Git production deployments. This does not
-restrict administrators, other API clients, old revisions or dashboard redeploys.
+Main is the production branch. Auth and Worker capability variables are Production-only,
+Vercel authentication protects generated deployment URLs, and the public custom production
+domain is `meddies.borakaraca.dev`. `vercel.json` sets `git.deploymentEnabled.main` to
+`false`, keeping other branches' Git previews while disabling independent Git production
+deployments; it does not restrict administrators, other API clients, old revisions or
+dashboard redeploys.
 
 Before enabling the first release, an authorized maintainer must:
 
@@ -127,8 +125,7 @@ Before enabling the first release, an authorized maintainer must:
 - Verify branch protection, environment access and reviewer settings in GitHub.
   Restrict production tokens to the environment, never repository-wide PR secrets.
 
-Account settings and the first live Actions release require implementation-session
-authorization. Setup evidence is in #72.
+Account settings and live Actions releases require implementation-session authorization.
 
 The Git rule follows [Vercel Git configuration](https://vercel.com/docs/project-configuration/git-configuration).
 CLI deployments follow [Vercel deploy](https://vercel.com/docs/cli/deploy).
