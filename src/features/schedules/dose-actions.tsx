@@ -1,6 +1,6 @@
 'use client'
 
-import { useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { medicineForDose } from '@/features/medicines/dose-strength'
 import type { Medicine } from '@/features/medicines/contract'
@@ -196,6 +196,11 @@ export function DoseActions({
   }
   // A Reminder link for this dose opens its drawer like a row tap (#367).
   useReminderLinkOpen(dose.id, openDrawer)
+  // A Taken form that arrives after the drawer opened still takes the open focus from the title.
+  useEffect(() => {
+    const waiting = focusTakenAtOnOpen.current && document.activeElement === title.current
+    if (drawerOpen && takenFormLoaded && waiting) takenAtRow.current?.focus()
+  }, [drawerOpen, takenFormLoaded])
 
   useImperativeHandle(opener, () => ({
     open(outcome: Outcome) {
