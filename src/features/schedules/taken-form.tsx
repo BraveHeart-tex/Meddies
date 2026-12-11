@@ -1,14 +1,6 @@
 'use client'
 
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -57,7 +49,6 @@ export function TakenForm({
   saving,
   reviewRequired = false,
   problem,
-  onOpen,
   onSubmit,
   restore,
   draftKey = null,
@@ -74,7 +65,6 @@ export function TakenForm({
   reviewRequired?: boolean
   /** Why the last save was not confirmed; an uncertain retry with unchanged details saves once. */
   problem: SaveProblem | null
-  onOpen: (open: boolean) => void
   onSubmit: (details: TakenFormOutput, form: AttemptForm) => Promise<void>
   /** An unconfirmed attempt's values and Now minute, so reopening retries it exactly. */
   restore?: AttemptForm
@@ -182,18 +172,10 @@ export function TakenForm({
         // Wrapped so building the handler during render never touches the submit ref.
         onSubmit={(event) => void form.handleSubmit(save, focusFirstInvalid)(event)}
         aria-busy={saving}
-        onKeyDown={(event: KeyboardEvent<HTMLFormElement>) => {
-          // Picker popups are portaled; their Escape only closes the popup.
-          const inForm = event.currentTarget.contains(event.target as Node)
-          if (event.key === 'Escape' && !saving && inForm) {
-            event.preventDefault()
-            onOpen(false)
-          }
-        }}
       >
         <FieldSet disabled={saving || (!!saved && reviewRequired)} className="min-w-0 gap-4.5">
           <FieldLegend className="sr-only">What you took: {medicine.label}</FieldLegend>
-          {/* Closing the drawer is this form's Clear form: dismissal discards the draft. */}
+          {/* Closing the drawer is this form's Clear form: a dismissal asks, then discards. */}
           {draft.restored && (
             <p className="text-body-sm text-muted-foreground">{saveMessages.draftRestored}</p>
           )}
@@ -254,7 +236,7 @@ export function TakenForm({
                       ? 'Choose when you took it'
                       : saved
                         ? uncertain && !changedSinceSave
-                          ? 'Try saving changes again'
+                          ? 'Try saving again'
                           : 'Save changes'
                         : uncertain && !changedSinceSave
                           ? 'Try saving as taken again'

@@ -211,6 +211,7 @@ describe('recording a dose', () => {
     expect(rows[1]).toHaveTextContent('Skipped')
     expect(screen.getByRole('heading', { name: 'Logged · 1', hidden: true })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close dose details' }))
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(rows[0]).toHaveTextContent('Not saved. Check the details and save again.')
   })

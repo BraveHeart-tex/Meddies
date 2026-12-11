@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import type { Medicine } from '@/features/medicines/contract'
-import { parseQuantity } from '@/lib/quantity-policy'
+import { parseQuantity, quantityLabel } from '@/lib/quantity-policy'
 import { saveMessages } from '@/lib/save-messages'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { useSessionFormDraft } from '@/lib/use-session-form-draft'
@@ -34,8 +34,9 @@ const screenOrder = ['when', 'date', 'time', 'quantity'] as const
 /**
  * What an Unscheduled dose took (595·A6): the Taken at (today or yesterday) and Amount rows, under
  * the Taken form rules with no scheduled time, and how long ago under a chosen minute. Reviewing a
- * saved dose shows no footer until a value differs, or a save problem needs one. Values
- * stay here; the session save owns saving, retry identity and errors.
+ * saved dose shows no footer until a value differs, or a save problem needs one; a changed amount
+ * keeps the saved one under it, with Save changes and Cancel (715·A15). Values stay here; the
+ * session save owns saving, retry identity and errors.
  */
 export function UnscheduledDoseForm({
   medicine,
@@ -49,6 +50,8 @@ export function UnscheduledDoseForm({
   draftKey,
   actionsSlot,
   onActions,
+  onChange,
+  onCancel,
   onSubmit,
 }: {
   medicine: Medicine
@@ -67,6 +70,10 @@ export function UnscheduledDoseForm({
   actionsSlot?: ActionsSlot
   /** Whether the form has a footer: always when logging, in review once something differs. */
   onActions?: (shown: boolean) => void
+  /** Review only: whether any value differs from what is saved. */
+  onChange?: (changed: boolean) => void
+  /** Review only: Cancel returned the values to what is saved. */
+  onCancel?: () => void
   onSubmit: (details: TakenFormOutput, form: AttemptForm) => void
 }) {
   const id = useId()
@@ -91,13 +98,22 @@ export function UnscheduledDoseForm({
     uncertain && submitted !== JSON.stringify(schema.safeParse(values).data ?? null)
   const today = now.slice(0, 10)
   const takenAt = takenAtLocal(values, now, now)
-  const changed =
-    !!original &&
-    (takenAt !== original.local || parseQuantity(values.quantity ?? '') !== original.quantity)
+  const quantityChanged = !!original && parseQuantity(values.quantity ?? '') !== original.quantity
+  const changed = (!!original && takenAt !== original.local) || quantityChanged
   const actions = !original || changed || conflict || !!problem
   const reportActions = useEffectEvent((shown: boolean) => onActions?.(shown))
   useEffect(() => reportActions(actions), [actions])
+  const reportChange = useEffectEvent((next: boolean) => onChange?.(next))
+  useEffect(() => reportChange(changed), [changed])
   const [timeOpen, setTimeOpen] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  function cancel() {
+    form.reset(defaults)
+    setTimeOpen(false)
+    onCancel?.()
+    requestAnimationFrame(() => formRef.current?.querySelector('button')?.focus())
+  }
 
   function save(details: TakenFormOutput) {
     // Enter on an unchanged review has nothing to save.
@@ -116,6 +132,7 @@ export function UnscheduledDoseForm({
 
   return (
     <form
+      ref={formRef}
       id={id}
       noValidate
       onSubmit={(event) => void form.handleSubmit(save, focusFirstInvalid)(event)}
@@ -138,7 +155,17 @@ export function UnscheduledDoseForm({
             offset={takenAt && values.when !== 'now' ? agoLabel(takenAt, now) : ''}
             saving={saving}
           />
-          <TakenAmountField id={id} control={form.control} unit={medicine.unit} saving={saving} />
+          <TakenAmountField
+            id={id}
+            control={form.control}
+            unit={medicine.unit}
+            saving={saving}
+            saved={
+              original && quantityChanged
+                ? quantityLabel(original.quantity, medicine.unit)
+                : undefined
+            }
+          />
         </Card>
         <DoseStrength
           medicine={medicine}
@@ -180,6 +207,17 @@ export function UnscheduledDoseForm({
                     ? labels.retry
                     : labels.save}
             </Button>
+            {changed && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                disabled={saving}
+                onClick={cancel}
+              >
+                Cancel
+              </Button>
+            )}
           </PinnedActions>
         )}
       </FieldSet>
