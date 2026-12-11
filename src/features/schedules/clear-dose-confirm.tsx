@@ -3,6 +3,7 @@
 import { useEffect, useRef, type Ref } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { formatTime } from '@/lib/calendar-date'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { saveMessages } from '@/lib/save-messages'
 import { DoseSaveProblem } from './dose-save-problem'
@@ -34,13 +35,19 @@ export function ClearDoseButton({
   )
 }
 
-/** Clear follows Remove dose's confirm layout; focus names the step before any action. */
+/**
+ * Clear follows Remove dose's confirm layout and names what goes (715·A13); focus names the step
+ * before any action.
+ */
 export function ClearDoseConfirm({
+  takenAt,
   saving,
   problem,
   onClear,
   onCancel,
 }: {
+  /** A Taken dose's saved intake instant; a Skipped dose has none. */
+  takenAt?: string
   saving: boolean
   problem: SaveProblem | null
   onClear: () => void
@@ -58,7 +65,10 @@ export function ClearDoseConfirm({
         <p ref={heading} tabIndex={-1} className="text-heading font-extrabold outline-none">
           Clear this dose?
         </p>
-        <p className="text-body-sm text-muted-foreground">You can log it again afterwards.</p>
+        <p className="text-body-sm text-muted-foreground">
+          {takenAt ? `Its time (${formatTime(takenAt)}) and amount go` : 'Its skip goes'}, and you
+          can log it again afterwards.
+        </p>
       </div>
       {!saving && (uncertain || !online) && (
         <DoseSaveProblem

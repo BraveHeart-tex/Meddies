@@ -24,7 +24,7 @@ test.use({
   },
 })
 
-test('swipe, backdrop and Escape discard drafts, and never dismiss while saving', async ({
+test('swipe and backdrop ask before discarding drafts, and never dismiss while saving', async ({
   page,
 }) => {
   const row = doseRow(page, dueAt)
@@ -34,6 +34,13 @@ test('swipe, backdrop and Escape discard drafts, and never dismiss while saving'
   const amount = dialog.getByLabel(/^Amount/)
   const save = dialog.getByRole('button', { name: 'Save as taken' })
   const close = dialog.getByRole('button', { name: 'Close dose details' })
+  const discard = dialog.getByRole('button', { name: 'Discard', exact: true })
+  // A dismissal with a started log stays open and asks first (715·A9).
+  const expectAsked = async () => {
+    await expect(dialog.getByText('Discard changes?')).toBeFocused()
+    await expect(dialog.getByText('Nothing has been saved for this dose.')).toBeVisible()
+    await expect(amount).toHaveValue('2')
+  }
 
   const startTakenDraft = async () => {
     await trigger.click()
@@ -69,8 +76,10 @@ test('swipe, backdrop and Escape discard drafts, and never dismiss while saving'
     await expect(amount).toHaveValue('2')
   })
 
-  await test.step('a full swipe dismisses without saving and restores focus', async () => {
+  await test.step('a full swipe asks, then Discard dismisses without saving and restores focus', async () => {
     await dragHandle(page, 400)
+    await expectAsked()
+    await discard.click()
     await expect(dialog).toHaveCount(0)
     await expect(trigger).toBeFocused()
     await expect(status).toHaveAccessibleDescription(/Not logged/)
@@ -82,10 +91,12 @@ test('swipe, backdrop and Escape discard drafts, and never dismiss while saving'
     await expect(save).toHaveCount(0)
   })
 
-  await test.step('a backdrop press dismisses without saving', async () => {
+  await test.step('a backdrop press asks, then Discard dismisses without saving', async () => {
     await dialog.getByRole('button', { name: 'I took it' }).click()
     await amount.fill('2')
     await pressBackdrop(page)
+    await expectAsked()
+    await discard.click()
     await expect(dialog).toHaveCount(0)
     await expect(status).toHaveAccessibleDescription(/Not logged/)
   })
@@ -126,7 +137,7 @@ test('swipe, backdrop and Escape discard drafts, and never dismiss while saving'
     await expect(row).toContainText('2 tablets')
   })
 
-  await test.step('Escape dismisses again once the save has finished', async () => {
+  await test.step('Escape closes an unchanged review at once', async () => {
     await trigger.click()
     await expect(dialog).toBeVisible()
     await page.keyboard.press('Escape')

@@ -94,6 +94,8 @@ test(
       await shot('prod-drawer-time-select')
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
+      // A started log asks before it goes (715·A9).
+      await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
       await expect(dialog).toHaveCount(0)
     })
 

@@ -252,6 +252,7 @@ test('unsaved drawer details survive navigation; explicit dismissal discards the
   expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue('3')
   await app.user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
+  await app.user.click(within(dialog).getByRole('button', { name: 'Discard' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   app.leave()
   app.back()

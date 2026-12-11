@@ -109,6 +109,10 @@ describe('recording a dose', () => {
       const taken = screen.getByRole('button', { name: 'I took it, Morning Tablet at 09:00' })
       await user.click(taken)
       await user.click(await screen.findByRole('button', { name: 'Close dose details' }))
+      // A started log asks before it goes (715·A9).
+      expect(await screen.findByText('Discard changes?')).toHaveFocus()
+      expect(screen.getByText('Nothing has been saved for this dose.')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Discard' }))
       await drawerClosed()
       expect(taken).toHaveFocus()
     })

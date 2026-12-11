@@ -1,7 +1,7 @@
 'use client'
 
 import { X } from 'lucide-react'
-import { useRef, type ReactNode, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
@@ -13,9 +13,11 @@ import {
 } from '@/components/ui/drawer'
 import { TypeTile } from '@/features/medicines/type-tile'
 import type { MedicineType } from '@/lib/quantity-policy'
+import { DiscardDoseChanges, type UnsavedDose } from './discard-dose-changes'
 
 // Every dismissal path (swipe, Close, backdrop, Escape) discards the draft through onClose and
-// never saves. While a save is pending, all of them are refused; a refused swipe snaps back.
+// never saves. With unsaved changes each one stays open and asks first (715·A9); while a save is
+// pending, all of them are refused. A refused swipe snaps back.
 export function DoseDrawer({
   open,
   saving,
@@ -29,6 +31,7 @@ export function DoseDrawer({
   onClose,
   children,
   footer,
+  unsaved,
 }: {
   open: boolean
   saving: boolean
@@ -44,10 +47,15 @@ export function DoseDrawer({
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  /** What a dismissal would drop; without it the drawer closes at once. */
+  unsaved?: UnsavedDose | null
 }) {
   // The title takes focus on open, so nothing is chosen for her.
   const ownTitleRef = useRef<HTMLHeadingElement>(null)
   const titleRef = givenTitleRef ?? ownTitleRef
+  const [asking, setAsking] = useState(false)
+  // A closed drawer, or one whose changes went, has nothing left to ask about.
+  if (asking && (!open || !unsaved)) setAsking(false)
   return (
     <Drawer
       open={open}
@@ -59,11 +67,32 @@ export function DoseDrawer({
           eventDetails.cancel()
           return
         }
+        if (unsaved) {
+          eventDetails.cancel()
+          setAsking(true)
+          return
+        }
         onClose()
       }}
     >
       <DrawerContent
-        footer={footer}
+        footer={
+          asking && unsaved ? (
+            <DiscardDoseChanges
+              unsaved={unsaved}
+              onDiscard={() => {
+                setAsking(false)
+                onClose()
+              }}
+              onKeepEditing={() => {
+                setAsking(false)
+                titleRef.current?.focus()
+              }}
+            />
+          ) : (
+            footer
+          )
+        }
         initialFocus={() => initialFocus?.() ?? titleRef.current}
         finalFocus={finalFocus}
       >

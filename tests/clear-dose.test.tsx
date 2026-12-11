@@ -37,7 +37,7 @@ const receipt = (body: Record<string, unknown>) => ({
   clearedAt: '2026-11-06T06:05:00.000Z',
 })
 
-test('Today and History offer Clear for recorded doses; Cancel sends nothing and preserves the outcome', async () => {
+test('Today and History offer Clear for recorded doses, naming what goes; Cancel sends nothing and preserves the outcome', async () => {
   const { state, dose } = api({ records: [takenRecord(today)] })
   const writes: Record<string, unknown>[] = []
   server.use(
@@ -50,6 +50,10 @@ test('Today and History offer Clear for recorded doses; Cancel sends nothing and
   )
   const app = session({ today: true, history: { [today]: [dose(today)] } })
   await openClear(app.user)
+  // The confirm names what goes (715·A13).
+  expect(
+    screen.getByText('Its time (09:00) and amount go, and you can log it again afterwards.'),
+  ).toBeVisible()
   await app.user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(writes).toEqual([])
   expect(await todayRow()).toHaveTextContent('Taken')
@@ -62,6 +66,7 @@ test('Today and History offer Clear for recorded doses; Cancel sends nothing and
   })
   app.open('history')
   await openClear(app.user)
+  expect(screen.getByText('Its skip goes, and you can log it again afterwards.')).toBeVisible()
   await app.user.click(screen.getByRole('button', { name: 'Clear dose' }))
   expect(await screen.findByText('Morning Tablet 09:00 · Cleared')).toBeVisible()
   expect(writes).toHaveLength(1)

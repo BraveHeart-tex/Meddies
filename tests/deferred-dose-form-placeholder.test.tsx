@@ -105,6 +105,7 @@ test('a dose drawer holds the Taken form’s place until it loads, offline and a
   expect(view.footer.getByRole('button', { name: 'Save as taken' })).toBeDisabled()
   expect(within(drawer).queryByRole('group', form)).toBeNull()
   await user.keyboard('{Escape}')
+  await user.click(within(drawer).getByRole('button', { name: 'Discard' }))
 
   // A saved Taken dose opens on the same placeholders, with Save changes disabled.
   await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))
@@ -175,4 +176,5 @@ test('the Unscheduled dose drawer holds its form’s place until it loads', asyn
   expect(placeholder(drawer).skeletons).toHaveLength(0)
   // Its review has no footer until something differs (#723).
   expect(drawer.querySelector('[data-slot="drawer-footer"]')).toBeNull()
+  expect(within(drawer).getByRole('button', { name: 'Remove dose' })).toBeEnabled()
 })

@@ -87,6 +87,7 @@ test('an open drawer stays open when a later dose takes over the card', async ()
   expect(dialog).toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   await user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
   await waitFor(() => expect(trigger('Cetirizine')).toHaveFocus())
 })
 
@@ -98,6 +99,7 @@ test('closing a drawer opened from Up next returns focus to the row after the ca
   await advance(6 * 60_000)
   expect(screen.queryByRole('button', { name: /^I took it, /, hidden: true })).toBeNull()
   await user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
   await waitFor(() => expect(trigger('Zinc')).toHaveFocus())
 })
 

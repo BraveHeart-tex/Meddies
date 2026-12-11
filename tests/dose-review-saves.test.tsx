@@ -116,16 +116,48 @@ test('while saving, the pending badge takes the status slot and the review is lo
   expect(state.patches).toHaveLength(1)
 })
 
+// 715·A9: catches a dismissal that drops a review change without asking, asks with nothing
+// changed, or saves on Discard.
+test('closing a changed review asks first; Discard keeps what is saved, unchanged closes at once', async () => {
+  const state = api(() => HttpResponse.json({}, { status: 503 }))
+  const { user, dialog, review, amount, footer } = await changeAmount()
+  const close = review.getByRole('button', { name: 'Close dose details' })
+  await user.click(close)
+  expect(await review.findByText('Discard changes?')).toHaveFocus()
+  expect(within(footer()).getByText('What’s saved stays as it is.')).toBeVisible()
+  expect(within(footer()).queryByRole('button', { name: 'Save changes' })).toBeNull()
+  await user.click(within(footer()).getByRole('button', { name: 'Keep editing' }))
+  expect(dialog).toBeVisible()
+  expect(amount()).toHaveValue('½')
+  expect(review.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+
+  // Escape asks the same way; Discard closes and keeps what is saved.
+  await user.keyboard('{Escape}')
+  await user.click(await review.findByRole('button', { name: 'Discard' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(state.patches).toHaveLength(0)
+
+  // Reopened, the review starts from what is saved, and Close closes at once.
+  await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))
+  const reopened = within(screen.getByRole('dialog', { name: 'Magnesium' }))
+  expect(await reopened.findByRole('textbox', { name: 'Amount' })).toHaveValue('1')
+  await user.click(reopened.getByRole('button', { name: 'Close dose details' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
 test('an unconfirmed save offers the same save again; a changed value starts a new one', async () => {
   const state = api(() => HttpResponse.json({}, { status: 503 }))
   const { user, review, footer, primary } = await changeAmount()
   await user.click(review.getByRole('button', { name: 'Save changes' }))
   const alert = await review.findByText('That might not have saved.')
-  expect(review.getByText('Might not have saved')).toBeVisible()
+  // A correction keeps the saved badge beside its own tag (715·A12).
+  expect(review.getByText(/^Taken$/, { selector: '[data-slot="badge"]' })).toBeVisible()
+  expect(review.getByText('Change might not have saved')).toBeVisible()
   expect(
     within(footer()).getByText("Check your connection, then retry. Retrying won't save it twice."),
   ).toBeVisible()
-  expect(primary()).toHaveTextContent('Try saving changes again')
+  expect(primary()).toHaveTextContent('Try saving again')
+  expect(within(footer()).getByRole('button', { name: 'Cancel' })).toBeEnabled()
   expectAbovePrimary(alert, footer(), primary())
 
   await user.click(primary())

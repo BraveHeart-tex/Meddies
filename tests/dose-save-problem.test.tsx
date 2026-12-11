@@ -117,7 +117,6 @@ test('the Taken form offers its retry in plain words', () => {
           open
           saving={false}
           problem={uncertain}
-          onOpen={() => {}}
           onSubmit={async () => {}}
           restore={{
             values: { when: 'now', date: '', time: '', quantity: '1' },

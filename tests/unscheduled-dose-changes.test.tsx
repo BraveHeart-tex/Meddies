@@ -92,6 +92,43 @@ test('an Unscheduled review says how long ago, and shows Save changes only after
   expect(within(drawer).queryByRole('button', { name: 'Save changes' })).toBeNull()
 })
 
+// 715·A15: catches a changed Unscheduled dose losing its saved amount, offering Remove dose beside
+// an unsaved change, or a dismissal dropping the change without asking.
+test('a changed Unscheduled dose keeps its saved amount, hides Remove dose and asks on close', async () => {
+  const state = api()
+  const user = renderToday()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
+    }),
+  )
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  const view = within(drawer)
+  const close = view.getByRole('button', { name: 'Close dose details' })
+  await user.click(await view.findByRole('button', { name: 'More: Amount' }))
+  expect(view.getByText(/^Saved 1\stablet$/)).toBeVisible()
+  expect(view.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  expect(view.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  expect(view.queryByRole('button', { name: 'Remove dose' })).toBeNull()
+
+  await user.click(close)
+  expect(await view.findByText('Discard changes?')).toHaveFocus()
+  expect(view.getByText('What’s saved stays as it is.')).toBeVisible()
+  expect(view.queryByRole('button', { name: 'Save changes' })).toBeNull()
+  await user.click(view.getByRole('button', { name: 'Keep editing' }))
+  expect(drawer).toBeVisible()
+  expect(view.getByLabelText(/^Amount/)).toHaveValue('1½')
+
+  // Cancel returns to what is saved; with nothing changed, Close closes at once.
+  await user.click(view.getByRole('button', { name: 'Cancel' }))
+  expect(view.getByLabelText(/^Amount/)).toHaveValue('1')
+  expect(view.queryByText(/^Saved 1\stablet$/)).toBeNull()
+  expect(view.getByRole('button', { name: 'Remove dose' })).toBeEnabled()
+  await user.click(close)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(state.writes).toHaveLength(0)
+})
+
 // Regression: the closed Taken at row hid why an older Unscheduled dose can't be changed.
 test("changing an Unscheduled dose from before yesterday opens Taken at and says it can't", async () => {
   const state = api()
@@ -120,7 +157,8 @@ test("changing an Unscheduled dose from before yesterday opens Taken at and says
   await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
   expect(await within(drawer).findByText('Choose today or yesterday.')).toBeVisible()
   expect(row).toHaveAttribute('aria-expanded', 'true')
-  expect(within(drawer).getByRole('button', { name: 'Remove dose' })).toBeEnabled()
+  // An unsaved change hides Remove dose (715·A15).
+  expect(within(drawer).queryByRole('button', { name: 'Remove dose' })).toBeNull()
   expect(state.writes).toHaveLength(0)
 })
 

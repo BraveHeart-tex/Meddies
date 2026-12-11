@@ -176,16 +176,6 @@ export function DoseActions({
     draft.write(outcome)
   }
 
-  function closeEditor(open: boolean) {
-    if (open) return
-    draft.discard()
-    edit(null)
-    setOpenedWithoutOutcome(false)
-    setDrawerOpen(false)
-    if (switching || reviewPin) pinCorrection(null)
-    setReviewPin(null)
-  }
-
   // A review change pins the saved revision and intake at its first difference (#519).
   function reviewChange(changed: boolean) {
     if (dose.status !== 'Taken' || needsReview || changed === !!reviewPin) return
@@ -245,6 +235,18 @@ export function DoseActions({
   const formOpen = reviewing
     ? switching || (reviewTaken && (!!reviewPin || !takenFormLoaded))
     : editor !== null
+  // A dismissal asks before dropping a change or a started log (715·A9); an unconfirmed attempt
+  // keeps its values for its retry.
+  const unsaved =
+    saving || unconfirmed
+      ? null
+      : reviewing
+        ? switching || reviewPin
+          ? 'changes'
+          : null
+        : editor !== null
+          ? 'log'
+          : null
   const actions =
     !clearing &&
     (formOpen ? (
@@ -289,6 +291,7 @@ export function DoseActions({
       <DoseDrawer
         open={drawerOpen}
         saving={saving || snoozeSaving}
+        unsaved={unsaved}
         triggerId={logFrom?.triggerId ?? `dose-actions-${dose.id}`}
         type={medicine.unit}
         title={medicine.label}
@@ -354,7 +357,6 @@ export function DoseActions({
               setReviewPin(null)
               cancelCorrection()
             }}
-            onOpen={closeEditor}
             onSubmit={(details, form) => submit({ outcome: 'Taken', ...details }, form)}
           />
         )}
@@ -371,7 +373,6 @@ export function DoseActions({
             restore={attempt?.outcome === 'Taken' ? attempt.form : undefined}
             // An unconfirmed attempt's own values win over any draft.
             draftKey={switching || attempt?.outcome === 'Taken' ? null : draft.takenKey}
-            onOpen={closeEditor}
             onCancel={switching ? cancelSwitch : undefined}
             onSubmit={(details, form) => submit({ outcome: 'Taken', ...details }, form)}
           />
@@ -400,6 +401,7 @@ export function DoseActions({
         )}
         {clearing && !needsReview && (
           <ClearDoseConfirm
+            takenAt={dose.status === 'Taken' ? dose.record.takenAt : undefined}
             saving={saving}
             problem={problem}
             onClear={() => void submit({ outcome: 'Cleared' })}

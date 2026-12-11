@@ -41,7 +41,6 @@ async function renderForm(serverNow: string, restore?: Parameters<typeof TakenFo
           open
           saving={false}
           problem={null}
-          onOpen={() => {}}
           onSubmit={async () => {}}
           restore={restore}
         />
