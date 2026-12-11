@@ -66,7 +66,7 @@ test('Earlier after Now starts on today and names today beside Day', async () =>
 test('10 min ago closes the row and saves that time with the changed amount', async () => {
   const { user, onSubmit } = renderForm(dueToday)
   await pickTakenTime(user, '10 min ago')
-  const row = screen.getByRole('button', { name: /^Taken at 13:50 today, / })
+  const row = screen.getByRole('button', { name: 'Taken at 13:50 today' })
   expect(row).toHaveAttribute('aria-expanded', 'false')
   expect(row).toHaveFocus()
   await user.click(screen.getByRole('button', { name: 'More: Amount' }))
