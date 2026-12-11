@@ -30,7 +30,7 @@ const dose: Extract<DoseOccurrence, { status: 'Taken' }> = {
 }
 const medicine = { id: 'medicine', label: 'Magnesium', unit: 'tablet' as const, strength: null }
 
-async function openReview() {
+async function openReview(start = dose) {
   const client = createQueryClient()
   const view = (entry = dose) => (
     <QueryClientProvider client={client}>
@@ -39,7 +39,7 @@ async function openReview() {
       </SchedulingClockProvider>
     </QueryClientProvider>
   )
-  const { rerender } = render(view())
+  const { rerender } = render(view(start))
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))
   const dialog = screen.getByRole('dialog', { name: 'Magnesium' })
@@ -77,6 +77,53 @@ test('a Taken review opens the logging form set to what is saved, with no footer
   // Last in the drawer, after the Amount row.
   expect(clear.parentElement?.nextElementSibling).toBeNull()
   expect(amount.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+const quickPicks = (review: ReturnType<typeof within>) =>
+  within(review.getByRole('group', { name: 'Taken at' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent)
+
+// Catches review offering fewer picks than logging, or a quick pick that leaves the row open.
+test('a Taken review offers the logging quick picks; one tap picks and closes the row', async () => {
+  const { user, review, takenAt } = await openReview()
+  await user.click(takenAt())
+  expect(quickPicks(review)).toEqual([
+    'Now · 10:00',
+    '10 min ago',
+    '30 min ago',
+    '1 hour ago',
+    'At 08:00',
+    'Earlier',
+  ])
+  await user.click(review.getByRole('button', { name: '1 hour ago' }))
+  expect(takenAt()).toHaveAttribute('aria-expanded', 'false')
+  expect(takenAt()).toHaveTextContent('Taken at09:00 todaySaved 08:05')
+  await user.click(takenAt())
+  await user.click(review.getByRole('button', { name: 'At 08:00' }))
+  expect(takenAt()).toHaveAttribute('aria-expanded', 'false')
+  expect(takenAt()).toHaveTextContent('Taken at08:00 todaySaved 08:05')
+})
+
+// Catches Now or "ago" picks, or a day outside the dose's allowed days, on an older dose.
+test('a review where Now is not allowed offers its scheduled time, allowed days and Time', async () => {
+  const dueAt = '2026-11-12T05:00:00.000Z'
+  const older = {
+    ...dose,
+    dueAt,
+    record: { ...record, dueAt, takenAt: '2026-11-12T05:20:00.000Z' },
+  }
+  const { user, review, takenAt } = await openReview(older)
+  expect(takenAt()).toHaveTextContent('Taken at08:20 on Thu 12 Nov20 min after scheduled')
+  await user.click(takenAt())
+  expect(quickPicks(review)).toEqual(['At 08:00'])
+  expect(review.queryByRole('button', { name: /^Now|ago$|^Earlier$/ })).toBeNull()
+  const days = within(review.getByRole('group', { name: 'Day' })).getAllByRole('button')
+  expect(days.map((day) => day.textContent)).toEqual(['Wed 11 Nov', 'Thu 12 Nov', 'Fri 13 Nov'])
+  expect(review.getByRole('combobox', { name: 'Taken time in Istanbul hour' })).toBeVisible()
+  await user.click(review.getByRole('button', { name: 'At 08:00' }))
+  expect(takenAt()).toHaveAttribute('aria-expanded', 'false')
+  expect(takenAt()).toHaveTextContent('Taken at08:00 on Thu 12 NovSaved 08:20 Thu 12 Nov')
 })
 
 // Catches a berry-only change or "Changed" tag in place of the saved value, a Save before any

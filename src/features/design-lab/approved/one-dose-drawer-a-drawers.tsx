@@ -13,11 +13,10 @@ import { NotOnScheduleChip } from '@/features/unscheduled-doses/not-on-schedule-
 import { formatShortDay } from '@/lib/calendar-date'
 import { parseQuantity, quantityLabel } from '@/lib/quantity-policy'
 import { isTimeOfDay } from '@/lib/time-of-day'
+import { agoLabel, offsetLabel } from '@/features/schedules/taken-time'
 import { TODAY } from '../lab-fixtures'
 import {
-  agoLabel,
   keyOf,
-  nearOffset,
   NOW_LOCAL,
   quickTimes,
   type DrawerStart,
@@ -113,8 +112,8 @@ export function OneDoseDrawer({
     ? `Saved ${savedTaken.local.slice(11)}${savedTaken.local.slice(0, 10) === TODAY ? '' : ` ${formatShortDay(savedTaken.local.slice(0, 10), TODAY)}`}`
     : complete && key !== 'now'
       ? dueAt
-        ? nearOffset(local, dueAt)
-        : agoLabel(local)
+        ? offsetLabel(local, dueAt)
+        : agoLabel(local, NOW_LOCAL)
       : undefined
 
   const footer = step ? (

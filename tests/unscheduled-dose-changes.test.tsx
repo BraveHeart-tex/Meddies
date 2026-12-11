@@ -39,7 +39,9 @@ test('changing an Unscheduled dose from Today saves the new intake and says so',
   )
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   expect(drawer).toHaveTextContent(/Not on a schedule · today.*Taken 09:30/)
-  expect(within(drawer).getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
+  expect(
+    within(drawer).getByRole('button', { name: 'Taken at 09:30 today, 30 min ago' }),
+  ).toBeVisible()
   await pickTakenTime(user, earlierTime, drawer)
   // A change starts on its saved day; the other choice is yesterday.
   expect(within(drawer).getByRole('button', { name: 'Saturday, 14 November' })).toHaveAttribute(
@@ -63,6 +65,33 @@ test('changing an Unscheduled dose from Today saves the new intake and says so',
   await waitFor(async () => expect((await rows())[2]).toMatch(/^09:15.*Ibuprofen/))
 })
 
+// Catches an Unscheduled review without how long ago it was taken, a footer before any change,
+// or Remove dose leaving its last place.
+test('an Unscheduled review says how long ago, and shows Save changes only after a change', async () => {
+  api()
+  const user = renderToday()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Review dose for Ibuprofen taken at 09:30, not on a schedule',
+    }),
+  )
+  const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
+  const row = await within(drawer).findByRole('button', { name: /^Taken at\b/ })
+  expect(row).toHaveTextContent('Taken at09:30 today30 min ago')
+  expect(drawer.querySelector('[data-slot="drawer-footer"]')).toBeNull()
+  expect(within(drawer).queryByRole('button', { name: 'Save changes' })).toBeNull()
+  const remove = within(drawer).getByRole('button', { name: 'Remove dose' })
+  // Last in the drawer, after the form.
+  expect(remove.parentElement?.nextElementSibling).toBeNull()
+  expect(row.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await pickTakenTime(user, '1 hour ago', drawer)
+  expect(row).toHaveTextContent('Taken at09:00 today1 h ago')
+  expect(within(drawer).getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  await pickTakenTime(user, earlierTime, drawer)
+  await pickTime(user, '09:30')
+  expect(within(drawer).queryByRole('button', { name: 'Save changes' })).toBeNull()
+})
+
 // Regression: the closed Taken at row hid why an older Unscheduled dose can't be changed.
 test("changing an Unscheduled dose from before yesterday opens Taken at and says it can't", async () => {
   const state = api()
@@ -82,8 +111,12 @@ test("changing an Unscheduled dose from before yesterday opens Taken at and says
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: /^Review dose for Ibuprofen/ }))
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  const row = within(drawer).getByRole('button', { name: 'Taken at 09:30 on Wed 11 Nov' })
+  const row = within(drawer).getByRole('button', { name: /^Taken at 09:30 on Wed 11 Nov, / })
   expect(row).toHaveAttribute('aria-expanded', 'false')
+  // Only a change shows Save changes; the saved day stays chosen.
+  const amount = within(drawer).getByLabelText(/^Amount/)
+  await user.clear(amount)
+  await user.type(amount, '2')
   await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
   expect(await within(drawer).findByText('Choose today or yesterday.')).toBeVisible()
   expect(row).toHaveAttribute('aria-expanded', 'true')
@@ -120,7 +153,8 @@ test('Remove dose asks first, then the dose leaves Today with its Toast', async 
   await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
   expect(drawer).toHaveTextContent('Remove this dose?1 tablet at 09:30 leaves Today and History.')
   await user.click(within(drawer).getByRole('button', { name: 'Keep dose' }))
-  expect(within(drawer).getByRole('button', { name: 'Save changes' })).toBeVisible()
+  expect(within(drawer).getByRole('button', { name: /^Taken at 09:30 today/ })).toBeVisible()
+  expect(within(drawer).queryByRole('button', { name: 'Save changes' })).toBeNull()
   expect(state.writes).toHaveLength(0)
   await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
   await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
