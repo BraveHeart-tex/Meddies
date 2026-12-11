@@ -5,12 +5,24 @@ import { deferredComponent } from '@/lib/deferred-component'
 import type { DoseOccurrence } from './contract'
 import type { TakenForm as TakenFormModule } from './taken-form'
 import { localMinute } from './taken-time'
+import { DoseFormPlaceholder } from './dose-form-placeholder'
 
 type TakenDose = Extract<DoseOccurrence, { status: 'Taken' }>
 
-// The Taken form and its form libraries stay off the screen's first load (#660).
-export const takenForm = deferredComponent(() =>
-  import('./taken-form').then((module) => module.TakenForm),
+// The Taken form and its form libraries stay off the screen's first load (#660); an open one
+// holds its place until they arrive (#716).
+export const takenForm = deferredComponent(
+  () => import('./taken-form').then((module) => module.TakenForm),
+  ({ open, saved, actionsSlot, failed, retry }) =>
+    open && (
+      <DoseFormPlaceholder
+        slot={actionsSlot}
+        label={saved ? 'Save changes' : 'Save as taken'}
+        offset
+        failed={failed}
+        retry={retry}
+      />
+    ),
 )
 export const TakenForm = takenForm.Deferred
 
