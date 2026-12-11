@@ -162,16 +162,10 @@ export function GroupDoseDrawer({
     const attempt = { ...draft, now, time: form.getValues(), started: true }
     update(attempt)
     const records = { ...draft.records }
-    await saveGroupDoses(
-      client,
-      attempt,
-      commands,
-      () => istanbulDate(clock.now()),
-      (doseId, record) => {
-        records[doseId] = record
-        update({ records: { ...records } })
-      },
-    )
+    await saveGroupDoses(client, attempt, commands, clock, (doseId, record) => {
+      records[doseId] = record
+      update({ records: { ...records } })
+    })
     if (draft.members.every(({ dose }) => records[dose.id] || draft.reviewed?.includes(dose.id)))
       close()
   }

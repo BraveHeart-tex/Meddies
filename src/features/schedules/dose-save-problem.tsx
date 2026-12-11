@@ -4,11 +4,6 @@ import { saveMessages } from '@/lib/save-messages'
 import type { DoseOutcomeRecord } from './contract'
 import type { SaveProblem } from './dose-saves'
 
-const rejected: Record<DoseOutcomeRecord['outcome'], string> = {
-  Taken: saveMessages.takenTimeInPast,
-  Skipped: saveMessages.cannotSkip,
-}
-
 /**
  * Why a dose save was not confirmed, or the known-offline line.
  * Values stay in the form either way. `changed` is true once details differ from the
@@ -50,7 +45,13 @@ export function DoseSaveProblem({
   return (
     <Alert id={id} variant="destructive">
       <AlertTitle>{saveMessages.notSaved}</AlertTitle>
-      <AlertDescription>{rejected[outcome]}</AlertDescription>
+      <AlertDescription>
+        {outcome === 'Skipped'
+          ? saveMessages.cannotSkip
+          : problem.takenTime
+            ? saveMessages.takenTimeInPast
+            : saveMessages.checkDetails}
+      </AlertDescription>
     </Alert>
   )
 }

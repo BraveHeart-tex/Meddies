@@ -30,10 +30,13 @@ export function useDoseOutcomeMutation({
   onFinished,
   drawerOpen,
   today,
+  now,
 }: {
   drawerOpen: boolean
   /** Istanbul today, read whenever the save needs it. */
   today: () => string
+  /** The scheduling clock's now, read when a save is rejected. */
+  now: () => Date
   dose: DoseOccurrence
   medicine: DoseSave['medicine']
   onRecorded: (record: DoseOutcomeRecord, superseded: boolean) => void
@@ -75,6 +78,7 @@ export function useDoseOutcomeMutation({
         form,
         medicine,
         today,
+        now,
         // After a remount, an unconfirmed correction retries with its own preconditions.
         correction: pinnedCorrection.current ?? (uncertain ? (save?.correction ?? null) : null),
       })

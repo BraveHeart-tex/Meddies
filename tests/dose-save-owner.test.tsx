@@ -49,6 +49,7 @@ test('an exact correction receipt finishes with both caches and drafts settled b
     correction: { outcome: 'Skipped', revision: 0 },
     medicine: { label: 'Tablet', unit: 'tablet' },
     today: () => '2026-11-14',
+    now: () => new Date(),
   })
   expect(payload).toMatchObject({
     expectedRevision: 0,

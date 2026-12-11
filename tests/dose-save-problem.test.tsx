@@ -53,16 +53,19 @@ test.each([
 })
 
 test.each([
+  ['Taken', false, 'Not saved.Check the details and save again.'],
   [
     'Taken',
+    true,
     'Not saved.The time taken has to be in the past and within a day of the dose. Change the time and save again.',
   ],
   [
     'Skipped',
+    false,
     "Not saved.This dose can't be skipped any more. Refresh Today to see where it stands.",
   ],
-] as const)('a rejected %s save', (outcome, text) => {
-  expect(problemText({ outcome, problem: { kind: 'rejected' } })).toHaveTextContent(text)
+] as const)('a rejected %s save whose time is the known cause: %s', (outcome, takenTime, text) => {
+  expect(problemText({ outcome, problem: { kind: 'rejected', takenTime } })).toHaveTextContent(text)
 })
 
 const base = {

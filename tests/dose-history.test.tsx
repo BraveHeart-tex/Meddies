@@ -292,6 +292,7 @@ describe('the Dose history screen', () => {
         correction: null,
         medicine: { label: 'Ibuprofen', unit: 'tablet' },
         today: () => TODAY,
+        now: () => new Date(),
       })
     })
 
