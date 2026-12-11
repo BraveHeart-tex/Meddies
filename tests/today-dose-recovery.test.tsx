@@ -12,6 +12,7 @@ import {
   renderToday,
   advance,
 } from './helpers/today-schedule'
+import { findLoadedButton } from './helpers/dose-forms'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -46,7 +47,7 @@ describe('recording a dose', () => {
         }),
       ),
     )
-    await user.click(await screen.findByRole('button', { name: 'Save as taken' }))
+    await user.click(await findLoadedButton('Save as taken'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(await screen.findByText("This dose has changed. Check what's saved now.")).toBeVisible()
     expect(screen.getByRole('button', { name: "Check what's saved" })).toBeVisible()
@@ -68,7 +69,7 @@ describe('recording a dose', () => {
     const list = await doses()
     await user.click(screen.getByRole('button', { name: /^Record dose for Morning Tablet/ }))
     await user.click(await screen.findByRole('button', { name: 'I took it' }))
-    await user.click(await screen.findByRole('button', { name: 'Save as taken' }))
+    await user.click(await findLoadedButton('Save as taken'))
     expect(await screen.findByText(/Check your connection, then retry/)).toBeVisible()
     expect(api.reads()).toBe(2)
     expect(list).toHaveTextContent('Might not have saved')

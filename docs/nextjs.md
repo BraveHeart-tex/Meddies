@@ -21,7 +21,9 @@ data handoff in `<Suspense>` through
 [`schedules/prefetch.ts`](../src/features/schedules/prefetch.ts). The stable section host
 shows the cached section on warm navigation, else the skeleton. The dose drawers' forms load
 through [`deferred-component.ts`](../src/lib/deferred-component.ts) once the browser is idle or
-a drawer opens; statically imported row code stays free of them. Proof:
+a drawer opens; statically imported row code stays free of them. Until a form arrives its open
+drawer shows the form's row placeholders and disabled primary, offline or failed states included,
+and loads it again when the connection returns. Proof:
 [`today-streaming.spec.ts`](../tests/browser/today-streaming.spec.ts).
 
 Lessons from Today:

@@ -12,6 +12,7 @@ import {
   session,
   historyRow,
 } from './helpers/today-history'
+import { findLoadedButton } from './helpers/dose-forms'
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => search,
@@ -35,9 +36,7 @@ const recordFromHistory = async (
     await screen.findByRole('button', { name: outcome === 'Taken' ? 'I took it' : 'I skipped it' }),
   )
   await user.click(
-    await screen.findByRole('button', {
-      name: outcome === 'Taken' ? 'Save as taken' : 'Save as skipped',
-    }),
+    await findLoadedButton(outcome === 'Taken' ? 'Save as taken' : 'Save as skipped'),
   )
 }
 
