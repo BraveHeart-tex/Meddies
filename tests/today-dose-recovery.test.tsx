@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, test, vi } from 'vitest'
 import type { DoseOutcomeRecord } from '../src/features/schedules/contract'
+import { scheduleHistoryDay } from '../src/features/schedules/occurrences'
 import { server } from './helpers/msw-server'
 import {
   setUpTodayClient,
@@ -365,5 +366,45 @@ describe('recording a dose', () => {
     expect(list).not.toHaveTextContent('Taken')
     expect(list).toHaveTextContent("This dose is already logged. Check what's saved.")
     expect(within(list).getByRole('button', { name: "Check what's saved" })).toBeVisible()
+  })
+
+  test("a 409 on yesterday's dose keeps its saved outcome in To log until she checks", async () => {
+    const schedule = { ...scheduleFor('09:00'), startDate: '2026-11-13' }
+    const dueAt = '2026-11-13T06:00:00.000Z'
+    const records: DoseOutcomeRecord[] = [
+      { scheduleId: schedule.id, dueAt, outcome: 'Skipped', recordedAt: initialNow },
+    ]
+    const now = new Date(initialNow)
+    schedulesApi(initialNow, [schedule])
+    const user = renderToday()
+    const list = await doses()
+    expect(list).toHaveTextContent('To log · 1')
+    server.use(
+      http.put('/api/schedules', () => HttpResponse.json({}, { status: 409 })),
+      http.get('/api/schedules', () =>
+        HttpResponse.json({
+          schedules: [schedule],
+          records,
+          today: { now: initialNow, date: '2026-11-14' },
+        }),
+      ),
+      http.get('/api/schedules/history', () =>
+        HttpResponse.json({ doses: scheduleHistoryDay([schedule], '2026-11-13', now, records) }),
+      ),
+    )
+    await user.click(screen.getByRole('button', { name: /^Record dose for .* on Fri 13 Nov/ }))
+    await user.click(screen.getByRole('button', { name: 'I took it' }))
+    await user.click(screen.getByRole('button', { name: 'Save as taken' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Morning Tablet' })).not.toBeInTheDocument(),
+    )
+    const card = () => document.getElementById(`dose-${schedule.id}:${dueAt}`)?.closest('li')
+    expect(list).toHaveTextContent('To log · 1')
+    expect(card()).toHaveTextContent('Skipped')
+    expect(card()).not.toHaveTextContent('Not logged')
+    expect(card()).toHaveTextContent("This dose is already logged. Check what's saved.")
+    await user.click(within(card()!).getByRole('button', { name: "Check what's saved" }))
+    await waitFor(() => expect(card()).toBeFalsy())
+    expect(list).not.toHaveTextContent('To log')
   })
 })

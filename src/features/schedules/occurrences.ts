@@ -115,6 +115,8 @@ export function scheduleToday(
   now: Date,
   records: DoseOutcomeRecord[],
   snoozeRecords: DoseSnooze[] = [],
+  /** A resolved earlier-day dose stays in To log while this holds: a conflict she hasn't checked (#719). */
+  awaitsReview: (dose: DoseOccurrence) => boolean = () => false,
 ): Today {
   const snoozes = new Map(snoozeRecords.map((item) => [`${item.scheduleId}:${item.dueAt}`, item]))
   const outcomes = new Map(
@@ -126,12 +128,14 @@ export function scheduleToday(
   const nowIso = now.toISOString()
   const occurrences: DoseOccurrence[] = []
   for (const schedule of schedules) {
-    // Yesterday's doses stay only while unresolved and due in the 24 hours before now (#275).
+    // Yesterday's doses stay only while unresolved and due in the 24 hours before now (#275), or
+    // resolved by a conflict she hasn't checked yet (#719).
     for (const { dueAt, slot } of scheduleSlotsOn(schedule, yesterday)) {
       if (now.getTime() - Date.parse(dueAt) >= TO_LOG_BACKLOG_MS) continue
       const occurrence = occurrenceFor(schedule, dueAt, slot, now.getTime(), outcomes, snoozes)
-      if (occurrence?.status === 'Not logged' || occurrence?.status === 'Due now')
-        occurrences.push(occurrence)
+      if (!occurrence) continue
+      const open = occurrence.status === 'Not logged' || occurrence.status === 'Due now'
+      if (open || awaitsReview(occurrence)) occurrences.push(occurrence)
     }
     const firstDate = schedule.startDate > date ? schedule.startDate : date
     // Scan a bounded week to find the next configured occurrence, including a sole weekday.

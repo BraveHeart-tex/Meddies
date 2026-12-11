@@ -56,12 +56,26 @@ export function TodaySchedule({
   const name = (id: string) =>
     medicines.find((medicine) => medicine.id === id)?.label ?? 'Medication'
   const now = useScheduleNow(serverNow)
+  // Saves belong to the session, so their badges survive leaving Today (#127).
+  const saves = useDoseSaves()
+  // Saves with a conflict she hasn't checked, as one value so Today recomputes when it changes.
+  const reviewing = saves
+    .keys()
+    .filter((key) => saves.get(key)?.needsReview)
+    .join('\n')
   // Statuses follow the scheduling clock. Records cover the snapshot's date and the day before, so a new day
   // waits for its own read instead of inventing coverage.
   const today = useMemo(() => {
     if (!snapshot || istanbulDate(new Date(now)) !== snapshot.date) return null
-    return scheduleToday(snapshot.schedules, new Date(now), snapshot.records, snapshot.snoozes)
-  }, [snapshot, now])
+    const awaitsReview = new Set(reviewing.split('\n'))
+    return scheduleToday(
+      snapshot.schedules,
+      new Date(now),
+      snapshot.records,
+      snapshot.snoozes,
+      (dose) => awaitsReview.has(doseSaveKey(dose)),
+    )
+  }, [snapshot, now, reviewing])
   // Never the next dose and never To log: Unscheduled doses sit in Logged (241·A5, A6).
   const unscheduled = useUnscheduledDoses(today?.date ?? '')
   const awaitingDay = snapshot !== undefined && today === null
@@ -71,8 +85,6 @@ export function TodaySchedule({
   const showLoading =
     loading || (awaitingDay && !refreshFailed) || (medicinesLoading && medicines.length === 0)
   const heroOpener = useRef<DoseDrawerOpener>(null)
-  // Saves belong to the session, so their badges survive leaving Today (#127).
-  const saves = useDoseSaves()
   // A confirmed save announces itself with a Toast from DoseActions, and a reconciled one with the
   // already-saved Toast from the dose saves (371·A3); Today only returns focus to the row.
   function focusRow(dose: DoseOccurrence) {
@@ -88,13 +100,17 @@ export function TodaySchedule({
   const together = today && today.upNextDoses.length > 1 ? today.upNextDoses : []
   const group = useGroupDoseActions(together, medicines, today?.date ?? '')
   const listed = today?.doses.filter((dose) => !together.includes(dose)) ?? []
+  // A logged earlier-day dose is listed only while its conflict awaits review; it stays in To log.
+  const earlier = (dose: DoseOccurrence) => istanbulDate(new Date(dose.dueAt)) < (today?.date ?? '')
   const groups = [
-    { label: 'To log', rows: rowsOf(listed.filter(unresolved)) },
+    { label: 'To log', rows: rowsOf(listed.filter((dose) => unresolved(dose) || earlier(dose))) },
     { label: 'Later today', rows: rowsOf(listed.filter((dose) => dose.status === 'Upcoming')) },
     {
       label: 'Logged',
       rows: rowsOf(
-        listed.filter((dose) => dose.status === 'Taken' || dose.status === 'Skipped'),
+        listed.filter(
+          (dose) => (dose.status === 'Taken' || dose.status === 'Skipped') && !earlier(dose),
+        ),
         unscheduled,
       ),
     },
