@@ -64,10 +64,11 @@ export function UnscheduledDoseRow({
   const client = useQueryClient()
   const draftKey = changeDraftKey(dose.id)
   const label = medicine?.label ?? 'Medication'
-  // The review has no footer until the form has actions.
+  // The review has no footer until the form has actions, or while its form loads (#716).
   const [hasActions, setHasActions] = useState(false)
   const [open, setOpen] = useState(() => readSessionDraft(client, draftKey) !== undefined)
   unscheduledDoseForm.usePreload()
+  const formLoaded = unscheduledDoseForm.useLoaded()
   const save = useUnscheduledSave(doseSaveKey(dose.id), {
     medicine: { label, unit: medicine?.unit ?? 'tablet' },
     onFinished() {
@@ -148,7 +149,10 @@ export function UnscheduledDoseRow({
             type={medicine.unit}
             title={medicine.label}
             description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
-            footer={!confirming && hasActions && <div ref={setActionsSlot} className="contents" />}
+            footer={
+              !confirming &&
+              (hasActions || !formLoaded) && <div ref={setActionsSlot} className="contents" />
+            }
             finalFocus={trigger}
             onClose={close}
           >
