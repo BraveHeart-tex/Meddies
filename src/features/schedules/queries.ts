@@ -266,9 +266,9 @@ export function mergeHistoryDay(
   return replaceEqualDeep(current, doses)
 }
 
-/** Whether the Today snapshot's records cover `date`: its own date or the day before (#275). */
-const snapshotCovers = (snapshot: ScheduleSnapshot, date: string) =>
-  date === snapshot.date || date === shiftDate(snapshot.date, -1)
+/** Whether a Today snapshot for `today` covers `date`: its own date or the day before (#275). */
+export const snapshotCovers = (today: string, date: string) =>
+  date === today || date === shiftDate(today, -1)
 
 /**
  * Writes a confirmed record into Today's cached snapshot when the dose is due on a date it covers
@@ -278,7 +278,7 @@ export function writeRecord(client: QueryClient, record: DoseOutcomeRecord) {
   if (wasCleared(client, record)) return []
   const date = historyDate(record.dueAt)
   const snapshot = client.getQueryData<ScheduleSnapshot>(scheduleKeys.snapshot())
-  const dueToday = !snapshot || snapshotCovers(snapshot, date)
+  const dueToday = !snapshot || snapshotCovers(snapshot.date, date)
   if (snapshot && dueToday)
     client.setQueryData<ScheduleSnapshot>(scheduleKeys.snapshot(), (current) =>
       mergeSnapshot(current, {

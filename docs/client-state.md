@@ -80,7 +80,9 @@ the notification installation ID ([saves](#saves)).
   the dose's History date, and confirm once any Today or History date read shows a
   matching record.
 - **Conflict** needs explicit user recovery; the server's current outcome is shown, never
-  silently overwritten.
+  silently overwritten. The check reads Today's snapshot for any date it covers, so an
+  earlier-day dose listed in _To log_ shows its saved outcome there and stays listed until
+  she checks what's saved.
 
 ## Session drafts
 

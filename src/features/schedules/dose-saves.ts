@@ -10,8 +10,7 @@ import { registerClearAttempts } from './cleared-dose-cache'
 import { parseClearedDoseRecord } from './clear-dose-contract'
 import { applyClearedDose } from './clear-dose-publication'
 import { doseSaveAttempt, doseRequestBody, matchesClearDoseReceipt } from './dose-save-attempt'
-import { clearedConfirmation } from './dose-confirmation'
-import { reconciledConfirmation } from './dose-confirmation'
+import { clearedConfirmation, reconciledConfirmation } from './dose-confirmation'
 import { recheckDoseSaves } from './dose-save-checks'
 import { matchesDoseReceipt, type DoseAttempt } from './dose-receipt'
 import {
@@ -25,6 +24,7 @@ import {
   isHistoryKey,
   sameDose,
   scheduleKeys,
+  snapshotCovers,
   type ScheduleSnapshot,
 } from './queries'
 
@@ -153,16 +153,16 @@ class DoseSaves {
     this.set(key, undefined)
   }
 
-  /** Checks the dose's own date, even after Today rolls over or its screen unmounts. */
+  /** Reads Today's snapshot when it covers the dose's date and any earlier date's History (#719). */
   async checkRecorded(dose: DoseOccurrence, today: () => string): Promise<RecordCheck> {
     try {
       const date = historyDate(dose.dueAt)
-      const records =
-        date === today()
-          ? (await readFreshSnapshot(this.client)).records
-          : historyRecords(await readFreshHistoryDay(this.client, date))
+      const reads = await Promise.all([
+        snapshotCovers(today(), date) ? readFreshSnapshot(this.client).then((s) => s.records) : [],
+        date === today() ? [] : readFreshHistoryDay(this.client, date).then(historyRecords),
+      ])
       if (!this.active) return 'unknown'
-      const record = records.find((item) => sameDose(item, dose))
+      const record = reads.flat().find((item) => sameDose(item, dose))
       return record ? { record } : 'missing'
     } catch {
       return 'unknown'
