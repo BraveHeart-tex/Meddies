@@ -86,7 +86,6 @@ const openScheduled = (record: MedicineRecord, skipped = false) =>
       open
       saving={false}
       problem={null}
-      onOpen={vi.fn()}
       onSubmit={vi.fn()}
     />,
   )

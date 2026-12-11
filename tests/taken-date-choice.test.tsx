@@ -34,7 +34,6 @@ function renderForm(dose: DoseOccurrence) {
           open
           saving={false}
           problem={null}
-          onOpen={() => {}}
           onSubmit={onSubmit}
         />
       </SchedulingClockProvider>

@@ -261,6 +261,28 @@ const reviewCaptures = [
     // The review's Amount stepper is always open.
     open: async () => {},
   })),
+  // #724: the dismissal and Clear steps (715·A9, A13), from the same production review.
+  {
+    slug: '515-a12',
+    title: 'closing with unsaved changes',
+    text: 'What’s saved stays as it is.',
+    allow: undefined,
+    open: async () => {},
+    async prepare(_page: Page, review: Locator) {
+      await review.getByRole('button', { name: 'More: Amount' }).click()
+      await review.getByRole('button', { name: 'Close dose details' }).click()
+    },
+  },
+  {
+    slug: '515-a13',
+    title: 'Clear dose confirm',
+    text: 'Clear this dose?',
+    allow: undefined,
+    open: async () => {},
+    async prepare(_page: Page, review: Locator) {
+      await review.getByRole('button', { name: 'Clear dose', exact: true }).click()
+    },
+  },
   {
     slug: '515-a11',
     title: 'switched to Skipped',

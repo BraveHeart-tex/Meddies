@@ -190,6 +190,7 @@ describe('next actions', () => {
         expect(button(otherSave)).toBeEnabled()
         expect(screen.queryByRole('button', { name: save })).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Close dose details' }))
+        await user.click(screen.getByRole('button', { name: 'Discard' }))
         await waitFor(() =>
           expect(screen.queryByRole('dialog', { name: 'Morning Tablet' })).not.toBeInTheDocument(),
         )

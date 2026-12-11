@@ -189,6 +189,7 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await capture('taken-loaded')
   await page.unroute(chunks)
   await page.keyboard.press('Escape')
+  await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
 
   await app.setScheduleTime(`${addDays(today, 3)}T10:00:00+03:00`)
 
@@ -228,7 +229,18 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await dialog.getByRole('button', { name: /^Taken at 09:30 today/ }).click()
   await expect(dialog.getByRole('button', { name: '30 min ago', exact: true })).toBeVisible()
   await capture('unscheduled-review-times')
+  // 715·A15: a changed amount keeps the saved one under it, with Save changes and Cancel only,
+  // and closing asks first.
+  await dialog.getByRole('button', { name: /^Taken at 09:30 today/ }).click()
+  await dialog.getByRole('button', { name: 'More: Amount' }).click()
+  await expect(dialog.getByText(/^Saved 1\stablet$/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Remove dose' })).toHaveCount(0)
+  await capture('unscheduled-changed')
   await dialog.getByRole('button', { name: 'Close dose details' }).click()
+  await expect(dialog.getByText('Discard changes?')).toBeFocused()
+  await capture('unscheduled-discard')
+  await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
   await expect(dialog).toBeHidden()
 
   // Logging today's dose opens the same row with its quick picks.
