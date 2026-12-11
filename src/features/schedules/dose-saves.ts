@@ -30,6 +30,7 @@ import {
 
 import {
   isUnconfirmed,
+  rejectedSave,
   type DoseSave,
   type DoseSaveRequest,
   type RecordCheck,
@@ -282,15 +283,7 @@ class DoseSaves {
       })
       if (!this.active) return
       if ([400, 403, 413, 415].includes(response.status)) {
-        settle({
-          problem: { kind: 'rejected' },
-          error:
-            outcome === 'Taken'
-              ? `${saveMessages.notSaved} ${saveMessages.takenTimeInPast}`
-              : outcome === 'Cleared'
-                ? saveMessages.notSaved
-                : saveMessages.cannotSkip,
-        })
+        settle(rejectedSave(request))
       } else if (response.status === 401) {
         // Stays pending through the check. If the session is not over, the 401 says nothing about
         // the write, so it continues as an unconfirmed save; if it is, this store has ended.

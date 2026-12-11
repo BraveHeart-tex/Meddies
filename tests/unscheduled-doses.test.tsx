@@ -287,5 +287,8 @@ test('a rejected save shows Not saved and keeps the drawer open', async () => {
   await user.click(await screen.findByRole('button', { name: 'Save as taken' }))
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   expect(await within(drawer).findByText('Not saved.')).toBeVisible()
+  // No dose to be within a day of: the cause is unknown (#718).
+  expect(within(drawer).getByText('Check the details and save again.')).toBeVisible()
+  expect(within(drawer).queryByText(/within a day of the dose/)).not.toBeInTheDocument()
   expect(within(drawer).getByRole('button', { name: 'Save as taken' })).toBeEnabled()
 })
