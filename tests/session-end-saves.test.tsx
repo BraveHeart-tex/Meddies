@@ -89,6 +89,7 @@ const doseRequest: DoseSaveRequest = {
   correction: null,
   medicine: { label: 'Omega-3', unit: 'capsule' },
   today: () => '2026-11-14',
+  now: () => new Date(),
 }
 
 test('a confirmed dose save 401 ends the session with the generic notice', async () => {

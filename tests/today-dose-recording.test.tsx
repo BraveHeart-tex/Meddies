@@ -325,7 +325,8 @@ describe('recording a dose', () => {
     await user.click(save)
     const alert = await within(dialog).findByRole('alert')
     expect(alert).toHaveTextContent('Not saved.')
-    expect(alert).toHaveTextContent('time taken')
+    // The new time is inside the Taken time window, so the rejection names no cause (#718).
+    expect(alert).toHaveTextContent('Check the details and save again.')
     expect(alert.nextElementSibling).toBe(save)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(correction).toMatchObject({

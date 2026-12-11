@@ -102,6 +102,7 @@ export function DoseActions({
     medicine,
     drawerOpen,
     today: () => istanbulDate(clock.now()),
+    now: () => clock.now(),
     onRecorded(record, superseded) {
       onRecorded?.(record)
       showDoseReceipt(
