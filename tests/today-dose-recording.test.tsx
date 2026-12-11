@@ -16,6 +16,7 @@ import {
   renderToday,
   advance,
 } from './helpers/today-schedule'
+import { findLoadedButton } from './helpers/dose-forms'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -62,9 +63,7 @@ describe('recording a dose', () => {
         }),
       )
       await user.click(
-        await screen.findByRole('button', {
-          name: outcome === 'Taken' ? 'Save as taken' : 'Save as skipped',
-        }),
+        await findLoadedButton(outcome === 'Taken' ? 'Save as taken' : 'Save as skipped'),
       )
       expect(row).toHaveTextContent(`Saving · ${outcome}`)
       expect(within(list).getAllByRole('listitem', { hidden: true })[0]).toBe(row)
