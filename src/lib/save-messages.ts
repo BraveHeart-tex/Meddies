@@ -7,6 +7,7 @@ export const saveMessages = {
   offlineFormDetails: 'Keep Meddies open to retain these details. Reconnect to save.',
   connectToSave: 'Connect to save',
   draftRestored: 'Unsaved details restored.',
+  checkDetails: 'Check the details and save again.',
   takenTimeInPast:
     'The time taken has to be in the past and within a day of the dose. Change the time and save again.',
   cannotSkip: "This dose can't be skipped any more. Refresh Today to see where it stands.",

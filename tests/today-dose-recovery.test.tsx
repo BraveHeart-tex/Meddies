@@ -160,7 +160,7 @@ describe('recording a dose', () => {
     },
   )
 
-  test('a rejected Taken attempt keeps entered values and unrelated confirmed work', async () => {
+  test('a rejected Now save keeps entered values and unrelated confirmed work, naming no cause', async () => {
     const first = scheduleFor('09:00')
     const second = { ...scheduleFor('10:00'), id: '00000000-0000-4000-8000-0000000000a2' }
     schedulesApi(initialNow, [first, second])
@@ -201,6 +201,8 @@ describe('recording a dose', () => {
     await waitFor(() => expect(rows[1]).toHaveTextContent('Skipped'))
     release()
     expect(await screen.findByText('Not saved.')).toBeVisible()
+    // Changing the time cannot help a Now save, so the drawer names no cause (#718).
+    expect(screen.getByText('Check the details and save again.')).toBeVisible()
     expect(amount).toHaveValue('2')
     expect(rows[0]).not.toHaveTextContent('Saving')
     expect(rows[0]).toHaveTextContent('Scheduled')
@@ -208,9 +210,7 @@ describe('recording a dose', () => {
     expect(screen.getByRole('heading', { name: 'Logged · 1', hidden: true })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close dose details' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(rows[0]).toHaveTextContent(
-      'Not saved. The time taken has to be in the past and within a day of the dose. Change the time and save again.',
-    )
+    expect(rows[0]).toHaveTextContent('Not saved. Check the details and save again.')
   })
 
   test('an unconfirmed correction retries its action and preconditions after learning a newer outcome', async () => {

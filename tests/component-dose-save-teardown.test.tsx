@@ -23,6 +23,7 @@ function submitDose() {
     correction: null,
     medicine: { label: 'Tablet', unit: 'tablet' },
     today: () => '2026-11-14',
+    now: () => new Date(),
   })
   return { client, saves, key, submission }
 }

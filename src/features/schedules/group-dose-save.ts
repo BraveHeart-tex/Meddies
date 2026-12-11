@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { sessionSaves } from '@/lib/session-saves'
 import { toast } from '@/components/ui/toast'
 import { formatShortDay, formatTime } from '@/lib/calendar-date'
+import type { Clock } from './anchored-clock'
 import { istanbulDate, type DoseOutcomeRecord } from './contract'
 import { outcomeConfirmation } from './dose-confirmation'
 import { doseSaveKey, doseSaves, type DoseCommand } from './dose-saves'
@@ -12,10 +13,11 @@ export async function saveGroupDoses(
   client: QueryClient,
   draft: GroupDoseDraft,
   commands: Record<string, DoseCommand>,
-  today: () => string,
+  clock: Clock,
   onRecorded: (id: string, record: DoseOutcomeRecord) => void,
 ) {
   const saves = doseSaves(client)
+  const today = () => istanbulDate(clock.now())
   const confirmed: { id: string; record: DoseOutcomeRecord }[] = []
   await Promise.all(
     draft.members.map(async ({ dose, medicine }) => {
@@ -26,6 +28,7 @@ export async function saveGroupDoses(
         medicine,
         command,
         today,
+        now: () => clock.now(),
         correction: null,
         receiptOwner: 'request',
         form: { values: { ...draft.time, quantity: draft.amounts[dose.id] }, now: draft.now! },
