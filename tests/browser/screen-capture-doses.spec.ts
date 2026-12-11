@@ -153,13 +153,44 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
     strength: null,
     unit: 'tablet',
   })
-  await app.setScheduleTime(`${addDays(today, 3)}T10:00:00+03:00`)
   const dialog = drawer(page)
   const capture = async (name: string) => {
     await drawerAtRest(page)
     expect(await scrollsHorizontally(page)).toBe(false)
     await captureSettled(page, { path: resolve(out!, `dose-${name}-402.png`) })
   }
+
+  // The Taken form's place while its chunk is held, then the form in it, unshifted (#716).
+  let releaseForm = () => {}
+  const formHeld = new Promise<void>((resolve) => (releaseForm = resolve))
+  const chunks = /\/_next\/static\/chunks\/.*\.js/
+  await page.route(chunks, async (route) => {
+    const response = await route.fetch()
+    const body = await response.text()
+    if (body.includes('Choose when you took it')) await formHeld
+    await route.fulfill({ response, body })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Record dose for Capture Fixture Medicine/ }).click()
+  await dialog.getByRole('button', { name: 'I took it', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeDisabled()
+  // eslint-disable-next-line playwright/no-raw-locators -- measure the role-less rows card
+  const card = dialog.locator('[data-slot="card"]')
+  // eslint-disable-next-line playwright/no-raw-locators -- measure the role-less pinned footer
+  const footer = dialog.locator('[data-slot="drawer-footer"]')
+  const placeholder = { card: await card.boundingBox(), footer: await footer.boundingBox() }
+  await capture('taken-loading')
+  releaseForm()
+  await expect(dialog.getByRole('group', { name: /^What you took/ })).toBeAttached()
+  await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeEnabled()
+  expect({ card: await card.boundingBox(), footer: await footer.boundingBox() }).toEqual(
+    placeholder,
+  )
+  await capture('taken-loaded')
+  await page.unroute(chunks)
+  await page.keyboard.press('Escape')
+
+  await app.setScheduleTime(`${addDays(today, 3)}T10:00:00+03:00`)
 
   await page.goto(`/history?date=${today}`)
   await page.getByRole('button', { name: /^Record dose for Capture Fixture Medicine/ }).click()

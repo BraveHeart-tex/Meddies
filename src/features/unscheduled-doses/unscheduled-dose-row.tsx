@@ -24,14 +24,19 @@ import { changeDraftKey, conflictMessage, doseSaveKey } from './unscheduled-save
 import { useUnscheduledSave } from './use-unscheduled-save'
 import { pressHandlers } from '@/components/ui/press-feedback'
 import { deferredComponent } from '@/lib/deferred-component'
-
-// The form and its form libraries stay off Today's and History's first load (#660).
-const unscheduledDoseForm = deferredComponent(() =>
-  import('./unscheduled-dose-form').then((module) => module.UnscheduledDoseForm),
-)
-const UnscheduledDoseForm = unscheduledDoseForm.Deferred
+import { DoseFormPlaceholder } from '../schedules/dose-form-placeholder'
 
 const labels = { save: 'Save changes', retry: 'Try saving changes again' }
+
+// The form and its form libraries stay off Today's and History's first load (#660); the drawer
+// holds its place until they arrive (#716).
+const unscheduledDoseForm = deferredComponent(
+  () => import('./unscheduled-dose-form').then((module) => module.UnscheduledDoseForm),
+  ({ actionsSlot, failed, retry }) => (
+    <DoseFormPlaceholder slot={actionsSlot} label={labels.save} failed={failed} retry={retry} />
+  ),
+)
+const UnscheduledDoseForm = unscheduledDoseForm.Deferred
 
 /**
  * An Unscheduled dose on Today or History (238·A1): a small dash in the time column, its strength

@@ -22,6 +22,7 @@ import {
   historyRow,
   correctToSkipped,
 } from './helpers/today-history'
+import { findLoadedButton } from './helpers/dose-forms'
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => search,
@@ -39,7 +40,7 @@ test('a save confirmed on Today shows on its cached History date without a reloa
   )
   await app.user.click(await screen.findByRole('button', { name: 'I took it' }))
   // The Taken form loads after Today's first render (#660).
-  await app.user.click(await screen.findByRole('button', { name: 'Save as taken' }))
+  await app.user.click(await findLoadedButton('Save as taken'))
   expect(await screen.findByText(/Morning Tablet 09:00 · Taken at 09:05/)).toBeVisible()
   // Held so the History view shows its cache, not a fresh read.
   server.use(http.get('/api/schedules/history', () => new Promise<Response>(() => {})))

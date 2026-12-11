@@ -84,6 +84,7 @@ export function DoseActions({
   const focusTakenAtOnOpen = useRef(false)
   const [openedWithoutOutcome, setOpenedWithoutOutcome] = useState(!!draft.initial?.editor)
   takenForm.usePreload()
+  const takenFormLoaded = takenForm.useLoaded()
   const {
     submit,
     refresh,
@@ -239,8 +240,10 @@ export function DoseActions({
   )
   // The question stays with its answer, in logging and in review alike.
   const asking = !clearing && (reviewing ? skippable : !recorded && (editor === null || skippable))
-  // Review has no footer until something differs from what is saved.
-  const formOpen = reviewing ? switching || (reviewTaken && !!reviewPin) : editor !== null
+  // Review has no footer until something differs from what is saved, or while its form loads.
+  const formOpen = reviewing
+    ? switching || (reviewTaken && (!!reviewPin || !takenFormLoaded))
+    : editor !== null
   const actions =
     !clearing &&
     (formOpen ? (
