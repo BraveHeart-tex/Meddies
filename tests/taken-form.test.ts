@@ -8,6 +8,8 @@ import {
 } from '../src/features/schedules/contract'
 import { takenFormSchema } from '../src/features/schedules/taken-form-schema'
 import {
+  agoLabel,
+  offsetLabel,
   quickTakenTimes,
   takenDayOptions,
   takenFormDefaults,
@@ -155,6 +157,26 @@ test('quick Taken times cross the hour and midnight, only on allowed days', () =
   )
   // Due two days ago: 23:50 yesterday is allowed, but Now isn't.
   assert.deepEqual(times('2035-06-15T00:20', '2035-06-13T05:00:00.000Z'), [])
+})
+
+// Regression: a Taken time days from its dose read "50 h 20 min after scheduled".
+test('the offset from scheduled shows only within 2 hours of it', () => {
+  // Due 08:00 Istanbul.
+  const dueAt = '2035-06-15T05:00:00.000Z'
+  assert.equal(offsetLabel('2035-06-15T08:20', dueAt), '20 min after scheduled')
+  assert.equal(offsetLabel('2035-06-15T08:00', dueAt), 'Same as scheduled')
+  assert.equal(offsetLabel('2035-06-15T10:00', dueAt), '2 h after scheduled')
+  assert.equal(offsetLabel('2035-06-15T06:00', dueAt), '2 h before scheduled')
+  assert.equal(offsetLabel('2035-06-15T10:01', dueAt), '')
+  assert.equal(offsetLabel('2035-06-15T05:59', dueAt), '')
+  assert.equal(offsetLabel('2035-06-17T08:20', dueAt), '')
+})
+
+test('how long ago an Unscheduled Taken minute was, never for Now or later', () => {
+  assert.equal(agoLabel('2035-06-15T13:15', now), '45 min ago')
+  assert.equal(agoLabel('2035-06-15T11:50', now), '2 h 10 min ago')
+  assert.equal(agoLabel('2035-06-14T14:00', now), '24 h ago')
+  assert.equal(agoLabel(now, now), '')
 })
 
 test('Earlier saved time: a correction keeps an out-of-window minute but cannot move to another', () => {

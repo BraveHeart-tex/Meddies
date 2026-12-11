@@ -93,13 +93,24 @@ export function takenFormDefaults(
     : { when: 'now', date: '', time: '', quantity }
 }
 
-/** How far a Taken minute is from the dose's due instant: '20 min after scheduled'. */
+const span = (minutes: number) =>
+  minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+
+/**
+ * How far a Taken minute is from the dose's due instant: '20 min after scheduled'. Only within 2
+ * hours of it; further away the time and day say enough.
+ */
 export function offsetLabel(local: string, dueAt: string) {
   const minutes = Math.round((instantOf(local).getTime() - new Date(dueAt).getTime()) / 60000)
-  if (!Number.isFinite(minutes)) return ''
+  if (!Number.isFinite(minutes) || Math.abs(minutes) > 120) return ''
   if (minutes === 0) return 'Same as scheduled'
-  const size = Math.abs(minutes)
-  const span =
-    size < 60 ? `${size} min` : `${Math.floor(size / 60)} h${size % 60 ? ` ${size % 60} min` : ''}`
-  return `${span} ${minutes > 0 ? 'after' : 'before'} scheduled`
+  return `${span(Math.abs(minutes))} ${minutes > 0 ? 'after' : 'before'} scheduled`
+}
+
+/** How long before the `now` minute an Unscheduled dose's Taken minute was: '45 min ago'. */
+export function agoLabel(local: string, now: string) {
+  const minutes = Math.round((instantOf(now).getTime() - instantOf(local).getTime()) / 60000)
+  return Number.isFinite(minutes) && minutes > 0 ? `${span(minutes)} ago` : ''
 }

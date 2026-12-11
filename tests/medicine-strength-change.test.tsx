@@ -145,7 +145,12 @@ test('Unscheduled disclosure hides when an earlier Taken time changes to Now bef
 
 test('changing an Unscheduled dose shows its strength only after the Taken time changes period', async () => {
   const { user } = openUnscheduled(changedToday, {
-    original: { ...earlierPeriod, local: '2026-11-14T08:00', instant: '2026-11-14T05:00:42.123Z' },
+    original: {
+      ...earlierPeriod,
+      local: '2026-11-14T08:00',
+      instant: '2026-11-14T05:00:42.123Z',
+      quantity: 1,
+    },
   })
   expect(strengthLine()).not.toBeInTheDocument()
   await pickTakenTime(user, nowTime)

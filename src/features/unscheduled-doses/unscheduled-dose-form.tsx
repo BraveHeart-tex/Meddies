@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldLegend, FieldSet } from '@/components/ui/field'
 import type { Medicine } from '@/features/medicines/contract'
+import { parseQuantity } from '@/lib/quantity-policy'
 import { saveMessages } from '@/lib/save-messages'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { useSessionFormDraft } from '@/lib/use-session-form-draft'
@@ -21,7 +22,7 @@ import {
   type TakenFormOutput,
   type TakenFormValues,
 } from '../schedules/taken-form-schema'
-import { takenAtLocal, takenDayOptions } from '../schedules/taken-time'
+import { agoLabel, takenAtLocal, takenDayOptions } from '../schedules/taken-time'
 import { PinnedActions, type ActionsSlot } from '../schedules/pinned-actions'
 import { TakenAmountField } from '../schedules/taken-amount-field'
 import { TakenTimeRow } from '../schedules/taken-time-row'
@@ -32,8 +33,9 @@ const screenOrder = ['when', 'date', 'time', 'quantity'] as const
 
 /**
  * What an Unscheduled dose took (595·A6): the Taken at (today or yesterday) and Amount rows, under
- * the Taken form rules with no scheduled time. Values stay here; the session save owns saving,
- * retry identity and errors.
+ * the Taken form rules with no scheduled time, and how long ago under a chosen minute. Reviewing a
+ * saved dose shows no footer until a value differs, or a save problem needs one. Values
+ * stay here; the session save owns saving, retry identity and errors.
  */
 export function UnscheduledDoseForm({
   medicine,
@@ -46,12 +48,13 @@ export function UnscheduledDoseForm({
   restore,
   draftKey,
   actionsSlot,
+  onActions,
   onSubmit,
 }: {
   medicine: Medicine
   defaults: TakenFormValues
   /** A saved dose's intake: an unchanged minute keeps its exact instant. */
-  original?: StrengthSnapshot & { local: string; instant: string }
+  original?: StrengthSnapshot & { local: string; instant: string; quantity: number }
   saving: boolean
   /** Why the last save was not confirmed; an uncertain retry with unchanged details saves once. */
   problem: SaveProblem | null
@@ -62,6 +65,8 @@ export function UnscheduledDoseForm({
   /** Keeps unsaved values for the session across navigation. */
   draftKey: string | null
   actionsSlot?: ActionsSlot
+  /** Whether the form has a footer: always when logging, in review once something differs. */
+  onActions?: (shown: boolean) => void
   onSubmit: (details: TakenFormOutput, form: AttemptForm) => void
 }) {
   const id = useId()
@@ -86,9 +91,17 @@ export function UnscheduledDoseForm({
     uncertain && submitted !== JSON.stringify(schema.safeParse(values).data ?? null)
   const today = now.slice(0, 10)
   const takenAt = takenAtLocal(values, now, now)
+  const changed =
+    !!original &&
+    (takenAt !== original.local || parseQuantity(values.quantity ?? '') !== original.quantity)
+  const actions = !original || changed || conflict || !!problem
+  const reportActions = useEffectEvent((shown: boolean) => onActions?.(shown))
+  useEffect(() => reportActions(actions), [actions])
   const [timeOpen, setTimeOpen] = useState(false)
 
   function save(details: TakenFormOutput) {
+    // Enter on an unchanged review has nothing to save.
+    if (!actions) return
     setSubmitted(JSON.stringify(details))
     onSubmit(details, { values: form.getValues(), now })
   }
@@ -122,6 +135,7 @@ export function UnscheduledDoseForm({
             local={takenAt}
             now={now}
             days={takenDayOptions({ today, saved: original?.local.slice(0, 10) })}
+            offset={takenAt && values.when !== 'now' ? agoLabel(takenAt, now) : ''}
             saving={saving}
           />
           <TakenAmountField id={id} control={form.control} unit={medicine.unit} saving={saving} />
@@ -131,41 +145,43 @@ export function UnscheduledDoseForm({
           takenAt={takenAt}
           saved={original && { ...original, takenAt: original.instant }}
         />
-        <PinnedActions slot={actionsSlot}>
-          {conflict ? (
-            <Alert id={`${id}-problem`} variant="destructive">
-              <AlertDescription>{conflictMessage}</AlertDescription>
-            </Alert>
-          ) : (
-            !saving && (
-              <DoseSaveProblem
-                id={`${id}-problem`}
-                outcome="Taken"
-                problem={problem}
-                offline={offline}
-                changed={changedSinceSave}
-              />
-            )
-          )}
-          <Button
-            type="submit"
-            form={id}
-            size="drawer"
-            className="w-full whitespace-normal"
-            disabled={saving || offline || conflict}
-            aria-describedby={
-              !saving && (problem || offline || conflict) ? `${id}-problem` : undefined
-            }
-          >
-            {saving
-              ? 'Saving...'
-              : offline
-                ? saveMessages.connectToSave
-                : uncertain && !changedSinceSave
-                  ? labels.retry
-                  : labels.save}
-          </Button>
-        </PinnedActions>
+        {actions && (
+          <PinnedActions slot={actionsSlot}>
+            {conflict ? (
+              <Alert id={`${id}-problem`} variant="destructive">
+                <AlertDescription>{conflictMessage}</AlertDescription>
+              </Alert>
+            ) : (
+              !saving && (
+                <DoseSaveProblem
+                  id={`${id}-problem`}
+                  outcome="Taken"
+                  problem={problem}
+                  offline={offline}
+                  changed={changedSinceSave}
+                />
+              )
+            )}
+            <Button
+              type="submit"
+              form={id}
+              size="drawer"
+              className="w-full whitespace-normal"
+              disabled={saving || offline || conflict}
+              aria-describedby={
+                !saving && (problem || offline || conflict) ? `${id}-problem` : undefined
+              }
+            >
+              {saving
+                ? 'Saving...'
+                : offline
+                  ? saveMessages.connectToSave
+                  : uncertain && !changedSinceSave
+                    ? labels.retry
+                    : labels.save}
+            </Button>
+          </PinnedActions>
+        )}
       </FieldSet>
     </form>
   )

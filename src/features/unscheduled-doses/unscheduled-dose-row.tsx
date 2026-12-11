@@ -59,12 +59,15 @@ export function UnscheduledDoseRow({
   const client = useQueryClient()
   const draftKey = changeDraftKey(dose.id)
   const label = medicine?.label ?? 'Medication'
+  // The review has no footer until the form has actions.
+  const [hasActions, setHasActions] = useState(false)
   const [open, setOpen] = useState(() => readSessionDraft(client, draftKey) !== undefined)
   unscheduledDoseForm.usePreload()
   const save = useUnscheduledSave(doseSaveKey(dose.id), {
     medicine: { label, unit: medicine?.unit ?? 'tablet' },
     onFinished() {
       setOpen(false)
+      setHasActions(false)
       setConfirming(false)
     },
   })
@@ -90,6 +93,7 @@ export function UnscheduledDoseRow({
     save.dismiss()
     setConfirming(false)
     setOpen(false)
+    setHasActions(false)
   }
 
   return (
@@ -139,7 +143,7 @@ export function UnscheduledDoseRow({
             type={medicine.unit}
             title={medicine.label}
             description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
-            footer={!confirming && <div ref={setActionsSlot} className="contents" />}
+            footer={!confirming && hasActions && <div ref={setActionsSlot} className="contents" />}
             finalFocus={trigger}
             onClose={close}
           >
@@ -181,25 +185,29 @@ export function UnscheduledDoseRow({
                   conflict={save.conflict}
                   labels={labels}
                   actionsSlot={actionsSlot}
+                  onActions={setHasActions}
                   restore={restore}
                   draftKey={restore ? null : draftKey}
                   onSubmit={(details, form) =>
                     void save.submit({ kind: 'change', dose, ...details }, form)
                   }
                 />
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="lg"
-                  className="w-full"
-                  disabled={save.saving}
-                  onClick={() => {
-                    save.dismiss()
-                    setConfirming(true)
-                  }}
-                >
-                  Remove dose
-                </Button>
+                {/* Last, below a divider. */}
+                <div className="mt-2 border-t pt-4">
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="lg"
+                    className="w-full"
+                    disabled={save.saving}
+                    onClick={() => {
+                      save.dismiss()
+                      setConfirming(true)
+                    }}
+                  >
+                    Remove dose
+                  </Button>
+                </div>
               </>
             )}
           </DoseDrawer>

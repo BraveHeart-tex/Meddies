@@ -170,6 +170,13 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await expect(dialog.getByRole('button', { name: 'Save as taken' })).toBeEnabled()
   await expect(dialog.getByRole('button', { name: /^Taken at 08:00/ })).toBeFocused()
   await capture('older-chosen')
+  // An older Taken review: Now is outside its days, so the row offers At 08:00, Day and Time.
+  await dialog.getByRole('button', { name: 'Save as taken' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: /^Review dose for Capture Fixture Medicine/ }).click()
+  await dialog.getByRole('button', { name: /^Taken at 08:00/ }).click()
+  await expect(dialog.getByRole('group', { name: 'Day' })).toBeVisible()
+  await capture('older-review-times')
 
   await page.goto(`/medications?medicine=${id}`)
   await page.getByRole('button', { name: 'Log a dose', exact: true }).click()
@@ -183,8 +190,22 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
 
   await page.goto('/')
   await page.getByRole('button', { name: /^Review dose for Vitamin D/ }).click()
-  await expect(dialog.getByRole('button', { name: 'Taken at 09:30 today' })).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: 'Taken at 09:30 today, 30 min ago' }),
+  ).toBeVisible()
   await capture('unscheduled-change')
+  await dialog.getByRole('button', { name: /^Taken at 09:30 today/ }).click()
+  await expect(dialog.getByRole('button', { name: '30 min ago', exact: true })).toBeVisible()
+  await capture('unscheduled-review-times')
+  await dialog.getByRole('button', { name: 'Close dose details' }).click()
+  await expect(dialog).toBeHidden()
+
+  // Logging today's dose opens the same row with its quick picks.
+  await page.getByRole('button', { name: /^Record dose for Capture Fixture Medicine/ }).click()
+  await dialog.getByRole('button', { name: 'I took it', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Taken at Now · 10:00' }).click()
+  await expect(dialog.getByRole('button', { name: 'At 08:00' })).toBeVisible()
+  await capture('today-times')
 })
 
 // Opt-in History card reference comparison: the retained Thursday model, top and end (#704).

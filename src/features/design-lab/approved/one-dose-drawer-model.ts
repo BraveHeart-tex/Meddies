@@ -5,12 +5,7 @@ import {
   type DoseOutcomeRecord,
 } from '@/features/schedules/contract'
 import { scheduleHistoryDay } from '@/features/schedules/occurrences'
-import {
-  instantOf,
-  localMinute,
-  offsetLabel,
-  quickTakenTimes,
-} from '@/features/schedules/taken-time'
+import { instantOf, localMinute, quickTakenTimes } from '@/features/schedules/taken-time'
 import type { UnscheduledDose } from '@/features/unscheduled-doses/contract'
 import { iron, ironSchedule, NOW, TODAY, vitaminD } from '../lab-fixtures'
 
@@ -45,22 +40,6 @@ function ironDose(time: string, date: string, saved?: Saved): DoseOccurrence {
 export const scheduledMedicine: Medicine = iron
 export const unscheduledMedicine: Medicine = vitaminD
 
-/** A dose Today lists before it is answered; History's day would call it Not logged. */
-function openDose(time: string, status: 'Due now' | 'Upcoming'): DoseOccurrence {
-  const dueAt = instantOf(`${TODAY}T${time}`).toISOString()
-  return {
-    id: `${ironSchedule.id}:${dueAt}`,
-    scheduleId: ironSchedule.id,
-    medicineId: iron.id,
-    dueAt,
-    quantity: 1,
-    status,
-  }
-}
-
-/** Due now: 09:40 today. */
-export const dueDose = openDose('09:40', 'Due now')
-
 /** 08:00 today, taken at 08:05 as 1 tablet. */
 export const savedTaken: Saved = { outcome: 'Taken', local: '2026-11-09T08:05', amount: '1' }
 export const takenDose = ironDose('08:00', TODAY, savedTaken)
@@ -68,10 +47,6 @@ export const takenDose = ironDose('08:00', TODAY, savedTaken)
 /** 08:00 today, skipped. */
 export const savedSkipped: Saved = { outcome: 'Skipped' }
 export const skippedDose = ironDose('08:00', TODAY, savedSkipped)
-
-/** 08:00 on Sat 7 Nov, taken at 08:20: Now is outside its allowed days. */
-export const savedOlder: Saved = { outcome: 'Taken', local: '2026-11-07T08:20', amount: '1' }
-export const olderDose = ironDose('08:00', '2026-11-07', savedOlder)
 
 /** Vitamin D taken off schedule at 09:15 today. */
 export const savedUnscheduled: Saved = {
@@ -111,20 +86,6 @@ export function quickTimes(dueAt?: string): { times: QuickTime[]; nowAllowed: bo
 export function keyOf(local: string, dueAt?: string): TimeKey {
   const match = quickTimes(dueAt).times.find((time) => time.local === local)
   return match?.key ?? 'earlier'
-}
-
-/** "10 min after scheduled", only within 2 hours of the scheduled time. */
-export function nearOffset(local: string, dueAt: string) {
-  const minutes = Math.abs(instantOf(local).getTime() - Date.parse(dueAt)) / 60_000
-  return minutes <= 120 ? offsetLabel(local, dueAt) : ''
-}
-
-/** '45 min ago' for an Unscheduled dose's chosen minute. */
-export function agoLabel(local: string) {
-  const minutes = Math.round((Date.parse(NOW) - instantOf(local).getTime()) / 60_000)
-  if (minutes <= 0) return ''
-  if (minutes < 60) return `${minutes} min ago`
-  return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''} ago`
 }
 
 /** What a frame starts with; the frame stays tappable from there. */
