@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { threeDue } from '../helpers/group-dose-fixture'
 import { hydrated, scrollsHorizontally, stylesheetsLoaded } from './actions'
 import { captureCases } from './capture'
+import { drawerAtRest } from './drawers'
 import { expect, test } from './fixtures'
 import { drawer, toastMessage } from './locators'
 import { out } from './screen-capture'
@@ -51,6 +52,16 @@ test('capture group dose form and recovery', { tag: '@visual' }, async ({ page }
   test.setTimeout(180_000)
   await mkdir(resolve(out!), { recursive: true })
   await page.setViewportSize(captureCases.phone.viewport)
+  // The group form's place while its chunk is held, then the form in it, unshifted (#762).
+  let releaseForm = () => {}
+  const formHeld = new Promise<void>((resolve) => (releaseForm = resolve))
+  const chunks = /\/_next\/static\/chunks\/.*\.js/
+  await page.route(chunks, async (route) => {
+    const response = await route.fetch()
+    const body = await response.text()
+    if (body.includes('Dose save results')) await formHeld
+    await route.fulfill({ response, body })
+  })
   await page.goto('/')
   await expect.poll(() => hydrated(page)).toBe(true)
   await expect.poll(() => stylesheetsLoaded(page)).toBe(true)
@@ -58,7 +69,22 @@ test('capture group dose form and recovery', { tag: '@visual' }, async ({ page }
   expect(await scrollsHorizontally(page)).toBe(false)
   await captureSettled(page, { path: resolve(out!, 'group-a1-402.png') })
   await page.getByRole('button', { name: 'I took all 3' }).click()
+  await expect(drawer(page).getByRole('button', { name: 'Save all 3 as taken' })).toBeDisabled()
+  // eslint-disable-next-line playwright/no-raw-locators -- measure the role-less rows card
+  const card = drawer(page).locator('[data-slot="card"]')
+  // eslint-disable-next-line playwright/no-raw-locators -- measure the role-less pinned footer
+  const footer = drawer(page).locator('[data-slot="drawer-footer"]')
+  await drawerAtRest(page)
+  const placeholder = { card: await card.boundingBox(), footer: await footer.boundingBox() }
+  expect(await scrollsHorizontally(page)).toBe(false)
+  await captureSettled(page, { path: resolve(out!, 'group-loading-402.png') })
+  releaseForm()
+  await expect(drawer(page).getByRole('button', { name: 'Save all 3 as taken' })).toBeEnabled()
   await expect(drawer(page).getByRole('button', { name: /^Taken at/ })).toBeFocused()
+  expect({ card: await card.boundingBox(), footer: await footer.boundingBox() }).toEqual(
+    placeholder,
+  )
+  await page.unroute(chunks)
   await captureSettled(page, { path: resolve(out!, 'group-a2-402.png') })
   await drawer(page)
     .getByRole('button', { name: /^Cetirizine/ })
