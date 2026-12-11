@@ -13,7 +13,7 @@ export type PendingDose = { id: string; outcome: Outcome | 'Cleared'; unconfirme
 export type AttemptForm = Readonly<{
   values: unknown
   now: string
-  /** The recorded baseline for an inline Amount retry. */
+  /** A saved Taken dose's review change: the saved amount it started from. */
   savedAmount?: number
 }>
 

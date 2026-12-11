@@ -1,9 +1,4 @@
-import {
-  correctionDay,
-  openAmountCorrection,
-  openTimeCorrection,
-  switchToSkipped,
-} from './dose-review'
+import { correctionDay, openTimeCorrection, switchToSkipped } from './dose-review'
 import { expect, test } from './fixtures'
 import { datePicker, expectTime, pickDate, pickTime } from './pickers'
 import { doseTrigger, historyRows, intakeTime, drawer, toastMessage } from './locators'
@@ -109,7 +104,6 @@ test('review, edit and correct past doses in History', async ({
 
   await test.step('edit actual intake details without changing the schedule', async () => {
     await reviewFirst()
-    await openAmountCorrection(dialog)
     await expect(dialog.getByLabel(/^Amount/)).toHaveValue('½')
     await dialog.getByLabel(/^Amount/).fill('1.5')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
@@ -143,7 +137,6 @@ test('review, edit and correct past doses in History', async ({
   await test.step('correct a Taken history outcome to Skipped', async () => {
     await reviewFirst()
     await switchToSkipped(dialog)
-    await dialog.getByRole('button', { name: 'I skipped it' }).click()
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
     await expect(doseTrigger(first)).toHaveAccessibleDescription(/^Skipped\b/)
     await expect(intakeTime(first)).toHaveCount(0)

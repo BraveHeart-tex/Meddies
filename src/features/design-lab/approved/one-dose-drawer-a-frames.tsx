@@ -32,46 +32,6 @@ export const oneDoseDrawerAFrames: readonly LabFrame[] = [
     ),
   },
   {
-    slug: '715-a6',
-    citation: '715·A6',
-    title: 'Taken review as saved',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer medicine={scheduledMedicine} dose={takenDose} saved={savedTaken} />
-      </Behind>
-    ),
-  },
-  {
-    slug: '715-a7',
-    citation: '715·A7',
-    title: 'Time and amount changed',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer
-          medicine={scheduledMedicine}
-          dose={takenDose}
-          saved={savedTaken}
-          start={{ key: 'ago30', local: '2026-11-09T09:30', amount: '2' }}
-        />
-      </Behind>
-    ),
-  },
-  {
-    slug: '715-a8',
-    citation: '715·A8',
-    title: 'Taken switched to Skipped',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer
-          medicine={scheduledMedicine}
-          dose={takenDose}
-          saved={savedTaken}
-          start={{ outcome: 'Skipped' }}
-        />
-      </Behind>
-    ),
-  },
-  {
     slug: '715-a9',
     citation: '715·A9',
     title: 'Closing with unsaved changes',
@@ -82,21 +42,6 @@ export const oneDoseDrawerAFrames: readonly LabFrame[] = [
           dose={takenDose}
           saved={savedTaken}
           start={{ key: 'ago30', local: '2026-11-09T09:30', step: 'discard' }}
-        />
-      </Behind>
-    ),
-  },
-  {
-    slug: '715-a10',
-    citation: '715·A10',
-    title: 'Skipped switched to Taken',
-    render: () => (
-      <Behind>
-        <OneDoseDrawer
-          medicine={scheduledMedicine}
-          dose={skippedDose}
-          saved={savedSkipped}
-          start={{ outcome: 'Taken' }}
         />
       </Behind>
     ),

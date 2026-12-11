@@ -147,20 +147,16 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await expect(doseStatus(ironRow)).toHaveAccessibleDescription(/Skipped/)
   })
 
-  await test.step('a recorded dose opens to a summary', async () => {
+  await test.step('a recorded dose opens in the form set to what is saved', async () => {
     await doseTrigger(magnesiumRow, magnesium).click()
     await expect(dialog).toContainText('09:20')
-    await expect(dialog).toContainText('1 tablet')
+    await expect(dialog.getByRole('textbox', { name: 'Amount' })).toHaveValue('1')
     await expect(dialog.getByRole('button', { name: 'Save changes' })).toHaveCount(0)
   })
 
   await test.step('edit intake starts from the recorded time and returns focus', async () => {
     await openTimeCorrection(dialog)
-    await expectTime(
-      dialog.getByRole('listitem').filter({ hasText: 'Taken at' }),
-      'Taken time in Istanbul',
-      '09:20',
-    )
+    await expectTime(dialog, 'Taken time in Istanbul', '09:20')
     await pickTime(page, 'Taken time in Istanbul', '09:10')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(
@@ -227,8 +223,6 @@ test('the daily routine runs from Today through History to sign out', async ({ p
   await test.step('correct an outcome and return focus to its row', async () => {
     await doseTrigger(pastOmega, omega).click()
     await switchToSkipped(dialog)
-    await expect(dialog.getByRole('button', { name: 'I took it' })).toBeDisabled()
-    await dialog.getByRole('button', { name: 'I skipped it' }).click()
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
     await expect(
       toastMessage(page, new RegExp(`^${omega} 14:00 on Thu 14 Jun · Changed to Skipped`)),

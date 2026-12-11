@@ -301,7 +301,7 @@ class DoseSaves {
         this.update(key, { clearingDose: undefined })
         await this.checkRecorded(dose, request.today)
         if (!this.active) return
-        // A review fact-row change keeps the drawer open, read-only, until she checks (#519).
+        // A saved Taken dose's review change keeps the drawer open, read-only, until she checks (#519).
         const inReview = request.form?.savedAmount !== undefined
         settle({
           attempt: null,

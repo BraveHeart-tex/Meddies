@@ -1,12 +1,38 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type Ref } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useKnownOffline } from '@/lib/use-known-offline'
 import { saveMessages } from '@/lib/save-messages'
 import { DoseSaveProblem } from './dose-save-problem'
 import type { SaveProblem } from './dose-save-state'
+
+/** A saved dose's Clear dose sits last in its review, below a divider. */
+export function ClearDoseButton({
+  ref,
+  disabled,
+  onClick,
+}: {
+  ref: Ref<HTMLButtonElement>
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <div className="mt-2 border-t pt-4">
+      <Button
+        ref={ref}
+        type="button"
+        variant="ghost"
+        className="w-full text-destructive"
+        disabled={disabled}
+        onClick={onClick}
+      >
+        Clear dose
+      </Button>
+    </div>
+  )
+}
 
 /** Clear follows Remove dose's confirm layout; focus names the step before any action. */
 export function ClearDoseConfirm({

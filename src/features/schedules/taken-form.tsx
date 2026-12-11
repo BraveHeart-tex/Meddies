@@ -1,6 +1,14 @@
 'use client'
 
-import { useId, useState, type KeyboardEvent, type RefObject } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -12,6 +20,8 @@ import { useKnownOffline } from '@/lib/use-known-offline'
 import { useSessionFormDraft } from '@/lib/use-session-form-draft'
 import type { Medicine } from '@/features/medicines/contract'
 import { saveMessages } from '@/lib/save-messages'
+import { formatShortDay } from '@/lib/calendar-date'
+import { parseQuantity, quantityLabel } from '@/lib/quantity-policy'
 import { isTakenDateAllowed, type DoseOccurrence } from './contract'
 import { DoseSaveProblem } from './dose-save-problem'
 import { TakenAmountField } from './taken-amount-field'
@@ -31,9 +41,14 @@ import {
 
 const screenOrder = ['when', 'date', 'time', 'quantity'] as const
 
+/** A saved Taken intake the review form starts from: its local minute, exact instant and amount. */
+export type SavedIntake = { local: string; instant: string; quantity: number }
+
 /**
- * Actual intake details for a Taken outcome, recorded first or changed from Skipped. Values stay
- * here; the parent's mutation owns saving, the duplicate lock, retry identity and errors.
+ * Actual intake details for a Taken outcome: recorded first, changed from Skipped, or reviewed
+ * (515·A1). Review starts from what is saved, keeps each saved value quietly under a changed one,
+ * and offers Save changes and Cancel only once something differs. Values stay here; the parent's
+ * mutation owns saving, the duplicate lock, retry identity and errors.
  */
 export function TakenForm({
   dose,
@@ -48,6 +63,9 @@ export function TakenForm({
   draftKey = null,
   takenAtRef,
   actionsSlot,
+  saved,
+  onChange,
+  onCancel,
 }: {
   dose: DoseOccurrence
   medicine: Medicine
@@ -65,6 +83,12 @@ export function TakenForm({
   /** The Taken at row, the form's first control, for the drawer's open focus. */
   takenAtRef?: RefObject<HTMLButtonElement | null>
   actionsSlot?: ActionsSlot
+  /** Reviews this saved intake instead of logging a new one. */
+  saved?: SavedIntake
+  /** Review only: whether any value differs from what is saved. */
+  onChange?: (changed: boolean) => void
+  /** Shows Cancel beside Save; review also returns its values to what is saved. */
+  onCancel?: () => void
 }) {
   const id = useId()
   // A pending or unconfirmed Now save keeps its minute, so a retry has the same details.
@@ -77,17 +101,19 @@ export function TakenForm({
     now,
     scheduled,
     dueAt: dose.dueAt,
+    original: saved,
   })
+  const defaults = () =>
+    takenFormDefaults(
+      medicine.unit,
+      saved?.quantity ?? (dose.status === 'Taken' ? dose.record.quantity : dose.quantity),
+      saved,
+    )
   const form = useForm<TakenFormValues, unknown, TakenFormOutput>({
     resolver: zodResolver(schema),
     // The row's pickers register after Amount, so focus follows screen order instead (onInvalid).
     shouldFocusError: false,
-    defaultValues:
-      (restore?.values as TakenFormValues | undefined) ??
-      takenFormDefaults(
-        medicine.unit,
-        dose.status === 'Taken' ? dose.record.quantity : dose.quantity,
-      ),
+    defaultValues: (restore?.values as TakenFormValues | undefined) ?? defaults(),
   })
   const draft = useSessionFormDraft(draftKey, form)
   const values = useWatch({ control: form.control })
@@ -102,13 +128,39 @@ export function TakenForm({
   const today = now.slice(0, 10)
   const nowAllowed = isTakenDateAllowed(today, dose.dueAt)
   const takenAt = values.when === 'now' && !nowAllowed ? null : takenAtLocal(values, now, scheduled)
-  const offset = takenAt ? offsetLabel(takenAt, dose.dueAt) : ''
-  // Opens by itself when there is no Now to start from, unless a retry brings its own time.
-  const [timeOpen, setTimeOpen] = useState(restore ? false : undefined)
+  const timeChanged = !!saved && takenAt !== saved.local
+  const quantityChanged = !!saved && parseQuantity(values.quantity ?? '') !== saved.quantity
+  const changed = timeChanged || quantityChanged
+  const savedDate = saved?.local.slice(0, 10)
+  const offset = timeChanged
+    ? `Saved ${saved.local.slice(11)}${savedDate === today ? '' : ` ${formatShortDay(savedDate as string, today)}`}`
+    : takenAt
+      ? offsetLabel(takenAt, dose.dueAt)
+      : ''
+  // Opens by itself when there is no Now to start from, unless a retry or review brings its time.
+  const [timeOpen, setTimeOpen] = useState(restore || saved ? false : undefined)
+  const formRef = useRef<HTMLFormElement>(null)
+  const reportChange = useEffectEvent((next: boolean) => onChange?.(next))
+  useEffect(() => reportChange(changed), [changed])
 
   async function save(details: TakenFormOutput) {
+    // Enter on an unchanged review has nothing to save.
+    if (saved && !changed) return
     setSubmitted(JSON.stringify(details))
-    await onSubmit(details, { values: form.getValues(), now })
+    await onSubmit(details, {
+      values: form.getValues(),
+      now,
+      ...(saved && { savedAmount: saved.quantity }),
+    })
+  }
+
+  function cancel() {
+    if (saved) {
+      form.reset(defaults())
+      setTimeOpen(false)
+    }
+    onCancel?.()
+    requestAnimationFrame(() => formRef.current?.querySelector('button')?.focus())
   }
 
   function focusFirstInvalid(errors: FieldErrors<TakenFormValues>) {
@@ -122,6 +174,7 @@ export function TakenForm({
   return (
     <>
       <form
+        ref={formRef}
         id={id}
         noValidate
         hidden={!open}
@@ -138,7 +191,7 @@ export function TakenForm({
           }
         }}
       >
-        <FieldSet disabled={saving} className="min-w-0 gap-4.5">
+        <FieldSet disabled={saving || (!!saved && reviewRequired)} className="min-w-0 gap-4.5">
           <FieldLegend className="sr-only">What you took: {medicine.label}</FieldLegend>
           {/* Closing the drawer is this form's Clear form: dismissal discards the draft. */}
           {draft.restored && (
@@ -155,18 +208,26 @@ export function TakenForm({
               now={now}
               scheduled={scheduled}
               dueAt={dose.dueAt}
-              days={takenDayOptions({ today, dueAt: dose.dueAt })}
+              days={takenDayOptions({ today, dueAt: dose.dueAt, saved: savedDate })}
               offset={offset}
               saving={saving}
             />
-            <TakenAmountField id={id} control={form.control} unit={medicine.unit} saving={saving} />
+            <TakenAmountField
+              id={id}
+              control={form.control}
+              unit={medicine.unit}
+              saving={saving}
+              saved={
+                saved && quantityChanged ? quantityLabel(saved.quantity, medicine.unit) : undefined
+              }
+            />
           </Card>
           <DoseStrength
             medicine={medicine}
             takenAt={takenAt}
             saved={dose.status === 'Taken' || dose.status === 'Skipped' ? dose.record : undefined}
           />
-          {open && (
+          {open && (!saved || changed) && (
             <PinnedActions slot={actionsSlot}>
               {!saving && (
                 <DoseSaveProblem
@@ -191,10 +252,25 @@ export function TakenForm({
                     ? saveMessages.connectToSave
                     : !takenAt
                       ? 'Choose when you took it'
-                      : uncertain && !changedSinceSave
-                        ? 'Try saving as taken again'
-                        : 'Save as taken'}
+                      : saved
+                        ? uncertain && !changedSinceSave
+                          ? 'Try saving changes again'
+                          : 'Save changes'
+                        : uncertain && !changedSinceSave
+                          ? 'Try saving as taken again'
+                          : 'Save as taken'}
               </Button>
+              {onCancel && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={cancel}
+                >
+                  Cancel
+                </Button>
+              )}
             </PinnedActions>
           )}
         </FieldSet>

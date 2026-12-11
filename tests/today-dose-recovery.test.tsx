@@ -134,7 +134,6 @@ describe('recording a dose', () => {
       const list = await doses()
       const row = within(list).getByRole('listitem')
       await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
-      await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
       await user.click(screen.getByRole('button', { name: 'I skipped it' }))
       await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
       expect(row).toHaveTextContent('Saving · Skipped')
@@ -252,7 +251,6 @@ describe('recording a dose', () => {
     const user = renderToday()
     const list = await doses()
     await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
-    await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
     await user.click(screen.getByRole('button', { name: 'I skipped it' }))
     await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
     await screen.findByRole('button', { name: 'Try saving as skipped again' })
@@ -279,7 +277,7 @@ describe('recording a dose', () => {
     expect(list).toHaveTextContent('2 tablets')
   })
 
-  test('an uncertain correction shows the current intake beside its preserved recovery details', async () => {
+  test('an uncertain switch keeps its recovery details, locked, until she checks what is saved', async () => {
     schedulesApi(initialNow)
     let record: DoseOutcomeRecord = {
       scheduleId: scheduleFor('09:00').id,
@@ -312,18 +310,19 @@ describe('recording a dose', () => {
     const user = renderToday()
     await doses()
     await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
-    await user.click(screen.getByRole('button', { name: /^I skipped it instead, / }))
     await user.click(screen.getByRole('button', { name: 'I skipped it' }))
     await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
     const dialog = screen.getByRole('dialog', { name: 'Morning Tablet' })
     expect(
       await within(dialog).findByText("This dose has changed. Check what's saved now."),
     ).toBeVisible()
-    // The latest saved facts show once, and Taken at stays shut until she checks what's saved.
-    const [takenAt, amount] = within(within(dialog).getByRole('list')).getAllByRole('listitem')
-    expect(takenAt).toHaveTextContent('Taken at08:55 today5 min before scheduled')
-    expect(amount).toHaveTextContent('Amount2 tablets')
-    expect(within(dialog).getByRole('button', { name: /^Taken at / })).toBeDisabled()
+    // The switched answer stays chosen and locked until she checks what's saved.
+    expect(within(dialog).getByRole('button', { name: 'I skipped it' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(dialog).getByRole('button', { name: 'I took it' })).toBeDisabled()
+    expect(within(dialog).queryByRole('button', { name: /^Taken at / })).not.toBeInTheDocument()
     expect(dialog).not.toHaveTextContent(/Taken 2.tablets at/)
     expect(
       within(dialog).getByRole('button', { name: 'Try saving as skipped again' }),

@@ -10,7 +10,7 @@ import type { DailySchedule, DoseOutcomeRecord } from '../src/features/schedules
 import { TodayPanel } from '../src/features/schedules/today-panel'
 import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
-import { openAmountCorrection, switchToSkipped } from './helpers/dose-review'
+import { switchToSkipped } from './helpers/dose-review'
 import { server } from './helpers/msw-server'
 import { listedOption } from './helpers/select'
 import { earlierTime, openTakenTimes, pickTakenTime, queryTakenTime } from './helpers/taken-time'
@@ -111,6 +111,8 @@ async function recordTaken(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /^Record dose for Morning Tablet/ }))
   await waitFor(() => expect(screen.getByRole('heading', { name: medicine.label })).toHaveFocus())
   await user.click(await screen.findByRole('button', { name: 'I took it' }))
+  // The Taken form loads once a drawer opens (#660).
+  await screen.findAllByRole('button', { name: /^Taken at/ })
 }
 
 // Another time keeps the last choice's minutes, so one hour pick sets the time.
@@ -308,7 +310,6 @@ test('a stale correction keeps the server outcome, returns focus and permits cor
   const trigger = await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ })
   await user.click(trigger)
   await switchToSkipped(user)
-  await user.click(screen.getByRole('button', { name: 'I skipped it' }))
   await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
   expect(
     await screen.findByText(
@@ -324,9 +325,8 @@ test('a stale correction keeps the server outcome, returns focus and permits cor
   await waitFor(() => expect(trigger).toHaveFocus())
   await user.click(screen.getByRole('button', { name: "Check what's saved" }))
   await user.click(trigger)
-  expect(screen.getByRole('dialog', { name: medicine.label })).toHaveTextContent('3 tablets')
+  expect(await screen.findByRole('textbox', { name: 'Amount' })).toHaveValue('3')
   await switchToSkipped(user)
-  await user.click(screen.getByRole('button', { name: 'I skipped it' }))
   await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
   await waitFor(async () => expect(await row()).toHaveTextContent('Skipped'))
   expect(patches).toHaveLength(2)
@@ -352,8 +352,7 @@ test('editing only the amount preserves the exact recorded instant', async () =>
   )
   const { user } = session()
   await user.click(await screen.findByRole('button', { name: /^Review dose for Morning Tablet/ }))
-  await openAmountCorrection(user)
-  const amount = screen.getByLabelText(/^Amount/)
+  const amount = await screen.findByRole('textbox', { name: 'Amount' })
   expect(amount).toHaveValue('1')
   await user.clear(amount)
   await user.type(amount, '2')

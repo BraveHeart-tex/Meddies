@@ -144,19 +144,11 @@ test('capture the changed Amount in Dose review', reviewTags, async ({ page }) =
   await page.emulateMedia({ reducedMotion })
   await openLabFrame(page, '515-a1')
   const review = page.getByRole('dialog', { name: 'Magnesium' })
-  const amount = review.getByRole('button', { name: /^Amount\b/ })
-  const row = review
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name: /^Amount\b/ }) })
-  const closed = await row.boundingBox()
-  expect(closed).not.toBeNull()
-  await amount.click()
-  await expect(amount).toHaveAttribute('aria-expanded', 'true')
-  await expect(review.getByRole('textbox', { name: 'Amount' })).toBeFocused()
-  const opened = await row.boundingBox()
-  expect(opened?.height).toBeCloseTo(closed!.height, 0)
-  await review.getByRole('button', { name: 'Fewer: Amount' }).click()
+  // a changed amount keeps the saved one under it, with Save changes and Cancel.
+  await review.getByRole('button', { name: 'More: Amount' }).click()
+  await expect(review.getByText(/^Saved 1\stablet$/)).toBeVisible()
   await expect(review.getByRole('button', { name: 'Save changes' })).toBeVisible()
+  await expect(review.getByRole('button', { name: 'Cancel' })).toBeVisible()
 
   const screenshot = `515-a2-${viewport.width}x${viewport.height}.png`
   await captureSettled(page, { path: resolve(out!, screenshot) })
@@ -182,7 +174,8 @@ const takenAtCaptures = [
   {
     slug: '515-a3',
     title: 'scheduled shortcut',
-    text: 'Same as scheduled',
+    // A changed time keeps the saved one under it.
+    text: 'Saved 09:10',
     async prepare(_page: Page, review: Locator) {
       await review.getByRole('button', { name: 'At 08:00' }).click()
     },
@@ -194,7 +187,6 @@ const takenAtCaptures = [
     async prepare(page: Page, review: Locator) {
       await correctionDay(review, '2026-11-08').click()
       await pickTime(page, 'Taken time in Istanbul', '23:30')
-      await review.getByRole('button', { name: /^Amount/ }).click()
     },
   },
   {
@@ -266,8 +258,20 @@ const reviewCaptures = [
   ...saveStateCaptures.map((entry) => ({
     allow: undefined,
     ...entry,
-    open: (review: Locator) => review.getByRole('button', { name: /^Amount\b/ }).click(),
+    // The review's Amount stepper is always open.
+    open: async () => {},
   })),
+  {
+    slug: '515-a11',
+    title: 'switched to Skipped',
+    text: 'Save as skipped',
+    allow: undefined,
+    open: async () => {},
+    // one tap on the other answer.
+    async prepare(_page: Page, review: Locator) {
+      await review.getByRole('button', { name: 'I skipped it', exact: true }).click()
+    },
+  },
 ]
 
 for (const { slug, title, text, prepare, open, allow } of reviewCaptures) {

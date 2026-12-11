@@ -18,6 +18,7 @@ export function SkippedForm({
   onSubmit,
   refresh,
   actionsSlot,
+  onCancel,
 }: {
   open: boolean
   saving: boolean
@@ -26,6 +27,8 @@ export function SkippedForm({
   onSubmit: () => void
   refresh: () => Promise<boolean>
   actionsSlot?: ActionsSlot
+  /** A switched saved answer offers Cancel, which returns to what is saved. */
+  onCancel?: () => void
 }) {
   const id = useId()
   const offline = useKnownOffline()
@@ -60,6 +63,17 @@ export function SkippedForm({
       {problem?.kind === 'rejected' && (
         <Button type="button" variant="outline" disabled={saving} onClick={() => void refresh()}>
           Refresh Today
+        </Button>
+      )}
+      {onCancel && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          Cancel
         </Button>
       )}
     </PinnedActions>
