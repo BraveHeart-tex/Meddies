@@ -48,12 +48,34 @@ export function GroupDoseDrawer(props: Omit<GroupDoseFormProps, 'actionsSlot' | 
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null)
   const timeRef = useRef<HTMLButtonElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  // A drawer opened before the form loaded took focus on its title; while it is still there, the
-  // form's arrival moves it to Taken at, where a drawer opened once loaded starts.
+  // A drawer opened before the form loaded takes focus on its title. Whichever comes second, the
+  // form's arrival or that opening focus, moves it on to Taken at, where a drawer opened once
+  // loaded starts; focus she moved herself stays.
   const loaded = groupDoseForm.useLoaded()
+  const opening = useRef(true)
   useEffect(() => {
-    if (loaded && titleRef.current && document.activeElement === titleRef.current)
-      timeRef.current?.focus()
+    const moved = (event: FocusEvent) => {
+      const title = titleRef.current
+      if (
+        title &&
+        event.target !== title &&
+        title.closest('[role="dialog"]')?.contains(event.target as Node)
+      )
+        opening.current = false
+    }
+    document.addEventListener('focusin', moved)
+    return () => document.removeEventListener('focusin', moved)
+  }, [])
+  useEffect(() => {
+    const title = titleRef.current
+    if (!loaded || !title || !opening.current) return
+    const handOff = () => {
+      if (opening.current) timeRef.current?.focus()
+      opening.current = false
+    }
+    if (document.activeElement === title) return handOff()
+    title.addEventListener('focus', handOff, { once: true })
+    return () => title.removeEventListener('focus', handOff)
   }, [loaded])
   return (
     <DoseDrawer
