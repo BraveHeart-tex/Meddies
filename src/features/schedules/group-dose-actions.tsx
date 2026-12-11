@@ -6,9 +6,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import type { Medicine } from '@/features/medicines/contract'
 import { discardSessionFormDraft, readSessionDraft, writeSessionDraft } from '@/lib/session-drafts'
-import { deferredComponent } from '@/lib/deferred-component'
 import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 import { doseSaveKey } from './dose-saves'
+import { GroupDoseDrawer, groupDoseForm } from './group-dose-drawer'
 import { useDoseSaves } from './use-dose-outcome-mutation'
 import type { TakenFormValues } from './taken-form-schema'
 
@@ -23,10 +23,6 @@ export type GroupDoseDraft = {
   now?: string
 }
 const draftKey = 'group-dose-drawer'
-const drawer = deferredComponent(() =>
-  import('./group-dose-drawer').then((module) => module.GroupDoseDrawer),
-)
-const GroupDoseDrawer = drawer.Deferred
 
 /** Eligible doses are pinned when opened; the session draft survives navigation and day rollover. */
 export function useGroupDoseActions(doses: DoseOccurrence[], medicines: Medicine[], date: string) {
@@ -37,7 +33,7 @@ export function useGroupDoseActions(doses: DoseOccurrence[], medicines: Medicine
   )
   const [restored] = useState(draft !== null)
   const current = useRef(draft)
-  drawer.usePreload()
+  groupDoseForm.usePreload()
   const update = useCallback(
     (patch: Partial<GroupDoseDraft>) => {
       if (!current.current) return
