@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DoseActions } from '@/features/schedules/dose-actions'
+import { useGroupDoseActions } from '@/features/schedules/group-dose-actions'
 import type { DoseOccurrence } from '@/features/schedules/contract'
 import { SchedulingClockProvider } from '@/features/schedules/scheduling-clock'
 import type { UnscheduledDose } from '@/features/unscheduled-doses/contract'
@@ -21,10 +22,14 @@ const chunks = vi.hoisted(() => {
       )
     return { loads, wait }
   }
-  return { taken: queue(), unscheduled: queue() }
+  return { taken: queue(), unscheduled: queue(), group: queue() }
 })
 vi.mock('@/features/schedules/taken-form', async (importOriginal) => {
   await chunks.taken.wait()
+  return importOriginal()
+})
+vi.mock('@/features/schedules/group-dose-form', async (importOriginal) => {
+  await chunks.group.wait()
   return importOriginal()
 })
 vi.mock('@/features/unscheduled-doses/unscheduled-dose-form', async (importOriginal) => {
@@ -175,4 +180,50 @@ test('the Unscheduled dose drawer holds its form’s place until it loads', asyn
   expect(placeholder(drawer).skeletons).toHaveLength(0)
   // Its review has no footer until something differs (#723).
   expect(drawer.querySelector('[data-slot="drawer-footer"]')).toBeNull()
+})
+
+function GroupActions({ doses }: { doses: DoseOccurrence[] }) {
+  const second = { ...medicine, id: 'second', label: 'Vitamin D' }
+  const { trigger, drawer } = useGroupDoseActions(doses, [medicine, second], '2026-11-14')
+  return (
+    <>
+      {trigger}
+      {drawer}
+    </>
+  )
+}
+
+// Catches the group drawer opening nothing before its code loads, an offline shell without
+// Connect to save, and a failed load with no retry that shows the form once loaded.
+test('the group drawer opens at once and holds its form’s place until it loads', async () => {
+  const user = renderWith(
+    <GroupActions doses={[due, { ...due, id: 'second-due', medicineId: 'second' }]} />,
+  )
+  await user.click(screen.getByRole('button', { name: 'I took both' }))
+  const drawer = screen.getByRole('dialog', { name: '2 doses' })
+  let view = placeholder(drawer)
+  expect(view.skeletons).toHaveLength(2) // Taken at and its offset line
+  expect(within(drawer).getByRole('status')).toHaveTextContent('Loading dose details')
+  expect(view.footer.getByRole('button', { name: 'Save both as taken' })).toBeDisabled()
+  expect(within(drawer).queryByRole('group', { name: 'What you took: 2 doses' })).toBeNull()
+
+  await setOnline(false)
+  const connect = view.footer.getByRole('button', { name: 'Connect to save' })
+  expect(connect).toBeDisabled()
+  expect(connect).toHaveAccessibleDescription("You're offline. Reconnect to save.")
+  await settle(() => chunks.group.loads.at(-1)?.fail())
+  await setOnline(true)
+  await settle(() => chunks.group.loads.at(-1)?.fail())
+  const retry = view.footer.getByRole('button', { name: 'Try again' })
+  expect(retry).toHaveAccessibleDescription(
+    "Couldn't load the dose details. Check your connection, then try again.",
+  )
+
+  await user.click(retry)
+  await settle(() => chunks.group.loads.at(-1)?.arrive())
+  expect(await within(drawer).findByRole('group', { name: 'What you took: 2 doses' })).toBeVisible()
+  view = placeholder(drawer)
+  expect(view.skeletons).toHaveLength(0)
+  expect(view.footer.getByRole('button', { name: 'Save both as taken' })).toBeEnabled()
+  expect(screen.getByRole('dialog', { name: '2 doses' })).toBe(drawer)
 })
