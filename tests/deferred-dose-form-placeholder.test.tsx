@@ -173,5 +173,6 @@ test('the Unscheduled dose drawer holds its form’s place until it loads', asyn
   await settle(() => chunks.unscheduled.loads.at(-1)?.arrive())
   expect(await within(drawer).findByRole('group', form)).toBeVisible()
   expect(placeholder(drawer).skeletons).toHaveLength(0)
-  expect(within(drawer).getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  // Its review has no footer until something differs (#723).
+  expect(drawer.querySelector('[data-slot="drawer-footer"]')).toBeNull()
 })
