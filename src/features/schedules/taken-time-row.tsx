@@ -17,8 +17,6 @@ import type { TakenFormOutput, TakenFormValues } from './taken-form-schema'
 import { quickTakenTimes } from './taken-time'
 import { TakenOtherFields } from './taken-other-fields'
 
-// A swipe that starts on a control never closes the drawer.
-const swipeIgnore = { 'data-base-ui-swipe-ignore': 'y' }
 const pill = 'min-w-0 rounded-full px-1.5 text-body-sm font-bold tabular-nums'
 
 /**
@@ -101,6 +99,8 @@ export function TakenTimeRow({
   return (
     <Collapsible
       ref={row}
+      // The whole row is a control, trigger included: a swipe that starts on it never closes the drawer.
+      data-base-ui-swipe-ignore="y"
       className={cn('border-b', open && 'bg-background/60')}
       open={open}
       onOpenChange={onOpenChange}
@@ -141,7 +141,6 @@ export function TakenTimeRow({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="gap-2 px-4 pt-1 pb-3.5">
                 <ToggleGroup
-                  {...swipeIgnore}
                   aria-label="Taken at"
                   aria-describedby={fieldState.invalid ? `${id}-when-error` : undefined}
                   variant="choice"

@@ -41,7 +41,7 @@ Cozy Care is the approved visual direction for Meddies. The app should feel warm
 - In the installed iOS app, the status bar band follows the modal Drawer scrim throughout opening, swipe and dismissal. Otherwise it matches the cream canvas. Keep status icons legible over a flat fill that conceals scrolled content.
 - Use Drawer for every slide-in panel: a content-sized bottom drawer on phone and desktop, capped at a readable width, without snap points. Keep its swipe handle and Cozy Care scrim, radius, and safe-area padding.
 - Swiping, Close, backdrop press, and Escape dismiss it and discard unsaved input. Only Add medication asks first, once something is entered: _Discard this medication?_ with _Discard_ and _Keep editing_. While a save is pending, all of them are refused and Close is disabled.
-- A swipe that starts on a form control (Amount, pickers, the outcome choice) never closes the drawer; swipes on the handle, header and empty space still do.
+- A swipe that starts on a form control (Amount, pickers, the outcome choice, the _Taken at_ row open or closed) never closes the drawer; swipes on the handle, header and empty space still do.
 - Dose review (`515·A1`) is the logging form set to what is saved: _What happened?_ with the
   saved answer chosen (no "Saved" tag), then for Taken the _Taken at_ row ("08:05 today", "5 min
   after scheduled") and the open _Amount_ stepper. With nothing changed there is no footer, and
