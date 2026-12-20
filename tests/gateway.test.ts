@@ -1,7 +1,10 @@
 import type { MedicineCommand } from '../src/features/medicines/contract'
 import type { DoseRecord } from '../src/features/schedules/contract'
 import assert from 'node:assert/strict'
+import { captureException } from '@sentry/nextjs'
 import { afterEach, describe, test, vi } from 'vitest'
+import { ApplicationError } from '../src/lib/application-error'
+import { failure } from '../src/lib/http'
 import { send as medicineSend } from '../src/features/medicines/server'
 import { send as scheduleSend } from '../src/features/schedules/server'
 import { installSyntheticWorker } from './helpers/synthetic-worker'
@@ -10,6 +13,7 @@ import { installSyntheticWorker } from './helpers/synthetic-worker'
 // Replace server-only wiring, leaving the feature gateways and transport intact.
 vi.mock('server-only', () => ({}))
 vi.mock('@/features/auth/server', () => import('./helpers/server-wiring'))
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 installSyntheticWorker()
 const list: Extract<MedicineCommand, { operation: 'list' }> = {
   operation: 'list',
@@ -60,6 +64,54 @@ test('gateway preserves Worker status mapping and hides network, redirect and JS
       { kind: 'medicine_gateway_failure', cause: 'timeout', status: null },
     ])
     assert.equal(logged.mock.calls.length, 6)
+  } finally {
+    logged.mockRestore()
+  }
+})
+test('unexpected 503 failures are reported once with their cause; expected responses never are', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const reported = vi.mocked(captureException)
+  reported.mockClear()
+  const route = async () => {
+    const error = await medicineSend(list).catch((caught: unknown) => caught)
+    return { error, response: failure(error, 'medicine_request_failure') }
+  }
+  try {
+    for (const upstream of [400, 404, 409]) {
+      globalThis.fetch = async () => new Response('{}', { status: upstream })
+      assert.equal((await route()).response.status, upstream)
+    }
+    assert.equal(reported.mock.calls.length, 0)
+
+    // Reported by the gateway with its cause, then not again by the route that maps it.
+    globalThis.fetch = async () => new Response('{}', { status: 500 })
+    const storage = await route()
+    assert.equal(storage.response.status, 503)
+    assert.deepEqual(reported.mock.calls, [
+      [
+        storage.error,
+        { tags: { failure: 'medicine_gateway_failure', cause: 'http', status: 500 } },
+      ],
+    ])
+    assert.equal(((storage.error as Error).cause as Error).message, 'storage')
+
+    globalThis.fetch = async () => Response.json({ medicines: 'not a list' })
+    const decoding = await route()
+    assert.equal(decoding.response.status, 503)
+    assert.deepEqual(reported.mock.calls.at(-1), [
+      decoding.error,
+      { tags: { failure: 'medicine_gateway_failure' } },
+    ])
+
+    // A 503 nothing reported yet, and an unexpected error, are reported by the route.
+    for (const error of [new ApplicationError('unavailable', 503), new Error('route failure')]) {
+      assert.equal(failure(error, 'medicine_request_failure').status, 503)
+      assert.deepEqual(reported.mock.calls.at(-1), [
+        error,
+        { tags: { failure: 'medicine_request_failure' } },
+      ])
+    }
+    assert.equal(reported.mock.calls.length, 4)
   } finally {
     logged.mockRestore()
   }

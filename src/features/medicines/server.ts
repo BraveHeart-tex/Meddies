@@ -1,4 +1,5 @@
 import 'server-only'
+import { reportUnavailable } from '@/lib/failure-report'
 import { sendStorage } from '@/lib/medicine-storage'
 import { requireUser } from '@/features/auth/server'
 import {
@@ -38,9 +39,9 @@ export async function send(command: MedicineCommand) {
     )
       throw new Error('restore confirmation contract')
     return data.medicines.map(parseMedicineResponse)
-  } catch {
+  } catch (error) {
     console.error('medicine_gateway_failure')
-    throw new ApplicationError('unavailable', 503)
+    throw reportUnavailable('medicine_gateway_failure', error)
   }
 }
 
@@ -62,9 +63,9 @@ async function sendTypeCorrection(command: TypeCorrectionCommand) {
     if (!Array.isArray(data.medicines) || data.medicines.some((row) => !row?.stock))
       throw new Error('stock confirmation contract')
     return data.medicines.map(parseMedicineRecord)
-  } catch {
+  } catch (error) {
     console.error('medicine_gateway_failure')
-    throw new ApplicationError('unavailable', 503)
+    throw reportUnavailable('medicine_gateway_failure', error)
   }
 }
 

@@ -1,4 +1,5 @@
 import 'server-only'
+import { reportUnavailable } from '@/lib/failure-report'
 import { sendStorage } from '@/lib/medicine-storage'
 import { requireUser } from '@/features/auth/server'
 import { ApplicationError } from '../../lib/application-error'
@@ -11,7 +12,7 @@ export async function send(command: SnoozeCommand) {
   } catch (error) {
     if (error instanceof ApplicationError) throw error
     console.error('snooze_gateway_failure')
-    throw new ApplicationError('unavailable', 503)
+    throw reportUnavailable('snooze_gateway_failure', error)
   }
 }
 

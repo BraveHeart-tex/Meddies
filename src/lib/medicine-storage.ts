@@ -1,5 +1,6 @@
 import 'server-only'
 import { ApplicationError } from '@/lib/application-error'
+import { reportUnavailable } from '@/lib/failure-report'
 
 export async function sendStorage(
   path:
@@ -71,6 +72,6 @@ export async function sendStorage(
     )
       cause = 'timeout'
     console.error({ kind: 'medicine_gateway_failure', cause, status })
-    throw new ApplicationError('unavailable', 503)
+    throw reportUnavailable('medicine_gateway_failure', error, { cause, status })
   }
 }

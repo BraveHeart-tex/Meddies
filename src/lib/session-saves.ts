@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { reportFailure } from './failure-report'
 import { confirmSessionEnd } from './session-check'
 
 export type SaveProblem = 'rejected' | 'unconfirmed' | 'conflict'
@@ -19,7 +20,11 @@ export type SaveAttempt = {
 /** A pending or unconfirmed save, named for the sign-out warning. */
 export type OutstandingSave = { kind: 'medicine' | 'schedule' | 'dose'; label: string }
 
-/** Shared HTTP outcome classification. Connectivity loss never implies a rejected write. */
+/**
+ * Shared HTTP outcome classification. Connectivity loss never implies a rejected write. A
+ * success response the browser can't read is unconfirmed too, but unlike going offline or
+ * timing out it is reported.
+ */
 export async function requestSave<T>(
   url: string,
   payload: Record<string, unknown>,
@@ -33,7 +38,7 @@ export async function requestSave<T>(
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(12000),
     })
-    if (response.ok) return { saved: decode(await response.json()) }
+    if (response.ok) return readSaved(response, decode)
     // Stays pending through the check. If the session is not over, a 401 says nothing about the
     // write, so the attempt stays retryable; if it is, session end drops this result.
     if (response.status === 401) await confirmSessionEnd()
@@ -46,6 +51,29 @@ export async function requestSave<T>(
     } as const
     return { problem: problem[response.status as keyof typeof problem] ?? 'unconfirmed' }
   } catch {
+    return { problem: 'unconfirmed' }
+  }
+}
+
+async function readSaved<T>(
+  response: Response,
+  decode: (data: unknown) => T,
+): Promise<SaveResult<T>> {
+  let data: unknown
+  try {
+    data = await response.json()
+  } catch (error) {
+    // A body cut off by going offline or by the timeout is a lost connection, not a bad body.
+    const lost =
+      error instanceof TypeError ||
+      (error instanceof DOMException && ['TimeoutError', 'AbortError'].includes(error.name))
+    if (!lost) reportFailure(error, 'save_response_unreadable')
+    return { problem: 'unconfirmed' }
+  }
+  try {
+    return { saved: decode(data) }
+  } catch (error) {
+    reportFailure(error, 'save_response_unreadable')
     return { problem: 'unconfirmed' }
   }
 }

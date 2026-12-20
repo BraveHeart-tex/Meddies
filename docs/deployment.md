@@ -60,6 +60,34 @@ Events exclude owner IDs, request bodies, headers, Medicine labels, Device regis
 tokens, credentials, SQL, provider text and error messages. Cron failures expose only a safe
 error code to the runtime. These events replace the earlier fixed failure logs.
 
+## Web app error reporting
+
+Errors and traces from the Next.js app go to the Sentry project `meddies-web` in org
+`krc-94` (EU region), set up in #642. `src/instrumentation-client.ts` starts the browser SDK
+and `src/instrumentation.ts` the server SDKs; both take their options from
+[`src/lib/sentry-config.ts`](../src/lib/sentry-config.ts) and start nothing when
+`NEXT_PUBLIC_SENTRY_DSN` is unset. Vercel sets it, `SENTRY_ORG`, `SENTRY_PROJECT` and
+`SENTRY_AUTH_TOKEN` for Production only, so Preview, CI and local builds send nothing.
+Events name their environment from `VERCEL_ENV`, or `local`.
+
+- **What is reported:** errors that open an error page, server request errors, every 503
+  `unavailable` failure once (with the gateway's `cause` and `status`), and save responses
+  the browser can't read. Validation, conflict, not-found, offline and timeout outcomes
+  are not. [`src/lib/failure-report.ts`](../src/lib/failure-report.ts) owns the call.
+- **Privacy:** SDK 11's `dataCollection` is turned off and one filter runs on every error,
+  transaction and breadcrumb. It removes user identity, request and response data, query
+  strings (the Catalog barcode), click, input and console breadcrumbs (element labels name
+  medicines), JSON parse messages (they quote the body), the private query handoff key,
+  and replaces any Auth.js error with a generic `auth_failure`. The filter is the guarantee;
+  Sentry's IP and scrubbing settings are a second layer only.
+- **Source maps:** uploaded at build time only when `SENTRY_AUTH_TOKEN` is set, then deleted
+  from `.next/static`. A failed upload logs `sentry_sourcemap_upload_failure` and the build
+  continues with minified frames. Check a build with `find .next/static -name '*.map'`,
+  which must print nothing.
+- **Local checks:** `.env.sentry.local` (ignored, not loaded by Next.js) holds the four
+  values. Load it explicitly: `set -a; . ./.env.sentry.local; set +a; pnpm build`. Each new
+  error emails the maintainer, so trigger as few as possible.
+
 ## Push notifications
 
 Notifications use the Firebase project's public web config, set as Vercel Preview and

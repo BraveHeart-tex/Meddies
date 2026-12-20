@@ -1,4 +1,5 @@
 import 'server-only'
+import { reportUnavailable } from '@/lib/failure-report'
 import { sendStorage } from '@/lib/medicine-storage'
 import { requireUser } from '@/features/auth/server'
 import { ApplicationError } from '../../lib/application-error'
@@ -12,7 +13,7 @@ export async function send(command: CatalogProductCommand) {
   } catch (error) {
     if (error instanceof ApplicationError) throw error
     console.error('catalog_product_gateway_failure')
-    throw new ApplicationError('unavailable', 503)
+    throw reportUnavailable('catalog_product_gateway_failure', error)
   }
 }
 

@@ -2,9 +2,13 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import type { QueryClient } from '@tanstack/react-query'
+import { captureException } from '@sentry/nextjs'
 import { pendingDoseSaveChecks } from '@/features/schedules/dose-save-checks'
 import type { doseSaves } from '@/features/schedules/dose-saves'
 import { server } from './msw-server'
+
+// Components report failures through Sentry's captureException; tests assert the calls.
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 
 const doseStores = new Map<QueryClient, ReturnType<typeof doseSaves>>()
 vi.mock(import('@/features/schedules/dose-saves'), async (importOriginal) => {
@@ -56,6 +60,7 @@ export function teardownComponent() {
   }
   doseStores.clear()
   server.resetHandlers()
+  vi.mocked(captureException).mockClear()
   vi.useRealTimers()
   const requests = unhandled
   unhandled = []
