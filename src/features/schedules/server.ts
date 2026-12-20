@@ -2,6 +2,7 @@ import { parseClearedDoseRecord } from './clear-dose-contract'
 import { parseDoseSnooze, type DoseSnooze } from '../snoozes/contract'
 import { parseUnscheduledDoseRecord } from '../unscheduled-doses/contract'
 import 'server-only'
+import { reportUnavailable } from '@/lib/failure-report'
 import { readFileSync } from 'node:fs'
 import { sendStorage } from '@/lib/medicine-storage'
 import { requireUser } from '@/features/auth/server'
@@ -104,9 +105,9 @@ export async function send<C extends ScheduleCommand>(command: C): Promise<Sched
       result.unscheduledDoses = doses.map(parseUnscheduledDoseRecord)
     }
     return result as ScheduleResponse<C>
-  } catch {
+  } catch (error) {
     console.error('schedule_gateway_failure')
-    throw new ApplicationError('unavailable', 503)
+    throw reportUnavailable('schedule_gateway_failure', error)
   }
 }
 export const schedules = createScheduleOperations({

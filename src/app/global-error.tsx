@@ -1,10 +1,12 @@
 'use client'
 
 import { TriangleAlert } from 'lucide-react'
+import { useEffect } from 'react'
 import localFont from 'next/font/local'
 import '@/global.css'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { reportFailure } from '@/lib/failure-report'
 import { cn } from '@/lib/utils'
 
 const nunito = localFont({
@@ -15,7 +17,14 @@ const nunito = localFont({
 })
 
 // Replaces the root layout: no router, session, toast or other layout provider is required.
-export default function GlobalError({ retry }: { retry: () => void }) {
+export default function GlobalError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string }
+  retry: () => void
+}) {
+  useEffect(() => reportFailure(error, 'global_error_page'), [error])
   return (
     <html lang="en" className={nunito.variable}>
       <head>

@@ -1,6 +1,7 @@
 import 'server-only'
 
 import NextAuth from 'next-auth'
+import { reportFailure } from '@/lib/failure-report'
 import Google from 'next-auth/providers/google'
 import { acceptsGoogleProfile, allowedEmails, isAllowedEmail } from './allowlist'
 import { callbackReturnTo } from './return-to'
@@ -35,10 +36,14 @@ export const { handlers, auth } = NextAuth({
   ],
   session: { strategy: 'jwt', maxAge: lifetimeSeconds },
   pages: { signIn: '/', error: '/sign-in/error' },
-  // Provider errors can contain credentials or personal information. Log only a generic event.
+  // Provider errors can contain credentials or personal information. Log and report only a
+  // generic event, named by Auth.js's fixed error type. A refused account is expected.
   logger: {
-    error() {
+    error(error) {
       console.error('auth_failure')
+      const type = 'type' in error && typeof error.type === 'string' ? error.type : 'unknown'
+      if (type !== 'AccessDenied')
+        reportFailure(new Error('auth_failure'), 'auth_failure', { type })
     },
     warn() {
       console.warn('auth_warning')

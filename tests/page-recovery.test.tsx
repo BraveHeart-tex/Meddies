@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { captureException } from '@sentry/nextjs'
 import { expect, test, vi } from 'vitest'
 import ErrorPage from '@/app/error'
 
@@ -8,9 +9,13 @@ import { server } from './helpers/msw-server'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/unknown-address' }))
 
-test('unexpected errors keep navigation and offer retry and Today without sign-in advice', async () => {
+test('unexpected errors are reported once, keep navigation and offer retry and Today without sign-in advice', async () => {
   const retry = vi.fn()
-  render(<ErrorPage retry={retry} />)
+  const error = new Error('render failure')
+  const { rerender } = render(<ErrorPage error={error} retry={retry} />)
+  rerender(<ErrorPage error={error} retry={retry} />)
+  expect(captureException).toHaveBeenCalledOnce()
+  expect(captureException).toHaveBeenCalledWith(error, { tags: { failure: 'error_page' } })
   expect(screen.getByRole('alert')).toHaveTextContent("This page couldn't open.")
   expect(screen.getByRole('alert')).toHaveTextContent("Your records haven't changed.")
   expect(screen.getByRole('heading', { name: 'Meddies' })).toBeVisible()

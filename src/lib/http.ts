@@ -1,11 +1,17 @@
 import { ApplicationError } from './application-error'
+import { reportFailure } from './failure-report'
 
 export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 
+/** Maps a failure to its response. Every 503 is reported once; expected codes never are. */
 export function failure(error: unknown, event: string) {
-  if (error instanceof ApplicationError) return json({ error: error.code }, error.status)
+  if (error instanceof ApplicationError) {
+    if (error.status === 503) reportFailure(error, event)
+    return json({ error: error.code }, error.status)
+  }
   console.error(event)
+  reportFailure(error, event)
   return json({ error: 'unavailable' }, 503)
 }
 

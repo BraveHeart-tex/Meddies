@@ -25,7 +25,8 @@ HTTP 503; missing database configuration renders an explicit unavailable state.
   to the layers below. Auth.js stays its own protocol handler; the session endpoint keeps
   its human-readable errors.
 - **`src/lib/http.ts`** owns mutation origin and content-type guards, no-store JSON and
-  failure mapping. **`src/lib/json-request.ts`** owns the default 4096-byte streamed JSON limit
+  failure mapping, which reports each 503 once to Sentry
+  ([error reporting](deployment.md#web-app-error-reporting)). **`src/lib/json-request.ts`** owns the default 4096-byte streamed JSON limit
   shared with the Worker.
 - **Feature operations** (`src/features/*/operations.ts`) authenticate through
   `requireUser` before protected work, server pages included, and send the Worker owner
