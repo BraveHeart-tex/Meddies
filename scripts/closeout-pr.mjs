@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { tickCriteria } from './finish-issue.mjs'
 import { assertRepositoryIssue, repo } from './meddies-project.mjs'
 
-// PR merge closeout (docs/tickets.md "Closing"), run by .github/workflows/closeout.yml when a PR
-// merges into main and replayable by hand. A merged PR whose description holds exactly one
+// PR merge closeout (docs/tickets.md "Closing"), run by .github/workflows/closeout.yml on each
+// push to main and replayable by hand. `--commit <sha>` closes out the merged PR whose merge
+// commit is sha and skips a commit that no PR merged. A merged PR whose description holds exactly one
 // `Complete Meddies issue: #<n>` line and a nonempty `## Evidence` section completes issue n:
 // tick its Acceptance criteria, post one marked comment recording the merged SHA and the PR
 // evidence link, close it as completed. The Meddies Project's Item closed workflow sets Done.
@@ -16,7 +17,8 @@ import { assertRepositoryIssue, repo } from './meddies-project.mjs'
 // the issue number is read from it. Every step is idempotent and read back, so a retry after a
 // partial or successful run reaches the same state; a closed issue is only resumed when it was
 // closed as completed and carries this PR's marked comment.
-const USAGE = 'Usage: node scripts/closeout-pr.mjs <pr-number>'
+const USAGE =
+  'Usage: node scripts/closeout-pr.mjs <pr-number>\n       node scripts/closeout-pr.mjs --commit <sha>'
 const DECLARATION = /^Complete Meddies issue: #([1-9]\d*)$/
 const CANDIDATE = /^\s*complete\s+meddies\s+issue\b/i
 
@@ -160,9 +162,24 @@ function closeout(ref, runCommand) {
   return { pr: pr.html_url, issue: issue.url, sha, criteria: ticked.boxes, state: 'CLOSED' }
 }
 
+function mergedBy(sha, runCommand) {
+  const prs = JSON.parse(runCommand('gh', ['api', `repos/${repo}/commits/${sha}/pulls`]))
+  const pr = prs.find((pr) => pr.merged_at && pr.merge_commit_sha === sha)
+  if (!pr) return { skipped: `No PR merged as ${sha}.` }
+  return closeout(String(pr.number), runCommand)
+}
+
 export function closeoutPr(argv, execute = execFileSync) {
   try {
-    const result = closeout(argv[0], (command, args) => run(execute, command, args))
+    const runCommand = (command, args) => run(execute, command, args)
+    let result
+    if (argv[0] === '--commit') {
+      if (argv.length !== 2 || !/^[0-9a-f]{40}$/.test(argv[1])) throw new Error(USAGE)
+      result = mergedBy(argv[1], runCommand)
+    } else {
+      if (argv.length !== 1) throw new Error(USAGE)
+      result = closeout(argv[0], runCommand)
+    }
     return { status: 0, stderr: '', stdout: JSON.stringify(result, null, 2) }
   } catch (error) {
     return { status: 1, stdout: '', stderr: error.message }
