@@ -28,6 +28,7 @@ type Fake = {
   issueBody?: string
   issueUrl?: string
   comments?: { body: string }[]
+  commitPulls?: object[]
   fail?: string
 }
 
@@ -61,6 +62,13 @@ function setup(fake: Fake = {}) {
     }
     const flag = (name: string) => args[args.indexOf(name) + 1]
     if (key === `api repos/${repo}/pulls/7`) return JSON.stringify(pr)
+    if (key === `api repos/${repo}/commits/${sha}/pulls`) {
+      return JSON.stringify(
+        fake.commitPulls ?? [
+          { number: 7, merged_at: '2026-12-22T10:00:00Z', merge_commit_sha: sha },
+        ],
+      )
+    }
     expect(flag('--repo')).toBe(repo)
     switch (key) {
       case 'issue view':
@@ -78,7 +86,7 @@ function setup(fake: Fake = {}) {
     }
     throw new Error(`Unexpected command: ${command} ${args.join(' ')}`)
   }
-  const replay = () => closeoutPr(['7'], execute)
+  const replay = (argv = ['7']) => closeoutPr(argv, execute)
   return { replay, issue, calls }
 }
 
@@ -109,6 +117,38 @@ test('a merged PR with a valid declaration records its SHA and evidence, ticks a
   })
   expectCompleted(issue)
 })
+
+test('--commit closes out the PR merged as that commit', () => {
+  const { replay, issue } = setup()
+  const { status, stdout } = replay(['--commit', sha])
+  expect(status).toBe(0)
+  expect(JSON.parse(stdout)).toMatchObject({ pr: prUrl, sha, state: 'CLOSED' })
+  expectCompleted(issue)
+})
+
+test('--commit skips a commit that no PR merged and writes nothing', () => {
+  const { replay, calls } = setup({
+    commitPulls: [
+      { number: 7, merged_at: null, merge_commit_sha: sha },
+      { number: 5, merged_at: '2026-12-20T10:00:00Z', merge_commit_sha: 'f'.repeat(40) },
+    ],
+  })
+  const { status, stdout } = replay(['--commit', sha])
+  expect(status).toBe(0)
+  expect(JSON.parse(stdout)).toEqual({ skipped: `No PR merged as ${sha}.` })
+  expect(calls).toEqual([['gh', 'api', `repos/${repo}/commits/${sha}/pulls`]])
+})
+
+test.each([[['--commit']], [['--commit', 'abc123']], [['--commit', sha, 'x']], [['7', 'x']]])(
+  'refuses %j without calling gh',
+  (argv) => {
+    const { replay, calls } = setup()
+    const { status, stderr } = replay(argv)
+    expect(status).toBe(1)
+    expect(stderr).toContain('closeout-pr.mjs --commit <sha>')
+    expect(calls).toEqual([])
+  },
+)
 
 test.each([
   ['an unmerged PR', { merged: false }, 0, 'is not merged into main'],
