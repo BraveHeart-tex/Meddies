@@ -172,9 +172,10 @@ function Totals({ totals, unit }: { totals: readonly DoseHistoryTotal[]; unit: U
   return totals.map(({ quantity, unit: saved, strength }, index) => (
     <Fragment key={`${strength}|${saved}`}>
       {index > 0 && ' '}
-      {/* A part wraps whole, keeping its dot. */}
+      {/* Keep each strength together when a narrow summary column wraps. */}
       <span className="inline-block">
-        {quantityLabel(quantity, unit(saved))} ({strength ?? 'No strength entered'})
+        {quantityLabel(quantity, unit(saved))}{' '}
+        <span className="whitespace-nowrap">({strength ?? 'No strength entered'})</span>
         {index < totals.length - 1 && ','}
       </span>
     </Fragment>
@@ -214,7 +215,6 @@ function Summary({
     <section aria-label="Summary" className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-bold">Last taken {lastDoseWhen(lastDose, today)}</p>
-        <Saving dose={lastDose} />
         <p className="text-heading font-extrabold">
           {quantityLabel(lastDose.quantity, unit(lastDose.unit))}
         </p>
@@ -223,7 +223,9 @@ function Summary({
         {rows.map(([label, totals]) => (
           <div key={label} className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 text-center">
             <dt className="text-body-sm font-bold text-muted-foreground">{label}</dt>
-            <dd className="text-body-lg font-extrabold tabular-nums">
+            <dd
+              className={`${totals.length > 1 ? 'text-body-sm' : 'text-body-lg'} font-extrabold tabular-nums`}
+            >
               {totals.length ? <Totals totals={totals} unit={unit} /> : 'None taken'}
             </dd>
           </div>
@@ -276,8 +278,8 @@ function DayCard({ day, today, unit }: { day: ShownDay; today: string; unit: Uni
                         ? `Scheduled for ${formatTime(dose.dueAt)}`
                         : 'Unscheduled')}
                   </span>
+                  <Saving dose={dose} />
                 </span>
-                <Saving dose={dose} />
                 <ChevronRight
                   aria-hidden="true"
                   className="size-5 shrink-0 text-muted-foreground"

@@ -203,8 +203,9 @@ See **Dose history**, **Taken** and **Unscheduled dose** (GLOSSARY.md).
   different strengths, the total splits by strength, such as "2 tablets (500 mg) · 1 tablet
   (1000 mg)".
 - A permanent full-width month calendar follows the summary, with a static month title and
-  arrow navigation. Future dates are disabled. Open on today; changing months selects that
-  month's latest intake day or day one when empty. The selected day's doses run newest first,
+  arrow navigation. Future dates are disabled. Open on today; changing months retains the loaded
+  selection until coverage completes, then selects that month's latest intake day or day one
+  when empty. The selected day's doses run newest first,
   with its total and "No doses recorded as taken." when empty. No week view.
 - Load pages through the month's first day or cursor exhaustion before declaring dates empty;
   earlier-read failures retain loaded content and offer retry. Recent totals stay anchored to

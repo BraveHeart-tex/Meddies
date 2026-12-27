@@ -16,7 +16,7 @@ export function monthCovered(pages: readonly DoseHistory[], month: string) {
   return !!last && (!last.before || last.before <= `${month.slice(0, 7)}-01`)
 }
 
-/** Month coverage and selection belong together: never select an unloaded month as empty. */
+/** Keep the loaded day until month coverage can choose the latest intake or an empty day. */
 export function DoseHistoryCalendar({
   today,
   days,
@@ -39,6 +39,7 @@ export function DoseHistoryCalendar({
       : today
   const [month, setMonth] = useState(initial.slice(0, 7) + '-01')
   const [selected, select] = useState<string | null>(initial)
+  const [retained, retain] = useState<string | null>(initial)
   const covered = monthCovered(read.data?.pages ?? [], month)
   const { fetchNextPage, isFetching, isFetchNextPageError, hasNextPage } = read
 
@@ -48,7 +49,9 @@ export function DoseHistoryCalendar({
 
   const chosen =
     selected ??
-    (covered ? (days.find((day) => day.date.startsWith(month.slice(0, 7)))?.date ?? month) : null)
+    (covered
+      ? (days.find((day) => day.date.startsWith(month.slice(0, 7)))?.date ?? month)
+      : retained)
   useEffect(() => {
     if (!chosen) return
     const url = new URL(window.location.href)
@@ -82,6 +85,7 @@ export function DoseHistoryCalendar({
           }}
           required
           onMonthChange={(value) => {
+            retain(chosen)
             setMonth(dateValue(value).slice(0, 7) + '-01')
             select(null)
           }}
@@ -92,7 +96,7 @@ export function DoseHistoryCalendar({
             Loading earlier days…
           </p>
         )}
-        {isFetchNextPageError && (
+        {!covered && isFetchNextPageError && (
           <Alert variant="destructive">
             <AlertTitle>Couldn’t load earlier days.</AlertTitle>
             <Button
