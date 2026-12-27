@@ -11,7 +11,6 @@ import { LoadingSection, Skeleton } from '@/components/ui/skeleton'
 import { isArchived, type Medicine } from '@/features/medicines/contract'
 import {
   MedicationBackRow,
-  MedicationIdentity,
   MedicationLoadFailed,
   MedicationNotFound,
   MedicinesRefreshAlert,
@@ -28,6 +27,7 @@ import { formatLongDay, formatShortDay, formatTime } from '@/lib/calendar-date'
 import { isMedicineType, quantityLabel, type MedicineType } from '@/lib/quantity-policy'
 import type { DoseHistoryTotal } from './contract'
 import { doseHistoryQuery } from './queries'
+import { DoseHistoryCalendar } from './dose-history-calendar'
 import {
   doseHistoryView,
   intakeDay,
@@ -38,11 +38,10 @@ import {
 } from './view'
 
 /**
- * A medication's Dose history (#388, 387·B1, B2, S2): the last dose in display type, today's,
- * the last 7 days' and the last 30 days' totals, then one card per intake day, newest first, with a
- * line per Taken dose linking to its History date. Show earlier days loads older pages. Pending
- * and Unconfirmed saves for this medication show and count, marked as saving (`view.ts`). Opens
- * from Medication detail and Archived medication detail at `?medicine=<id>&record=doses`.
+ * A medication's Dose history (#802): fixed Istanbul recent totals above a
+ * permanent month calendar. The calendar loads through day one before claiming empty dates;
+ * selection stays in this route's history entry for return from History. Pending and Unconfirmed
+ * saves show and count, marked as saving (`view.ts`).
  */
 export function DoseHistoryScreen({
   medicinesRead,
@@ -67,7 +66,7 @@ export function DoseHistoryScreen({
     <div className="flex flex-col gap-5 [overflow-wrap:anywhere]">
       {!medicinesRead.loading && (
         <MedicationBackRow href={medicationRecordHref(medicineId)}>
-          {medicine?.label ?? 'Medication'}
+          {medicine ? [medicine.label, medicine.strength].filter(Boolean).join(', ') : 'Medication'}
         </MedicationBackRow>
       )}
       <MedicinesRefreshAlert medicinesRead={medicinesRead} />
@@ -86,9 +85,10 @@ function DoseHistoryBody({ medicine, today }: { medicine: Medicine; today: strin
 
   const heading = (note: boolean) => (
     <>
-      <MedicationIdentity medicine={medicine} />
       <div className="flex flex-col gap-2">
-        <h2 className="text-heading">Dose history</h2>
+        <h1 tabIndex={-1} className="text-title font-extrabold outline-none">
+          Dose history
+        </h1>
         {note && (
           <p className="text-body-sm text-muted-foreground">
             Doses taken, by the day you took them. Open one to change it in History.
@@ -147,41 +147,14 @@ function DoseHistoryBody({ medicine, today }: { medicine: Medicine; today: strin
 
   return (
     <>
-      {heading(true)}
+      {heading(false)}
       <Summary lastDose={view.lastDose} windows={view.windows} today={today} unit={unit} />
-      <section aria-label="Doses by day" className="flex flex-col gap-5">
-        {view.days.map((day) => (
-          <DayCard key={day.date} day={day} today={today} unit={unit} />
-        ))}
-      </section>
-      {read.hasNextPage && (
-        <div className="flex flex-col gap-3">
-          {read.isFetchNextPageError && (
-            <Alert variant="destructive">
-              <AlertTitle>Couldn’t load earlier days.</AlertTitle>
-              <Button
-                variant="outline"
-                className="mt-2 justify-self-start"
-                disabled={read.isFetchingNextPage}
-                onClick={() => void read.fetchNextPage()}
-              >
-                Try again
-              </Button>
-            </Alert>
-          )}
-          {!read.isFetchNextPageError && (
-            <Button
-              variant="outline"
-              size="lg"
-              className="w-full"
-              disabled={read.isFetchingNextPage}
-              onClick={() => void read.fetchNextPage()}
-            >
-              {read.isFetchingNextPage ? 'Loading…' : 'Show earlier days'}
-            </Button>
-          )}
-        </div>
-      )}
+      <DoseHistoryCalendar
+        today={today}
+        days={view.days}
+        read={read}
+        renderDay={(day) => <DayCard day={day} today={today} unit={unit} />}
+      />
     </>
   )
 }
@@ -229,7 +202,7 @@ function Saving({ dose }: { dose: ShownDose }) {
 function lastDoseWhen(dose: ShownDose, today: string) {
   const day = intakeDay(dose)
   const time = formatTime(dose.takenAt)
-  return day === today ? time : `${formatShortDay(day, today)} at ${time}`
+  return day === today ? `today at ${time}` : `${formatShortDay(day, today)} at ${time}`
 }
 
 function Summary({
@@ -250,23 +223,16 @@ function Summary({
   ] as const
   return (
     <section aria-label="Summary" className="flex flex-col gap-2.5">
-      <div className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4">
-        <p className="text-label font-extrabold tracking-eyebrow text-muted-foreground uppercase">
-          Last dose
-        </p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-display font-extrabold tabular-nums">
-            {lastDoseWhen(lastDose, today)}
-          </p>
-          <Saving dose={lastDose} />
-        </div>
-        <p className="text-body-lg font-bold text-muted-foreground">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-bold">Last taken {lastDoseWhen(lastDose, today)}</p>
+        <Saving dose={lastDose} />
+        <p className="text-heading font-extrabold">
           {quantityLabel(lastDose.quantity, unit(lastDose.unit))}
         </p>
       </div>
-      <dl className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
+      <dl className="flex divide-x divide-border rounded-2xl border border-border bg-card py-3">
         {rows.map(([label, totals]) => (
-          <div key={label} className="flex flex-col gap-0.5 px-4 py-3">
+          <div key={label} className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 text-center">
             <dt className="text-body-sm font-bold text-muted-foreground">{label}</dt>
             <dd className="text-body-lg font-extrabold tabular-nums">
               {totals.length ? <Totals totals={totals} unit={unit} /> : 'None taken'}
@@ -278,24 +244,24 @@ function Summary({
   )
 }
 
-/** A scheduled dose taken on another day names the History date it opens: '20:00 dose on Mon 26 Oct'. */
+/** A scheduled dose taken on another day names the History date it opens. */
 function historyNote(dose: ShownDose, today: string) {
   if (dose.kind !== 'scheduled' || intakeDay(dose) === dose.historyDate) return null
-  return `${formatTime(dose.dueAt)} dose on ${formatShortDay(dose.historyDate, today)}`
+  return `History for ${formatShortDay(dose.historyDate, today)}`
 }
 
 function DayCard({ day, today, unit }: { day: ShownDay; today: string; unit: UnitOf }) {
   const title = formatLongDay(day.date, today)
   const split = day.totals.length > 1
   return (
-    <section aria-label={title} className="rounded-2xl border border-border bg-card">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 pt-3.5 pb-2">
-        <h3 className="text-body-lg font-extrabold">{title}</h3>
+    <section aria-label={title} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <h3 className="text-body-lg font-extrabold">{day.date === today ? 'Today' : title}</h3>
         <p className="text-body-sm font-bold text-muted-foreground tabular-nums">
           <Totals totals={day.totals} unit={unit} />
         </p>
       </div>
-      <ul className="flex flex-col pb-1.5">
+      <ul className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
         {day.doses.map((dose) => {
           const note = historyNote(dose, today)
           const amount = quantityLabel(dose.quantity, unit(dose.unit))
@@ -315,7 +281,12 @@ function DayCard({ day, today, unit }: { day: ShownDay; today: string; unit: Uni
                   <span className="text-body-lg">
                     {split ? `${amount}, ${dose.strength ?? 'No strength entered'}` : amount}
                   </span>
-                  {note && <span className="text-body-sm text-muted-foreground">{note}</span>}
+                  <span className="text-body-sm text-muted-foreground">
+                    {note ??
+                      (dose.kind === 'scheduled'
+                        ? `Scheduled for ${formatTime(dose.dueAt)}`
+                        : 'Unscheduled')}
+                  </span>
                 </span>
                 <Saving dose={dose} />
                 <ChevronRight

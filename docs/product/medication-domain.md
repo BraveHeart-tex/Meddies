@@ -195,14 +195,22 @@ See **Dose history**, **Taken** and **Unscheduled dose** (GLOSSARY.md).
   screen opens from a Dose history row above Strength history on Medication detail, and on
   Archived medication detail. The History tab is unchanged.
 - Doses group by the Istanbul day of their intake time, not their History date: a 23:00 dose
-  taken at 00:30 counts toward the next day. Days without a Taken dose are not listed.
+  taken at 00:30 counts toward the next day. Calendar dots mark only recorded intake.
 - A summary leads: the last dose with its intake time and amount, then totals for today, the last
   7 days and the last 30 days. Each window is today plus the 6 or 29 calendar days before it, in
   Istanbul time. No charts.
 - Totals add amounts in the Quantity unit, never strength. When doses in a day or window saved
   different strengths, the total splits by strength, such as "2 tablets (500 mg) · 1 tablet
   (1000 mg)".
-- The daily list runs newest first back to the first Taken dose, loaded in pages.
+- A permanent full-width month calendar follows the summary, with a static month title and
+  arrow navigation. Future dates are disabled. Open on today; changing months selects that
+  month's latest intake day or day one when empty. The selected day's doses run newest first,
+  with its total and "No doses recorded as taken." when empty. No week view.
+- Load pages through the month's first day or cursor exhaustion before declaring dates empty;
+  earlier-read failures retain loaded content and offer retry. Recent totals stay anchored to
+  today in Istanbul. Back opens Medication detail; returning from History restores selection
+  from the route entry (`dose-history/dose-history-calendar.tsx`). Details fade over 150 ms
+  only when motion is allowed.
 - It shows current values only: a corrected intake time or amount moves the dose and changes the
   totals; a removed Unscheduled dose and deleted history (#56) leave it. A Pending save or
   Unconfirmed save shows and counts, marked as saving.

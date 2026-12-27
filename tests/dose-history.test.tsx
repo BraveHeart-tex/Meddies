@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -157,12 +157,13 @@ afterEach(() => {
   client.clear()
 })
 
-function renderPanel(record?: MedicationRecord) {
-  window.history.replaceState(
-    null,
-    '',
-    `/medications?medicine=${ibuprofen.id}${record ? `&record=${record}` : ''}`,
-  )
+function renderPanel(record?: MedicationRecord, restore = false) {
+  if (!restore)
+    window.history.replaceState(
+      null,
+      '',
+      `/medications?medicine=${ibuprofen.id}${record ? `&record=${record}` : ''}`,
+    )
   render(
     <QueryClientProvider client={client}>
       <MedicinePanel
@@ -212,39 +213,48 @@ describe('the Dose history row (387·S1)', () => {
 
 describe('the Dose history screen', () => {
   // Regression: the summary or day cards lose a total, merge strengths or omit a dose's strength.
-  test('shows the last dose, the window totals and one card per intake day from the read', async () => {
-    api({ reply: () => firstPage })
-    renderPanel('doses')
+  test('opens today, disables future days and keeps summary totals while selecting intake days', async () => {
+    api({ reply: (before) => (before ? secondPage : firstPage) })
+    const user = renderPanel('doses')
     await summary()
-    expect(screen.getByRole('heading', { level: 1, name: 'Ibuprofen' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Ibuprofen' })).toHaveAttribute(
+    expect(screen.getByRole('heading', { level: 1, name: 'Dose history' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Ibuprofen, 400 mg' })).toHaveAttribute(
       'href',
       `/medications?medicine=${ibuprofen.id}`,
     )
     expect(screen.getByRole('region', { name: 'Summary' })).toHaveTextContent(
-      'Last doseThu 14 Jun at 20:151 tablet',
+      'Last taken Thu 14 Jun at 20:151 tablet',
     )
     expect(windowTotal('Today')).toHaveTextContent('None taken')
     expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg), 3 tablets (200 mg)')
 
-    const days = within(screen.getByRole('region', { name: 'Doses by day' }))
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent)
-    expect(days).toEqual(['Thursday, 14 June', 'Wednesday, 13 June', 'Tuesday, 12 June'])
+    expect(await screen.findByText('No doses recorded as taken.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Saturday, 16 June' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Thursday, 14 June' }))
     const thursdayCard = dayCard('Thursday, 14 June')
     expect(thursdayCard).toHaveTextContent('2½ tablets')
     expect(
       within(thursdayCard)
         .getAllByRole('link')
         .map((link) => link.textContent!.replace(/\s/g, ' ')),
-    ).toEqual(['20:151 tablet', '14:10½ tablet', '08:051 tablet'])
+    ).toEqual([
+      '20:151 tabletScheduled for 20:00',
+      '14:10½ tabletUnscheduled',
+      '08:051 tabletScheduled for 08:00',
+    ])
     // Wednesday saved two strengths: its total splits, newest first, and each dose names its own.
+    await user.click(screen.getByRole('button', { name: 'Wednesday, 13 June' }))
     const wednesdayCard = dayCard('Wednesday, 13 June')
     expect(wednesdayCard).toHaveTextContent('1 tablet (400 mg), 1 tablet (200 mg)')
     expect(within(wednesdayCard).getByRole('link', { name: /^08:05/ })).toHaveTextContent(
       '1 tablet, 400 mg',
     )
+    expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg), 3 tablets (200 mg)')
     expect(screen.queryByRole('status', { name: 'Loading dose history' })).not.toBeInTheDocument()
+    expect(new URL(window.location.href).searchParams.get('doseDate')).toBe('2035-06-13')
+    cleanup()
+    renderPanel('doses', true)
+    expect(await screen.findByRole('region', { name: 'Wednesday, 13 June' })).toBeVisible()
   })
 
   // Regression: a pending save missing from the screen, unmarked, or left out of the totals; or a
@@ -252,17 +262,19 @@ describe('the Dose history screen', () => {
   test('a Pending save for this medication shows marked as saving and counts in the totals', async () => {
     let confirmed = false
     const reads = api({
-      reply: () =>
-        confirmed
-          ? {
-              ...firstPage,
-              days: [day(TODAY, [scheduled(TODAY, '08:00', '08:10')]), ...firstPage.days],
-              summary: {
-                ...firstPage.summary!,
-                today: [{ quantity: 1, unit: 'tablet', strength: '400 mg' }],
-              },
-            }
-          : firstPage,
+      reply: (before) =>
+        before
+          ? secondPage
+          : confirmed
+            ? {
+                ...firstPage,
+                days: [day(TODAY, [scheduled(TODAY, '08:00', '08:10')]), ...firstPage.days],
+                summary: {
+                  ...firstPage.summary!,
+                  today: [{ quantity: 1, unit: 'tablet', strength: '400 mg' }],
+                },
+              }
+            : firstPage,
     })
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
@@ -300,7 +312,9 @@ describe('the Dose history screen', () => {
     expect(within(todayCard).getByRole('link')).toHaveTextContent('08:101 tablet')
     expect(within(todayCard).getByText('Saving: Taken')).toBeVisible()
     expect(within(await summary()).getAllByText('Saving: Taken')).toHaveLength(1)
-    expect(screen.getByRole('region', { name: 'Summary' })).toHaveTextContent('Last dose08:10')
+    expect(screen.getByRole('region', { name: 'Summary' })).toHaveTextContent(
+      'Last taken today at 08:10',
+    )
     expect(windowTotal('Today')).toHaveTextContent('1 tablet')
     expect(windowTotal('Last 7 days')).toHaveTextContent('4½ tablets (400 mg), 3 tablets (200 mg)')
     expect(windowTotal('Last 30 days')).toHaveTextContent('4½ tablets (400 mg), 3 tablets (200 mg)')
@@ -308,14 +322,14 @@ describe('the Dose history screen', () => {
     // Confirmation rereads Dose history: the dose stays, unmarked, counted once.
     act(() => release())
     await waitFor(() => expect(screen.queryByText('Saving: Taken')).not.toBeInTheDocument())
-    expect(reads).toEqual([null, null])
+    await waitFor(() => expect(reads).toEqual([null, '2035-06-12', null, '2035-06-12']))
     expect(screen.getByRole('region', { name: 'Friday, 15 June' })).toHaveTextContent('1 tablet')
     expect(windowTotal('Today')).toHaveTextContent('1 tablet')
     expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg), 3 tablets (200 mg)')
   })
 
-  // Regression: Show earlier days repeating a day, or a late dose losing its History date.
-  test('Show earlier days appends older days once, and a late dose names and links its History date', async () => {
+  // Regression: an uncovered month must not declare empty dates or lose paging recovery.
+  test('covers the month through all pages and preserves prior History date links', async () => {
     let failNext = true
     const reads = api({
       reply: (before) => {
@@ -329,22 +343,23 @@ describe('the Dose history screen', () => {
     })
     const user = renderPanel('doses')
     await summary()
-    const late = within(dayCard('Wednesday, 13 June')).getByRole('link', { name: /^00:30/ })
-    expect(late).toHaveTextContent('00:301 tablet, 200 mg20:00 dose on Tue 12 Jun')
-    expect(late).toHaveAttribute('href', '/history?date=2035-06-12')
-
-    await user.click(screen.getByRole('button', { name: 'Show earlier days' }))
-    // A failure keeps the loaded days and offers Try again below them.
     expect(await screen.findByText('Couldn’t load earlier days.')).toBeVisible()
-    expect(dayCard('Tuesday, 12 June')).toBeVisible()
+    expect(screen.queryByText('No doses recorded as taken.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Wednesday, 13 June' }))
+    const late = within(dayCard('Wednesday, 13 June')).getByRole('link', { name: /^00:30/ })
+    expect(late).toHaveTextContent('History for Tue 12 Jun')
+    expect(late).toHaveAttribute('href', '/history?date=2035-06-12')
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-
-    expect(await screen.findByRole('region', { name: 'Monday, 11 June' })).toBeVisible()
-    expect(reads).toEqual([null, '2035-06-12', '2035-06-12'])
-    expect(screen.getAllByRole('region', { name: 'Tuesday, 12 June' })).toHaveLength(1)
-    expect(within(dayCard('Tuesday, 12 June')).getAllByRole('link')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Show earlier days' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Couldn’t load earlier days.')).not.toBeInTheDocument()
+    await waitFor(() => expect(reads).toEqual([null, '2035-06-12', '2035-06-12']))
+    await user.click(screen.getByRole('button', { name: /previous month/i }))
+    expect(await screen.findByRole('region', { name: 'Tuesday, 1 May' })).toHaveTextContent(
+      'No doses recorded as taken.',
+    )
+    await user.click(screen.getByRole('button', { name: /next month/i }))
+    expect(await screen.findByRole('region', { name: 'Thursday, 14 June' })).toHaveTextContent(
+      '2½ tablets',
+    )
+    expect(windowTotal('Today')).toHaveTextContent('None taken')
   })
 
   // Regression: the empty state losing Log a dose, or offering it on an Archived medication.
