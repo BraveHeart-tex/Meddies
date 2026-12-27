@@ -42,11 +42,11 @@ export function UpNextHeader({
           {pending
             ? pending.unconfirmed
               ? 'Might not have saved'
-              : `Saving · ${pending.outcome}`
+              : `Saving: ${pending.outcome}`
             : dose.status === 'Upcoming'
               ? 'Scheduled'
               : dose.status}{' '}
-          · <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
+          at <time dateTime={dose.dueAt}>{formatTime(dose.dueAt)}</time>
           {dueDate !== date ? ` on ${formatShortDay(dueDate, date)}` : ''}
         </span>
       </p>
@@ -81,7 +81,7 @@ export function NextDose({
         <div className="flex min-w-[min(100%,8rem)] flex-1 flex-col gap-0.75">
           <p className="text-title font-extrabold">{name}</p>
           <p className="text-body-sm text-secondary-foreground">
-            {[medicine?.strength, doseText].filter(Boolean).join(' · ')}
+            {[medicine?.strength, doseText].filter(Boolean).join(', ')}
           </p>
         </div>
       </CardContent>

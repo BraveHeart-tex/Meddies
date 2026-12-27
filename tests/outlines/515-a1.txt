@@ -1,7 +1,7 @@
 - dialog "Magnesium"
   - heading "Magnesium" [level=2]
   - paragraph
-    - text: 400 mg · tablet
+    - text: 400 mg, tablet
   - button "Close dose details"
   - text: Taken
   - text: Scheduled

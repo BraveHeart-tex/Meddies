@@ -219,7 +219,7 @@ const saveStateCaptures = [
   {
     slug: '515-a6',
     title: 'saving',
-    text: 'Saving · Taken',
+    text: 'Saving: Taken',
     // Held unanswered for the capture.
     prepare: saveAmount(() => new Promise<void>(() => {})),
   },

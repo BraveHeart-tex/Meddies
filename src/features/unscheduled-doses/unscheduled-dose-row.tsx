@@ -114,7 +114,7 @@ export function UnscheduledDoseRow({
       <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle>
           <Heading id={`dose-${dose.id}`} tabIndex={-1} className="outline-none">
-            <span className="sr-only">{time} · Not on a schedule · </span>
+            <span className="sr-only">{time}, Not on a schedule: </span>
             {label}
           </Heading>
         </ItemTitle>
@@ -152,7 +152,7 @@ export function UnscheduledDoseRow({
             triggerId={triggerId}
             type={medicine.unit}
             title={medicine.label}
-            description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+            description={[medicine.strength, medicine.unit].filter(Boolean).join(', ')}
             footer={
               !confirming &&
               (hasActions || !formLoaded) && <div ref={setActionsSlot} className="contents" />

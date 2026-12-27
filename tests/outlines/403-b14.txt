@@ -5,7 +5,7 @@
     - text: Manage
   - heading "Amoxicillin" [level=1]
   - paragraph
-    - text: 250 mg/5 ml · liquid
+    - text: 250 mg/5 ml, liquid
   - region "Schedule"
     - heading "Schedule" [level=2]
     - list

@@ -151,8 +151,8 @@ test('227·A20 Ended schedules sit in their own group below the others', async (
     .filter((region) => !region.matches('[data-slot="toast-viewport"]'))
     .map((region) => region.getAttribute('aria-label'))
   expect(groups.filter(Boolean)).toEqual(['On a schedule', 'No schedule', 'Ended'])
-  expect(rows('On a schedule').join('|')).toMatch(/Magnesium.*Every day · 08:00, 20:00/)
-  expect(rows('On a schedule').join('|')).toMatch(/Iron.*Every 7 hours · Next at 11:00/)
+  expect(rows('On a schedule').join('|')).toMatch(/Magnesium.*Every day at 08:00, 20:00/)
+  expect(rows('On a schedule').join('|')).toMatch(/Iron.*Every 7 hours, next at 11:00/)
   expect(rows('No schedule').join('|')).toMatch(/Omega 3/)
   expect(rows('Ended')).toEqual([
     expect.stringMatching(/Zinc.*Ended Tue 3 Nov/),

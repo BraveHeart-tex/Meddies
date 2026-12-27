@@ -65,20 +65,20 @@ describe('recording a dose', () => {
       await user.click(
         await findLoadedButton(outcome === 'Taken' ? 'Save as taken' : 'Save as skipped'),
       )
-      expect(row).toHaveTextContent(`Saving · ${outcome}`)
+      expect(row).toHaveTextContent(`Saving: ${outcome}`)
       expect(within(list).getAllByRole('listitem', { hidden: true })[0]).toBe(row)
       expect(
-        screen.getByRole('heading', { name: 'Later today · 2', hidden: true }),
+        screen.getByRole('heading', { name: 'Later today (2)', hidden: true }),
       ).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Up next', hidden: true })).toBeInTheDocument()
       expect(client.getQueryData<{ records: unknown[] }>(scheduleKeys.snapshot())?.records).toEqual(
         [],
       )
       release()
-      await waitFor(() => expect(row).not.toHaveTextContent(`Saving · ${outcome}`))
+      await waitFor(() => expect(row).not.toHaveTextContent(`Saving: ${outcome}`))
       expect(row).toHaveTextContent(outcome)
-      expect(screen.getByRole('heading', { name: 'Logged · 1' })).toBeVisible()
-      expect(screen.getByRole('heading', { name: 'Later today · 1' })).toBeVisible()
+      expect(screen.getByRole('heading', { name: 'Logged (1)' })).toBeVisible()
+      expect(screen.getByRole('heading', { name: 'Later today (1)' })).toBeVisible()
     },
   )
 
@@ -391,7 +391,7 @@ describe('recording a dose', () => {
     expect(within(dialog).getByRole('button', { name: 'Clear dose' })).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
     const takenAt = await within(dialog).findByRole('button', { name: /^Taken at/ })
-    expect(takenAt).toHaveTextContent('Taken atNow · 08:55')
+    expect(takenAt).toHaveTextContent('Taken atNow (08:55)')
     expect(takenAt).toHaveAttribute('aria-expanded', 'false')
     expect(within(dialog).getByRole('textbox', { name: 'Amount' })).toHaveValue('1')
     expect(within(dialog).queryByRole('button', { name: 'Clear dose' })).not.toBeInTheDocument()

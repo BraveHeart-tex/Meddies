@@ -143,8 +143,8 @@ test('capture group dose form and recovery', { tag: '@visual' }, async ({ page }
   await expect(
     drawer(page).getByRole('button', { name: 'Try saving Cetirizine again' }),
   ).toBeVisible()
-  await expect(toastMessage(page, '2 doses 09:55 · Taken at 10:00')).toBeVisible()
-  await expect(toastMessage(page, '2 doses 09:55 · Taken at 10:00')).toBeHidden({ timeout: 10_000 })
+  await expect(toastMessage(page, '2 doses 09:55: Taken at 10:00')).toBeVisible()
+  await expect(toastMessage(page, '2 doses 09:55: Taken at 10:00')).toBeHidden({ timeout: 10_000 })
   expect(await scrollsHorizontally(page)).toBe(false)
   await captureSettled(page, { path: resolve(out!, 'group-s1-402.png') })
   await drawer(page).getByRole('button', { name: 'Close dose details' }).click()
@@ -169,8 +169,8 @@ test('capture group dose conflict', { tag: '@visual' }, async ({ page }) => {
   await drawer(page).getByRole('button', { name: 'Save all 3 as taken' }).click()
   await expect(drawer(page).getByRole('button', { name: "Check what's saved" })).toBeVisible()
   await expect(drawer(page).getByText("Cetirizine wasn't saved.")).toBeVisible()
-  await expect(toastMessage(page, '2 doses 09:55 · Taken at 10:00')).toBeVisible()
-  await expect(toastMessage(page, '2 doses 09:55 · Taken at 10:00')).toBeHidden({ timeout: 10_000 })
+  await expect(toastMessage(page, '2 doses 09:55: Taken at 10:00')).toBeVisible()
+  await expect(toastMessage(page, '2 doses 09:55: Taken at 10:00')).toBeHidden({ timeout: 10_000 })
   expect(await scrollsHorizontally(page)).toBe(false)
   await captureSettled(page, { path: resolve(out!, 'group-s2-402.png') })
 })

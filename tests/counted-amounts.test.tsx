@@ -90,19 +90,19 @@ function typeGlyph(type: MedicineType) {
   return html
 }
 
-test('Today shows "100 mcg per puff · 2 puffs" and "0.5% · 2 drops" taken (265·S8, 238·A1)', async () => {
+test('Today shows "100 mcg per puff, 2 puffs" and "0.5%, 2 drops" taken (265·S8, 238·A1)', async () => {
   renderWith(clientAt(LATER, [dropsTaken]), <TodayPanel initialNow={LATER} />)
   const list = await screen.findByRole('list', { name: "Today's doses" })
-  expect(doseFacts(list)).toContain('100 mcg per puff · 2 puffs')
-  expect(doseFacts(list)).toContain('0.5% · 2 drops (changed)')
+  expect(doseFacts(list)).toContain('100 mcg per puff, 2 puffs')
+  expect(doseFacts(list)).toContain('0.5%, 2 drops (changed)')
   expect(upNextGlyph()).toBe(typeGlyph('inhaler'))
 })
 
-test('Today shows the Drops icon and "0.5% · 1 drop" on Up next (265·S8)', async () => {
+test('Today shows the Drops icon and "0.5%, 1 drop" on Up next (265·S8)', async () => {
   renderWith(clientAt(EARLY), <TodayPanel initialNow={EARLY} />)
   await screen.findByRole('list', { name: "Today's doses" })
   const card = screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot="card"]')
-  expect(within(card as HTMLElement).getByText('0.5% · 1 drop')).toBeVisible()
+  expect(within(card as HTMLElement).getByText('0.5%, 1 drop')).toBeVisible()
   expect(upNextGlyph()).toBe(typeGlyph('drops'))
   expect(typeGlyph('drops')).not.toBe(typeGlyph('inhaler'))
 })
@@ -138,17 +138,17 @@ test('History replaces planned counted amounts with actual amounts (265·S9)', (
   )
   const list = screen.getByRole('list', { name: 'Doses for Monday, 9 November' })
   expect(doseFacts(list)).toEqual([
-    '400 mg · 1½ tablets (changed)',
-    '250 mg/5 ml · 4.5 ml (changed)',
-    '1000 mg · 2 capsules (changed)',
-    '100 mcg per puff · 1 puff (changed)',
-    '0.5% · 2 drops (changed)',
+    '400 mg, 1½ tablets (changed)',
+    '250 mg/5 ml, 4.5 ml (changed)',
+    '1000 mg, 2 capsules (changed)',
+    '100 mcg per puff, 1 puff (changed)',
+    '0.5%, 2 drops (changed)',
   ])
 })
 
 test.each([
-  { med: salbutamol, line: '100 mcg per puff · inhaler', amount: '2 puffs' },
-  { med: eyeDrops, line: '0.5% · drops', amount: '1 drop' },
+  { med: salbutamol, line: '100 mcg per puff, inhaler', amount: '2 puffs' },
+  { med: eyeDrops, line: '0.5%, drops', amount: '1 drop' },
 ])('Medication detail reads "$line"', async ({ med, line, amount }) => {
   renderWith(
     clientAt(LATER, [dropsTaken]),

@@ -67,7 +67,7 @@ test('Log a dose offers today’s unresolved doses and only the next Scheduled d
   expect(within(taken).getByRole('group', { name: 'Day' })).toHaveTextContent(
     'Fri 13 NovSat 14 Nov',
   )
-  await user.click(within(taken).getByRole('button', { name: 'Now · 10:00' }))
+  await user.click(within(taken).getByRole('button', { name: 'Now (10:00)' }))
   await user.click(within(taken).getByRole('button', { name: 'Save as taken' }))
   await waitFor(() =>
     expect(screen.queryByRole('dialog', { name: 'Magnesium' })).not.toBeInTheDocument(),

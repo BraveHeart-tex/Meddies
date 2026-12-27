@@ -37,7 +37,7 @@ export function MedicationBackRow({ href, children }: { href: string; children: 
 export const medicationsListHref = medicationsHref({ mode: 'list' })
 
 /**
- * Tile, name and "strength · unit". The name is the page heading on these views. Long names and
+ * Tile, name and "strength, unit". The name is the page heading on these views. Long names and
  * strengths wrap at word boundaries and are never truncated.
  */
 export function MedicationIdentity({
@@ -70,7 +70,7 @@ export function MedicationIdentity({
           {medicine.label}
         </h1>
         <p className="text-body-sm font-bold text-muted-foreground">
-          {[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+          {[medicine.strength, medicine.unit].filter(Boolean).join(', ')}
         </p>
       </div>
     </div>

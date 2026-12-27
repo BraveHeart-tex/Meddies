@@ -2,19 +2,19 @@ import { formatShortDay, formatTime } from '@/lib/calendar-date'
 import { quantityLabel, type MedicineType } from '@/lib/quantity-policy'
 import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 
-/** 'Melatonin 22:30 ·', or 'Melatonin 22:30 on Thu 5 Nov ·' for a dose due on another day. */
+/** 'Melatonin 22:30:', or 'Melatonin 22:30 on Thu 5 Nov:' for a dose due on another day. */
 function doseHead(label: string, dueAt: string, today: string) {
   const dueDate = istanbulDate(new Date(dueAt))
   const day = dueDate === today ? '' : ` on ${formatShortDay(dueDate, today)}`
-  return `${label} ${formatTime(dueAt)}${day} ·`
+  return `${label} ${formatTime(dueAt)}${day}:`
 }
 
 /**
  * The confirmation toast after a server-confirmed save, for example
- * 'Melatonin 22:30 · Taken at 23:00 on Thu 5 Nov, ½ tablet'. The scheduled time never
+ * 'Melatonin 22:30: Taken at 23:00 on Thu 5 Nov, ½ tablet'. The scheduled time never
  * changes; a dose due on another day than today names its due day in the head, and an intake on
  * another day than scheduled names that day. A change to the amount alone reads
- * 'Melatonin 22:30 · now 1 tablet' (#283).
+ * 'Melatonin 22:30: now 1 tablet' (#283).
  */
 export function outcomeConfirmation({
   label,
@@ -48,7 +48,7 @@ export function outcomeConfirmation({
 
 /**
  * A later check found the record of an unconfirmed save, for example
- * 'Omega-3 14:00 · already saved as taken at 14:00, 2 capsules'.
+ * 'Omega-3 14:00: already saved as taken at 14:00, 2 capsules'.
  */
 export function reconciledConfirmation({
   label,

@@ -361,7 +361,7 @@ class DoseSaves {
   private notifyAway(key: string, dose: DoseOccurrence) {
     const save = this.entries.get(key)
     if (!save || this.observers.get(key)) return
-    const head = `${save.medicine.label} ${formatTime(dose.dueAt)} ·`
+    const head = `${save.medicine.label} ${formatTime(dose.dueAt)}:`
     const date = historyDate(dose.dueAt)
     const today = save.today()
     // Today shows only doses due today; History shows every dose on its History date.

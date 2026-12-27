@@ -300,7 +300,7 @@ export function DoseActions({
         triggerId={logFrom?.triggerId ?? `dose-actions-${dose.id}`}
         type={medicine.unit}
         title={medicine.label}
-        description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+        description={[medicine.strength, medicine.unit].filter(Boolean).join(', ')}
         titleRef={title}
         footer={
           actions && (

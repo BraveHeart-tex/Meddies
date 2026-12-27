@@ -44,7 +44,7 @@ export function quickTakenTimes(now: string, dueAt?: string) {
   const ago = (minutes: number) =>
     localMinute(new Date(instantOf(now).getTime() - minutes * 60_000).toISOString())
   return [
-    { key: 'now', label: `Now · ${now.slice(11)}`, local: now },
+    { key: 'now', label: `Now (${now.slice(11)})`, local: now },
     { key: 'ago10', label: '10 min ago', local: ago(10) },
     { key: 'ago30', label: '30 min ago', local: ago(30) },
     { key: 'ago60', label: '1 hour ago', local: ago(60) },

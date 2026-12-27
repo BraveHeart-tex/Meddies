@@ -46,7 +46,7 @@ export function DoseStatusBadge({
           ? 'Might not have saved'
           : pending.outcome === 'Cleared'
             ? 'Clearing...'
-            : `Saving · ${pending.outcome}`}
+            : `Saving: ${pending.outcome}`}
       </Badge>
     )
   const { icon: Icon, label, variant } = appearances[status]

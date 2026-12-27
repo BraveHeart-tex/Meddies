@@ -59,12 +59,12 @@ test('238·A1: the card names each dose due together and the lists leave them ou
   const { list } = await today({ Zinc: '09:00', Cetirizine: '09:00', Iron: '20:00' })
   expect(headings(list)).toEqual([
     'Up next',
-    '09:00 · Zinc',
-    '09:00 · Cetirizine',
-    'Later today · 1',
-    '20:00 · Iron',
+    '09:00: Zinc',
+    '09:00: Cetirizine',
+    'Later today (1)',
+    '20:00: Iron',
   ])
-  expect(trigger('Zinc')).toHaveAccessibleDescription('Due now · 09:00')
+  expect(trigger('Zinc')).toHaveAccessibleDescription('Due now at 09:00')
 })
 
 test("238·A1: a dose's row in the card opens its own drawer and gets focus back", async () => {
@@ -83,7 +83,7 @@ test('an open drawer stays open when a later dose takes over the card', async ()
   const dialog = await screen.findByRole('dialog', { name: 'Cetirizine' })
   await user.click(within(dialog).getByRole('button', { name: 'I took it' }))
   await advance(6 * 60_000)
-  expect(screen.getByRole('heading', { name: 'To log · 3', hidden: true })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'To log (3)', hidden: true })).toBeInTheDocument()
   expect(dialog).toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   await user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
@@ -111,10 +111,10 @@ test("saving a dose from the card moves focus to that dose's row in Logged", asy
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Zinc' })).toBeNull())
   expect(headings(list)).toEqual([
     'Up next',
-    '09:00 · Cetirizine',
-    '09:00 · Iron',
-    'Logged · 1',
-    '09:00 · Zinc',
+    '09:00: Cetirizine',
+    '09:00: Iron',
+    'Logged (1)',
+    '09:00: Zinc',
   ])
   await waitFor(() => expect(trigger('Zinc')).toHaveFocus())
   expect(trigger('Zinc')).toHaveAccessibleName(/^Review dose/)

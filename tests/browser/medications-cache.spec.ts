@@ -157,7 +157,7 @@ test('detail correction retains its draft and pending save across navigation, th
   await page.getByRole('button', { name: 'Save strength change' }).click()
   await expect(page).toHaveURL(detail)
   await expect(page.getByText('Strength change saved', { exact: true })).toBeVisible()
-  await expect(page.getByText('600 mg · tablet', { exact: true })).toBeVisible()
+  await expect(page.getByText('600 mg, tablet', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Manage medication' }).click()
   await page.getByRole('link', { name: 'Strength history', exact: true }).click()
   await expect(page.getByText('Current', { exact: true })).toBeVisible()
@@ -365,7 +365,7 @@ test.describe('Type Detail correction', () => {
     await expect(page).toHaveURL(detail)
     await expect(page.getByRole('heading', { name: label, exact: true })).toBeFocused()
     await expect(page.getByText('Details saved', { exact: true })).toBeVisible()
-    await expect(page.getByText('10 mg · capsule', { exact: true })).toBeVisible()
+    await expect(page.getByText('10 mg, capsule', { exact: true })).toBeVisible()
     await expect(page.getByText(/16\s+capsules/).first()).toBeVisible()
     // eslint-disable-next-line playwright/no-conditional-in-test -- receipt capture is opt-in
     if (captureDir) await captureSettled(page, { path: `${captureDir}/440-s12-production.png` })

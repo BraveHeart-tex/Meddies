@@ -63,7 +63,7 @@ export function HistoryDoseRow({
       <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle>
           <h3 id={`dose-${dose.id}`} tabIndex={-1} className="outline-none">
-            <span className="sr-only">{formatTime(dose.dueAt)} · </span>
+            <span className="sr-only">{formatTime(dose.dueAt)}: </span>
             {medicine?.label ?? 'Medication'}
           </h3>
         </ItemTitle>

@@ -178,7 +178,7 @@ test('an Unscheduled Liquid dose saves in ml and shows both ml errors', async ()
   await user.clear(amount)
   await user.paste('0.5')
   await user.click(save)
-  expect(await screen.findByText('Amoxicillin · Taken at 14:00, 0.5 ml')).toBeVisible()
+  expect(await screen.findByText('Amoxicillin: Taken at 14:00, 0.5 ml')).toBeVisible()
   expect(writes[0]).toMatchObject({ medicineId: syrup.id, quantity: 0.5 })
 })
 
@@ -202,7 +202,7 @@ test('changing an Unscheduled Liquid dose reads "Taken at 13:10, 2.4 ml"', async
   await user.clear(amount)
   await user.paste('2.4')
   await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await screen.findByText('Amoxicillin · Taken at 13:10, 2.4 ml')).toBeVisible()
+  expect(await screen.findByText('Amoxicillin: Taken at 13:10, 2.4 ml')).toBeVisible()
   expect(writes[0]).toMatchObject({
     doseId: noonDose.id,
     takenAt: '2026-11-14T10:10:00.000Z',
