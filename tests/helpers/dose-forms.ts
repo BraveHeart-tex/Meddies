@@ -14,5 +14,8 @@ export function findLoadedButton(name: string) {
 }
 
 export function doseDiscardButton(drawer: HTMLElement) {
-  return within(drawer).getByRole('button', { name: 'Discard' })
+  const alert = within(drawer.ownerDocument.body).getByRole('alertdialog', {
+    name: 'Discard changes?',
+  })
+  return within(alert).getByRole('button', { name: 'Discard' })
 }

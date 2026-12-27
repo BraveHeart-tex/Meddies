@@ -149,8 +149,12 @@ export const medicationsList = (page: Page) =>
 export const medicationsFallbackSection = (page: Page) =>
   page.locator('[data-slot="loading-section"]').filter({ has: medicationsFallback(page) })
 
-export const doseDiscard = (drawer: Locator) => ({
-  prompt: drawer.getByText('Discard changes?'),
-  message: drawer.getByText('What’s saved stays as it is.', { exact: true }),
-  button: drawer.getByRole('button', { name: 'Discard', exact: true }),
-})
+export const doseDiscard = (drawer: Locator) => {
+  const alert = drawer.page().getByRole('alertdialog', { name: 'Discard changes?' })
+  return {
+    alert,
+    prompt: alert.getByRole('button', { name: 'Keep editing' }),
+    message: alert.getByText('What’s saved stays as it is.', { exact: true }),
+    button: alert.getByRole('button', { name: 'Discard', exact: true }),
+  }
+}

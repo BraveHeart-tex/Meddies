@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { dragHandle, pressBackdrop, touchSwipeFrom } from './drawers'
-import { doseRow, doseStatus, doseTrigger, drawer, takenDays } from './locators'
+import { doseDiscard, doseRow, doseStatus, doseTrigger, drawer, takenDays } from './locators'
 import { insertScheduledMedicine } from './seed'
 import { firstTimeControl, openAnotherTime } from './taken-at'
 
@@ -34,12 +34,11 @@ test('swipe and backdrop ask before discarding drafts, and never dismiss while s
   const amount = dialog.getByLabel(/^Amount/)
   const save = dialog.getByRole('button', { name: 'Save as taken' })
   const close = dialog.getByRole('button', { name: 'Close dose details' })
-  const discard = dialog.getByRole('button', { name: 'Discard', exact: true })
-  // A dismissal with a started log stays open and asks first (715·A9).
+  const { alert, prompt: keep, button: discard } = doseDiscard(dialog)
   const expectAsked = async () => {
-    await expect(dialog.getByText('Discard changes?')).toBeFocused()
-    await expect(dialog.getByText('Nothing has been saved for this dose.')).toBeVisible()
-    await expect(amount).toHaveValue('2')
+    await expect(keep).toBeFocused()
+    await expect(alert).toHaveAccessibleDescription('Nothing has been saved for this dose.')
+    await expect(page.getByRole('dialog', { includeHidden: true })).toBeVisible()
   }
 
   const startTakenDraft = async () => {
@@ -73,6 +72,19 @@ test('swipe and backdrop ask before discarding drafts, and never dismiss while s
     await touchSwipeFrom(page, takenDays(dialog), 400)
     await expect(dialog).toBeVisible()
     await expect(dialog).not.toHaveAttribute('data-ending-style')
+    await expect(amount).toHaveValue('2')
+  })
+
+  await test.step('Close and Escape ask, cancelling either preserves the draft', async () => {
+    await close.click()
+    await expectAsked()
+    await page.keyboard.press('Tab')
+    await expect(discard).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(amount).toHaveValue('2')
+    await page.keyboard.press('Escape')
+    await expectAsked()
+    await keep.click()
     await expect(amount).toHaveValue('2')
   })
 
@@ -119,6 +131,7 @@ test('swipe and backdrop ask before discarding drafts, and never dismiss while s
 
     // Each attempt must leave the drawer open, not merely still mid-exit-transition.
     const expectStillOpen = async () => {
+      await expect(alert).toHaveCount(0)
       await expect(status).toHaveAttribute('aria-expanded', 'true')
       await expect(dialog).not.toHaveAttribute('data-ending-style')
       await expect(amount).toHaveValue('2')
@@ -137,11 +150,19 @@ test('swipe and backdrop ask before discarding drafts, and never dismiss while s
     await expect(row).toContainText('2 tablets')
   })
 
-  await test.step('Escape closes an unchanged review at once', async () => {
-    await trigger.click()
-    await expect(dialog).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(dialog).toHaveCount(0)
-    await expect(trigger).toBeFocused()
-  })
+  const dismissals = {
+    Close: () => close.click(),
+    Escape: () => page.keyboard.press('Escape'),
+    backdrop: () => pressBackdrop(page),
+    swipe: () => dragHandle(page, 400),
+  }
+  for (const [method, dismiss] of Object.entries(dismissals)) {
+    await test.step(method + ' closes an unchanged review at once', async () => {
+      await trigger.click()
+      await expect(dialog).toBeVisible()
+      await dismiss()
+      await expect(dialog).toHaveCount(0)
+      await expect(trigger).toBeFocused()
+    })
+  }
 })
