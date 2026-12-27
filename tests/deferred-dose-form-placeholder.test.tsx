@@ -9,6 +9,7 @@ import { SchedulingClockProvider } from '@/features/schedules/scheduling-clock'
 import type { UnscheduledDose } from '@/features/unscheduled-doses/contract'
 import { UnscheduledDoseRow } from '@/features/unscheduled-doses/unscheduled-dose-row'
 import { createQueryClient } from '@/lib/session-query-client'
+import { doseDiscardButton } from './helpers/dose-forms'
 
 // Each load of a form's chunk waits for the test to let it arrive or fail (#716), standing in
 // for a slow, failed or offline chunk request. A failed load runs the factory again on retry.
@@ -110,7 +111,7 @@ test('a dose drawer holds the Taken form’s place until it loads, offline and a
   expect(view.footer.getByRole('button', { name: 'Save as taken' })).toBeDisabled()
   expect(within(drawer).queryByRole('group', form)).toBeNull()
   await user.keyboard('{Escape}')
-  await user.click(within(drawer).getByRole('button', { name: 'Discard' }))
+  await user.click(doseDiscardButton(drawer))
 
   // A saved Taken dose opens on the same placeholders, with Save changes disabled.
   await user.click(screen.getByRole('button', { name: /^Review dose for Magnesium/ }))

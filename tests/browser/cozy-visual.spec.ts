@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, test } from './fixtures'
-import { doseTrigger, drawer } from './locators'
+import { doseDiscard, doseTrigger, drawer } from './locators'
 import { timePicker } from './pickers'
 import { openAnotherTime } from './taken-at'
 
@@ -95,7 +95,7 @@ test(
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       // A started log asks before it goes (715·A9).
-      await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
+      await doseDiscard(dialog).button.click()
       await expect(dialog).toHaveCount(0)
     })
 

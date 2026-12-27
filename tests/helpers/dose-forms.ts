@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { expect } from 'vitest'
 
 /**
@@ -11,4 +11,8 @@ export function findLoadedButton(name: string) {
     expect(button).toBeEnabled()
     return button
   })
+}
+
+export function doseDiscardButton(drawer: HTMLElement) {
+  return within(drawer).getByRole('button', { name: 'Discard' })
 }
