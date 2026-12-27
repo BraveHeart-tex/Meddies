@@ -31,9 +31,9 @@ export function routineSummary(schedule: DailySchedule, now: string) {
   const summary = [
     weekdaySummary(schedule.weekdays ?? ALL_WEEKDAYS, 'short'),
     schedule.times.map((slot) => slot.time).join(', '),
-  ].join(' · ')
+  ].join(' at ')
   const dose = nextClockDose(schedule, now)
-  return dose ? `${summary} · ${nextDoseLabel(dose.instant, today)}` : summary
+  return dose ? `${summary}, ${nextDoseLabel(dose.instant, today, 'next')}` : summary
 }
 
 export function MedicationRoutineGroups({

@@ -13,7 +13,7 @@ import type { AccountSwitchState } from '@/lib/use-account-switch'
 const copy: AccountSwitchCopy = {
   icon: Moon,
   // The fixed window, 23:00 inclusive to 08:00 exclusive, Europe/Istanbul.
-  title: 'Quiet hours · 23:00-08:00',
+  title: 'Quiet hours (23:00-08:00)',
   onIcon: MoonStar,
   offIcon: Moon,
   line: 'Dose reminders still go out on time. Follow-ups are skipped, not sent later.',

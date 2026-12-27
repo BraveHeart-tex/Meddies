@@ -71,7 +71,7 @@ export function ArchivedMedications({ medicinesRead }: { medicinesRead: Medicine
                     <ItemContent>
                       <ItemTitle>{medicine.label}</ItemTitle>
                       <ItemDescription>
-                        {[medicine.strength, medicine.unit, 'Archived'].filter(Boolean).join(' · ')}
+                        {[medicine.strength, medicine.unit, 'Archived'].filter(Boolean).join(', ')}
                       </ItemDescription>
                     </ItemContent>
                     <Archive aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />

@@ -134,14 +134,14 @@ export function TodayDoseRow({
             <h4 id={`dose-${dose.id}`} tabIndex={-1} className="outline-none">
               <span className="sr-only">
                 {formatTime(dose.dueAt)}
-                {dueDay && ` on ${dueDay}`} ·{' '}
+                {dueDay && ` on ${dueDay}`}:{' '}
               </span>
               {name}
             </h4>
           </ItemTitle>
           {upNext ? (
             <ItemDescription className="text-secondary-foreground">
-              {[medicine?.strength, amount].filter(Boolean).join(' · ')}
+              {[medicine?.strength, amount].filter(Boolean).join(': ')}
             </ItemDescription>
           ) : (
             <DoseFacts strength={medicine?.strength} amount={amount} changed={changed} />

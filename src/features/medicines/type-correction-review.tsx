@@ -210,7 +210,7 @@ export function TypeCorrectionReviewScreen({
         <header className="flex flex-col gap-3">
           <p className="text-body-sm font-bold text-muted-foreground">
             {medicine.label}
-            {medicine.strength ? ` · ${medicine.strength}` : ''}
+            {medicine.strength ? `, ${medicine.strength}` : ''}
           </p>
           <h1 ref={heading} tabIndex={-1} className="text-title font-extrabold outline-none">
             Change to {type}?

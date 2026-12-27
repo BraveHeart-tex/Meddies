@@ -74,7 +74,7 @@ type ClockSchedule = Pick<DailySchedule, 'weekdays' | 'times' | 'startDate'> &
   Partial<Pick<DailySchedule, 'basedOnId' | 'confirmedAt' | 'endDate' | 'stoppedAt' | 'pausedAt'>>
 
 /**
- * A running Clock schedule's next dose, "Next at 20:00 · 2.5 ml", bold with the clock icon
+ * A running Clock schedule's next dose, "Next at 20:00, 2.5 ml", bold with the clock icon
  * (238·A3), naming the day when it isn't today. Nothing before its start day, while paused,
  * once Ended or with no dose left.
  */
@@ -93,7 +93,7 @@ export function NextClockDoseLine({
   return (
     <p className="flex items-center gap-1.5 text-body-sm font-extrabold text-foreground [&>svg]:size-4">
       <Clock3 aria-hidden="true" />
-      {`${next} · ${quantityLabel(dose.quantity, unit)}`}
+      {`${next}, ${quantityLabel(dose.quantity, unit)}`}
     </p>
   )
 }

@@ -138,14 +138,14 @@ describe('recording a dose', () => {
       await user.click(screen.getByRole('button', { name: /^Review dose for Morning Tablet/ }))
       await user.click(screen.getByRole('button', { name: 'I skipped it' }))
       await user.click(screen.getByRole('button', { name: 'Save as skipped' }))
-      expect(row).toHaveTextContent('Saving · Skipped')
-      expect(screen.getByRole('heading', { name: 'Logged · 1', hidden: true })).toBeInTheDocument()
+      expect(row).toHaveTextContent('Saving: Skipped')
+      expect(screen.getByRole('heading', { name: 'Logged (1)', hidden: true })).toBeInTheDocument()
       current = newer
       fireEvent(window, new Event('focus'))
       await waitFor(() => expect(row).toHaveTextContent('2 tablets'))
-      expect(row).toHaveTextContent('Saving · Skipped')
+      expect(row).toHaveTextContent('Saving: Skipped')
       release()
-      await waitFor(() => expect(row).not.toHaveTextContent('Saving · Skipped'))
+      await waitFor(() => expect(row).not.toHaveTextContent('Saving: Skipped'))
       expect(row).toHaveTextContent('Taken')
       expect(row).toHaveTextContent('2 tablets')
       if (status === 200) {
@@ -209,7 +209,7 @@ describe('recording a dose', () => {
     expect(rows[0]).not.toHaveTextContent('Saving')
     expect(rows[0]).toHaveTextContent('Scheduled')
     expect(rows[1]).toHaveTextContent('Skipped')
-    expect(screen.getByRole('heading', { name: 'Logged · 1', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Logged (1)', hidden: true })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close dose details' }))
     await user.click(screen.getByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -379,7 +379,7 @@ describe('recording a dose', () => {
     schedulesApi(initialNow, [schedule])
     const user = renderToday()
     const list = await doses()
-    expect(list).toHaveTextContent('To log · 1')
+    expect(list).toHaveTextContent('To log (1)')
     server.use(
       http.put('/api/schedules', () => HttpResponse.json({}, { status: 409 })),
       http.get('/api/schedules', () =>
@@ -400,7 +400,7 @@ describe('recording a dose', () => {
       expect(screen.queryByRole('dialog', { name: 'Morning Tablet' })).not.toBeInTheDocument(),
     )
     const card = () => document.getElementById(`dose-${schedule.id}:${dueAt}`)?.closest('li')
-    expect(list).toHaveTextContent('To log · 1')
+    expect(list).toHaveTextContent('To log (1)')
     expect(card()).toHaveTextContent('Skipped')
     expect(card()).not.toHaveTextContent('Not logged')
     expect(card()).toHaveTextContent("This dose is already logged. Check what's saved.")

@@ -7,78 +7,78 @@
     - heading "Your doses" [level=2]
     - heading "Up next" [level=3]
     - paragraph
-      - text: Scheduled ·
+      - text: Scheduled at
       - time
         - text: 14:00
     - paragraph
       - text: Salbutamol
     - paragraph
-      - text: 100 mcg per puff · 2 puffs
+      - text: 100 mcg per puff, 2 puffs
     - button "I took it, Salbutamol at 14:00"
     - button "I skipped it, Salbutamol at 14:00"
     - region "Today’s doses"
       - list "Today's doses"
-        - heading "Later today · 4" [level=3]
+        - heading "Later today (4)" [level=3]
         - listitem
-          - heading "14:00 · Salbutamol" [level=4]
+          - heading "14:00: Salbutamol" [level=4]
           - paragraph
-            - text: 100 mcg per puff
+            - text: 100 mcg per puff,
             - text: 2 puffs
           - text: Scheduled
           - button "Record dose for Salbutamol scheduled at 14:00"
         - listitem
-          - heading "20:00 · Magnesium" [level=4]
+          - heading "20:00: Magnesium" [level=4]
           - paragraph
-            - text: 400 mg
+            - text: 400 mg,
             - text: 1 tablet
           - text: Scheduled
           - button "Record dose for Magnesium scheduled at 20:00"
         - listitem
-          - heading "20:00 · Amoxicillin" [level=4]
+          - heading "20:00: Amoxicillin" [level=4]
           - paragraph
-            - text: 250 mg/5 ml
+            - text: 250 mg/5 ml,
             - text: 2.5 ml
           - text: Scheduled
           - button "Record dose for Amoxicillin scheduled at 20:00"
         - listitem
-          - heading "22:00 · Iron" [level=4]
+          - heading "22:00: Iron" [level=4]
           - paragraph
-            - text: 400 mg
+            - text: 400 mg,
             - text: 1 tablet
           - text: Scheduled
           - button "Record dose for Iron scheduled at 22:00"
-        - heading "Logged · 4" [level=3]
+        - heading "Logged (4)" [level=3]
         - listitem
-          - heading "07:00 · Eye drops" [level=4]
+          - heading "07:00: Eye drops" [level=4]
           - paragraph
-            - text: 0.5%
+            - text: 0.5%,
             - text: 2 drops
           - text: Taken
           - time
             - text: 07:05
           - button "Review dose for Eye drops scheduled at 07:00"
         - listitem
-          - heading "08:00 · Magnesium" [level=4]
+          - heading "08:00: Magnesium" [level=4]
           - paragraph
-            - text: 400 mg
+            - text: 400 mg,
             - text: 1 tablet
           - text: Taken
           - time
             - text: 08:05
           - button "Review dose for Magnesium scheduled at 08:00"
         - listitem
-          - heading "08:00 · Amoxicillin" [level=4]
+          - heading "08:00: Amoxicillin" [level=4]
           - paragraph
-            - text: 250 mg/5 ml
+            - text: 250 mg/5 ml,
             - text: 4.5 ml
           - text: Taken
           - time
             - text: 08:10
           - button "Review dose for Amoxicillin scheduled at 08:00"
         - listitem
-          - heading "09:00 · Salbutamol" [level=4]
+          - heading "09:00: Salbutamol" [level=4]
           - paragraph
-            - text: 100 mcg per puff
+            - text: 100 mcg per puff,
             - text: 1 puff
           - text: Taken
           - time

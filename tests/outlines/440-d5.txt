@@ -2,12 +2,12 @@
   - button "Back"
   - banner
     - paragraph
-      - text: Magnesium · 400 mg
+      - text: Magnesium, 400 mg
     - heading "How many capsules per dose?" [level=1]
   - paragraph
     - text: Amount 26 of 26
   - paragraph
-    - text: Earlier schedule · 08:00
+    - text: Earlier schedule at 08:00
   - paragraph
     - text: Thu 1 Oct to Sat 31 Oct
   - paragraph

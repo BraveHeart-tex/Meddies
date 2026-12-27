@@ -37,7 +37,7 @@ export function GroupDoseResults({ draft }: { draft: GroupDoseDraft }) {
                     ),
                   ]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </p>
               </div>
               {(record || pending) && (

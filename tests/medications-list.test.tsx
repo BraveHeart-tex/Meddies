@@ -62,8 +62,8 @@ describe('Clock schedules in Medications', () => {
       },
       {},
     ])
-    expect(screen.getByText('Mon, Wed, Sat · 11:00, 13:30 · Next at 13:30')).toBeVisible()
-    expect(screen.getByText('Mon, Wed, Sat · 11:00 · Next Mon 16 Nov at 11:00')).toBeVisible()
+    expect(screen.getByText('Mon, Wed, Sat at 11:00, 13:30, next at 13:30')).toBeVisible()
+    expect(screen.getByText('Mon, Wed, Sat at 11:00, next Mon 16 Nov at 11:00')).toBeVisible()
   })
 
   test('omits the next dose before start, while paused, when Ended or with none left on the Last day', () => {
@@ -73,7 +73,7 @@ describe('Clock schedules in Medications', () => {
       { endDate: '2026-11-13' },
       { endDate: '2026-11-14' },
     ])
-    expect(screen.getAllByText('Mon, Wed, Sat · 11:00')).toHaveLength(2)
+    expect(screen.getAllByText('Mon, Wed, Sat at 11:00')).toHaveLength(2)
     expect(screen.getByText('Paused since Fri 13 Nov')).toBeVisible()
     expect(screen.getByText('Ended Fri 13 Nov')).toBeVisible()
     expect(screen.queryByText(/\bNext\b/)).not.toBeInTheDocument()
@@ -351,7 +351,7 @@ describe('with no cache', () => {
     renderList()
     const group = await screen.findByRole('region', { name: 'No schedule' })
     const [first, second, third] = within(group).getAllByRole('listitem')
-    expect(first).toHaveTextContent(/^Medicine 1500 mg · tablet12½ tablets leftView details$/)
+    expect(first).toHaveTextContent(/^Medicine 1500 mg, tablet12½ tablets leftView details$/)
     expect(second).toHaveTextContent(/^Medicine 2liquid150 ml leftView details$/)
     expect(third).toHaveTextContent(/^Medicine 3tabletView details$/)
   })

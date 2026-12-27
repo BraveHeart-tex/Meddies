@@ -152,7 +152,7 @@ export function LogDose({
           type={medicine.unit}
           title={medicine.label}
           titleRef={title}
-          description={[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+          description={[medicine.strength, medicine.unit].filter(Boolean).join(', ')}
           footer={
             askingWhichDose ? (
               <Button type="button" size="drawer" className="w-full" disabled>

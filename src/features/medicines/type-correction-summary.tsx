@@ -80,7 +80,7 @@ function CorrectionScreen({
       <header className="flex flex-col gap-3">
         <p className="text-body-sm font-bold text-muted-foreground">
           {medicine.label}
-          {medicine.strength ? ` · ${medicine.strength}` : ''}
+          {medicine.strength ? `, ${medicine.strength}` : ''}
         </p>
         <h1 ref={heading} tabIndex={-1} className="text-title font-extrabold outline-none">
           {title}
@@ -253,7 +253,7 @@ export function TypeCorrectionSummary({
           <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 border-t py-4">
             <dt className="text-body-sm text-muted-foreground">Amounts you entered</dt>
             <dd className="col-start-1 text-body-lg font-extrabold">
-              {doses} {doses === 1 ? 'dose' : 'doses'} · {schedules}{' '}
+              {doses} {doses === 1 ? 'dose' : 'doses'}, {schedules}{' '}
               {schedules === 1 ? 'schedule' : 'schedules'}
             </dd>
             <dd className="col-start-2 row-span-2 row-start-1">
@@ -279,7 +279,7 @@ export function TypeCorrectionSummary({
         {stockTracked ? (
           <>
             <div className="flex flex-col gap-1 border-t py-4">
-              <dt className="text-body-sm text-muted-foreground">Stock · Fresh count</dt>
+              <dt className="text-body-sm text-muted-foreground">Stock: Fresh count</dt>
               <dd className="text-body-lg font-extrabold">
                 {freshCount === null ? null : quantityLabel(freshCount, unit)}
               </dd>

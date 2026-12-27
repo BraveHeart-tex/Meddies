@@ -204,7 +204,7 @@ function scheduledOverlays(client: QueryClient, medicineId: string): ScheduledOv
 
 type UnitOf = (unit: string) => MedicineType
 
-/** '1 tablet', or split by strength, newest first: '2 tablets (400 mg) · 1 tablet (200 mg)'. */
+/** '1 tablet', or split by strength, newest first: '2 tablets (400 mg), 1 tablet (200 mg)'. */
 function Totals({ totals, unit }: { totals: readonly DoseHistoryTotal[]; unit: UnitOf }) {
   if (totals.length === 1) return quantityLabel(totals[0].quantity, unit(totals[0].unit))
   return totals.map(({ quantity, unit: saved, strength }, index) => (
@@ -213,7 +213,7 @@ function Totals({ totals, unit }: { totals: readonly DoseHistoryTotal[]; unit: U
       {/* A part wraps whole, keeping its dot. */}
       <span className="inline-block">
         {quantityLabel(quantity, unit(saved))} ({strength ?? 'No strength entered'})
-        {index < totals.length - 1 && ' ·'}
+        {index < totals.length - 1 && ','}
       </span>
     </Fragment>
   ))
@@ -225,11 +225,11 @@ function Saving({ dose }: { dose: ShownDose }) {
   return <DoseStatusBadge status="Taken" pending={dose.pending} className="shrink-0" />
 }
 
-/** '08:10', or 'Sun 8 Nov · 20:15' before today. */
+/** '08:10', or 'Sun 8 Nov at 20:15' before today. */
 function lastDoseWhen(dose: ShownDose, today: string) {
   const day = intakeDay(dose)
   const time = formatTime(dose.takenAt)
-  return day === today ? time : `${formatShortDay(day, today)} · ${time}`
+  return day === today ? time : `${formatShortDay(day, today)} at ${time}`
 }
 
 function Summary({
@@ -313,7 +313,7 @@ function DayCard({ day, today, unit }: { day: ShownDay; today: string; unit: Uni
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-lg">
-                    {split ? `${amount} · ${dose.strength ?? 'No strength entered'}` : amount}
+                    {split ? `${amount}, ${dose.strength ?? 'No strength entered'}` : amount}
                   </span>
                   {note && <span className="text-body-sm text-muted-foreground">{note}</span>}
                 </span>

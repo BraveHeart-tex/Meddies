@@ -39,7 +39,7 @@ export function MedicationRow({
           <h4>{medicine.label}</h4>
         </ItemTitle>
         <ItemDescription>
-          {[medicine.strength, medicine.unit].filter(Boolean).join(' · ')}
+          {[medicine.strength, medicine.unit].filter(Boolean).join(', ')}
         </ItemDescription>
         {medicine.stock?.tracked && (
           <ItemDescription>{stockLeft(medicine.stock.count, medicine.unit)}</ItemDescription>
