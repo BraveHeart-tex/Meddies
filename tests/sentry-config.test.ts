@@ -1,6 +1,11 @@
 import type { Event } from '@sentry/nextjs'
 import { expect, test } from 'vitest'
-import { scrubBreadcrumb, scrubEvent, sentryOptions } from '../src/lib/sentry-config'
+import {
+  isWarmupRequest,
+  scrubBreadcrumb,
+  scrubEvent,
+  sentryOptions,
+} from '../src/lib/sentry-config'
 
 // Every value here is private: none may survive the filter anywhere in the event.
 const barcode = '8690000000017'
@@ -200,4 +205,16 @@ test('Sentry is off without a DSN, traces every request and collects no private 
   expect(options.beforeSend).toBe(scrubEvent)
   expect(options.beforeSendTransaction).toBe(scrubEvent)
   expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb)
+})
+
+test.each([
+  ['GET', '/', 'cron-job-org', true],
+  ['GET', '/', undefined, false],
+  ['GET', '/', 'other', false],
+  ['POST', '/', 'cron-job-org', false],
+  ['GET', '/other', 'cron-job-org', false],
+] as const)('warm-up classification for %s %s with marker %s', (method, path, marker, expected) => {
+  const headers = marker ? { 'x-meddies-warmup': marker } : undefined
+  const request = { method, url: 'https://meddies.test' + path, headers }
+  expect(isWarmupRequest(request)).toBe(expected)
 })
