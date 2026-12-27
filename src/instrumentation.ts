@@ -1,10 +1,14 @@
 import * as Sentry from '@sentry/nextjs'
-import { sentryOptions } from '@/lib/sentry-config'
+import { isWarmupRequest, sentryOptions } from '@/lib/sentry-config'
 
 // Node.js and Edge server SDKs. Only Vercel Production sets the DSN; without it nothing starts.
 export function register() {
   const options = sentryOptions(process.env.NEXT_PUBLIC_SENTRY_DSN)
-  if (options) Sentry.init(options)
+  if (!options) return
+  const client = Sentry.init(options)
+  client?.on('httpServerRequest', (_req, _res, request) => {
+    if (isWarmupRequest(request)) Sentry.getIsolationScope().setTag('traffic', 'warmup')
+  })
 }
 
 // Server Component, route handler and proxy errors.

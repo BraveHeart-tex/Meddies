@@ -127,3 +127,13 @@ export function sentryOptions(dsn: string | undefined) {
     beforeBreadcrumb: scrubBreadcrumb,
   }
 }
+
+/** Match the scheduler's opt-in marker locally, before Sentry discards request headers. */
+export function isWarmupRequest(request: NonNullable<Event['request']>) {
+  return (
+    request.method === 'GET' &&
+    request.headers?.['x-meddies-warmup'] === 'cron-job-org' &&
+    !!request.url &&
+    URL.parse(request.url)?.pathname === '/'
+  )
+}
