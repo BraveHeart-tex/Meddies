@@ -12,8 +12,18 @@ const privateKey = /query|header|cookie|body|client\.address|ip_address|^ip$|use
 // free-form. Only request and navigation breadcrumbs are kept.
 const keptBreadcrumbs = new Set(['navigation', 'fetch', 'xhr', 'http'])
 
-export function withoutQuery(text: string) {
-  return text.replace(urlQuery, '$1')
+// Match the Device registration contract, including opaque tokens without a colon.
+// Decode only candidate segments for comparison so safe URLs retain their spelling.
+const privateSegment = /^[c-f][A-Za-z0-9_-]{21}$|[A-Za-z0-9_:-]{32,}/
+const pathSegment = /\/((?:[A-Za-z0-9_:-]|%[a-fA-F0-9]{2})+)/g
+
+function scrubUrls(text: string) {
+  return text.replace(urlQuery, '$1').replace(pathSegment, (match, segment: string) => {
+    const decoded = segment.replace(/%([a-fA-F0-9]{2})/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    )
+    return privateSegment.test(decoded) ? '/[Filtered]' : match
+  })
 }
 
 function scrubText(text: string) {
@@ -21,12 +31,13 @@ function scrubText(text: string) {
   if (/JSON/.test(text)) return 'Unreadable JSON'
   // The handoff error names the query key, which can carry private identifiers.
   if (text.startsWith(handoffPrefix)) return handoffPrefix
-  return withoutQuery(text)
+  return scrubUrls(text)
 }
 
 function scrubValue(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') return scrubText(value)
-  if (!value || typeof value !== 'object' || depth > 6) return value
+  if (!value || typeof value !== 'object') return value
+  if (depth > 6) return '[Filtered]'
   if (Array.isArray(value)) return value.map((item) => scrubValue(item, depth + 1))
   return Object.fromEntries(
     Object.entries(value)
@@ -63,12 +74,12 @@ export function scrubEvent<T extends Event>(event: T, hint?: EventHint): T {
   if (event.request)
     event.request = {
       method: event.request.method,
-      url: event.request.url && withoutQuery(event.request.url),
+      url: event.request.url && scrubUrls(event.request.url),
     }
   if (event.message) event.message = scrubText(event.message)
   if (event.logentry)
     event.logentry = { message: event.logentry.message && scrubText(event.logentry.message) }
-  if (event.transaction) event.transaction = withoutQuery(event.transaction)
+  if (event.transaction) event.transaction = scrubUrls(event.transaction)
   event.tags = scrubRecord(event.tags)
   event.contexts = scrubRecord(event.contexts)
   event.breadcrumbs = event.breadcrumbs?.flatMap((breadcrumb) => scrubBreadcrumb(breadcrumb) ?? [])
@@ -83,7 +94,7 @@ export function scrubEvent<T extends Event>(event: T, hint?: EventHint): T {
   }
   event.spans = event.spans?.map((span) => ({
     ...span,
-    description: span.description && withoutQuery(span.description),
+    description: span.description && scrubUrls(span.description),
     data: scrubRecord(span.data),
   }))
   return event

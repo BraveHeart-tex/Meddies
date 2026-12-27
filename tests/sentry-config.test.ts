@@ -99,9 +99,58 @@ test('errors, traces and breadcrumbs keep only data free of private details', ()
     'Failed to fetch https://meddies.test/api/catalog-products',
   ])
   // Diagnostic fields stay.
+  expect(event.breadcrumbs?.[0].data).toEqual({
+    method: 'GET',
+    url: '/api/catalog-products',
+    status_code: 200,
+  })
+  expect(event.spans?.[0].data).toEqual({ 'url.full': 'https://meddies.test/api/catalog-products' })
   expect(event.tags?.failure).toBe('medicine_gateway_failure')
   expect(event.contexts?.response).toEqual({ status_code: 503 })
   expect(event.spans?.[0].description).toBe('GET /api/catalog-products')
+})
+
+const installation = 'c' + 'x'.repeat(21)
+const token = installation + ':APA91b' + 'y'.repeat(64)
+
+test.each([
+  installation,
+  installation.replace('c', '%63'),
+  token,
+  encodeURIComponent(token),
+  'z'.repeat(32),
+])('Sentry removes private path segments across all hooks (case %#)', (segment) => {
+  const options = sentryOptions('https://key@sentry.test/1')!
+  const path = `/projects/demo/installations/${segment}/status`
+  const url = `https://service.test${path}?barcode=${barcode}`
+  const breadcrumb = { category: 'http', message: `GET ${url}`, data: { url } }
+  const event: Event = {
+    request: { url },
+    transaction: path,
+    message: `Failed: ${url}`,
+    logentry: { message: path },
+    exception: { values: [{ value: `Request failed (${path})` }] },
+    tags: { url },
+    contexts: { service: { data: { path, nested: [[[[[url]]]]] } } },
+    breadcrumbs: [breadcrumb],
+    spans: [
+      {
+        ...privateEvent().spans![0],
+        description: `GET ${path}`,
+        data: { 'url.full': url, 'http.target': path },
+      },
+    ],
+  }
+  for (const sent of [
+    options.beforeBreadcrumb(breadcrumb),
+    options.beforeSend(structuredClone(event)),
+    options.beforeSendTransaction(structuredClone(event)),
+  ]) {
+    const serialized = JSON.stringify(sent)
+    expect(serialized).not.toContain(segment)
+    expect(serialized).not.toContain(barcode)
+    expect(serialized).toContain('/projects/demo/installations/[Filtered]/status')
+  }
 })
 
 test('sign-in provider errors are replaced by one generic error', () => {
