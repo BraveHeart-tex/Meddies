@@ -2,19 +2,6 @@ import type { LabFrame } from '../frames'
 import { State } from './intake-shared-parts'
 export const sharedFrames: readonly LabFrame[] = [
   {
-    slug: '794-s1',
-    citation: '794·S1',
-    title: 'No schedule, no doses',
-    render: () => <State state="empty" />,
-  },
-  { slug: '794-s2', citation: '794·S2', title: 'Opening', render: () => <State state="loading" /> },
-  {
-    slug: '794-s3',
-    citation: '794·S3',
-    title: 'Read error',
-    render: () => <State state="failure" />,
-  },
-  {
     slug: '794-s4',
     citation: '794·S4',
     title: 'Earlier days',

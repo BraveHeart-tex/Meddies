@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQueryClient, type QueryClient } from '@tanstack/re
 import { CalendarDays, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { Fragment, useSyncExternalStore } from 'react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingSection, Skeleton } from '@/components/ui/skeleton'
@@ -83,29 +83,19 @@ function DoseHistoryBody({ medicine, today }: { medicine: Medicine; today: strin
   useSyncExternalStore(unscheduled.subscribe, unscheduled.snapshot, unscheduled.snapshot)
   const read = useInfiniteQuery(doseHistoryQuery(medicine.id))
 
-  const heading = (note: boolean) => (
-    <>
-      <div className="flex flex-col gap-2">
-        <h1 tabIndex={-1} className="text-title font-extrabold outline-none">
-          Dose history
-        </h1>
-        {note && (
-          <p className="text-body-sm text-muted-foreground">
-            Doses taken, by the day you took them. Open one to change it in History.
-          </p>
-        )}
-      </div>
-    </>
+  const heading = (
+    <h1 tabIndex={-1} className="text-title font-extrabold outline-none">
+      Dose history
+    </h1>
   )
 
   if (!read.data)
     return (
       <>
-        {heading(true)}
+        {heading}
         {read.isError ? (
           <Alert variant="destructive">
             <AlertTitle>Couldn’t load dose history.</AlertTitle>
-            <AlertDescription>Check your connection.</AlertDescription>
             <Button
               variant="outline"
               className="mt-2 justify-self-start"
@@ -133,11 +123,10 @@ function DoseHistoryBody({ medicine, today }: { medicine: Medicine; today: strin
   if (!view.lastDose)
     return (
       <>
-        {heading(false)}
+        {heading}
         <EmptyState
           icon={CalendarDays}
           title="No doses taken yet"
-          body="Doses you log as taken show here, with how much you took."
           action={
             isArchived(medicine) ? undefined : <LogDose medicine={medicine} variant="default" />
           }
@@ -147,7 +136,7 @@ function DoseHistoryBody({ medicine, today }: { medicine: Medicine; today: strin
 
   return (
     <>
-      {heading(false)}
+      {heading}
       <Summary lastDose={view.lastDose} windows={view.windows} today={today} unit={unit} />
       <DoseHistoryCalendar
         today={today}
@@ -302,17 +291,13 @@ function DayCard({ day, today, unit }: { day: ShownDay; today: string; unit: Uni
   )
 }
 
-/** The summary and three day rows before the first page arrives, under one status. */
+/** Static first-read placeholders from approved #794 opening state; navigation stays available above. */
 function DoseHistorySkeleton() {
   return (
-    <LoadingSection label="Loading dose history" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2.5">
-        <Skeleton className="min-h-30 rounded-2xl" />
-        <Skeleton className="min-h-52 rounded-2xl" />
-      </div>
-      {[0, 1, 2].map((row) => (
-        <Skeleton key={row} className="min-h-28 rounded-2xl" />
-      ))}
+    <LoadingSection label="Loading dose history" className="grid gap-5">
+      <Skeleton className="h-7" />
+      <Skeleton className="h-20 rounded-2xl" />
+      <Skeleton className="h-76 rounded-2xl" />
     </LoadingSection>
   )
 }
