@@ -70,6 +70,11 @@ and `src/instrumentation.ts` the server SDKs; both take their options from
 `SENTRY_AUTH_TOKEN` for Production only, so Preview, CI and local builds send nothing.
 Events name their environment from `VERCEL_ENV`, or `local`.
 
+- **Warm-up traffic:** Configure only the cron-job.org warm-up job to send
+  `X-Meddies-Warmup: cron-job-org` on `GET /`. The [server request hook](../src/instrumentation.ts)
+  reads this non-secret marker locally. In Sentry, filter server transactions by
+  `traffic:warmup` or use `!has:traffic` for unclassified requests. The marker is
+  self-reported and grants no access. Unclassified traffic can include automation.
 - **What is reported:** errors that open an error page, server request errors, every 503
   `unavailable` failure once (with the gateway's `cause` and `status`), and save responses
   the browser can't read. Validation, conflict, not-found, offline and timeout outcomes
