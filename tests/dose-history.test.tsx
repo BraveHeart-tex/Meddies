@@ -11,6 +11,7 @@ import type { MedicationRecord } from '../src/features/medicines/routes'
 import { doseSaveKey, doseSaves } from '../src/features/schedules/dose-saves'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { server } from './helpers/msw-server'
+import { ibuprofen } from './helpers/dose-history-medicine'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -21,29 +22,7 @@ vi.mock('next/navigation', () => ({
 // 09:00 on Friday 15 June 2035 in Istanbul (UTC+3).
 const initialNow = '2035-06-15T06:00:00.000Z'
 const TODAY = '2035-06-15'
-const ibuprofen: Medicine = {
-  id: '00000000-0000-4000-8000-000000000001',
-  label: 'Ibuprofen',
-  strength: '400 mg',
-  unit: 'tablet',
-  revision: 1,
-  lastActionId: null,
-  currentStrengthRevisionId: '00000000-0000-4000-8000-0000000000c1',
-  strengthRevisions: [
-    {
-      id: '00000000-0000-4000-8000-0000000000c1',
-      strength: '400 mg',
-      effectiveAt: '2035-06-01T06:00:00.000Z',
-      label: 'Ibuprofen',
-      unit: 'tablet',
-      previousValues: [],
-    },
-  ],
-  everHadSchedule: true,
-  everHadDose: true,
-  latestTakenAt: null,
-  archivedAt: null,
-}
+
 const scheduleId = '00000000-0000-4000-8000-0000000000a1'
 const at = (date: string, time: string) => new Date(`${date}T${time}:00.000+03:00`).toISOString()
 
