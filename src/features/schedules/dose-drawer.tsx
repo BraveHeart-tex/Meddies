@@ -76,23 +76,7 @@ export function DoseDrawer({
       }}
     >
       <DrawerContent
-        footer={
-          asking && unsaved ? (
-            <DiscardDoseChanges
-              unsaved={unsaved}
-              onDiscard={() => {
-                setAsking(false)
-                onClose()
-              }}
-              onKeepEditing={() => {
-                setAsking(false)
-                titleRef.current?.focus()
-              }}
-            />
-          ) : (
-            footer
-          )
-        }
+        footer={footer}
         initialFocus={() => initialFocus?.() ?? titleRef.current}
         finalFocus={finalFocus}
       >
@@ -117,6 +101,17 @@ export function DoseDrawer({
           </DrawerClose>
         </DrawerHeader>
         {children}
+        {asking && unsaved && (
+          <DiscardDoseChanges
+            unsaved={unsaved}
+            titleRef={titleRef}
+            onKeepEditing={() => setAsking(false)}
+            onDiscard={() => {
+              setAsking(false)
+              onClose()
+            }}
+          />
+        )}
       </DrawerContent>
     </Drawer>
   )

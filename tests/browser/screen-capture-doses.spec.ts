@@ -154,8 +154,9 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
     unit: 'tablet',
   })
   const dialog = drawer(page)
-  const capture = async (name: string) => {
-    await drawerAtRest(page)
+  const alertReady = () => expect(doseDiscard(dialog).prompt).toBeFocused()
+  const capture = async (name: string, ready = () => drawerAtRest(page)) => {
+    await ready()
     expect(await scrollsHorizontally(page)).toBe(false)
     await captureSettled(page, { path: resolve(out!, `dose-${name}-402.png`) })
   }
@@ -189,6 +190,7 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await capture('taken-loaded')
   await page.unroute(chunks)
   await page.keyboard.press('Escape')
+  await capture('taken-discard', alertReady)
   await doseDiscard(dialog).button.click()
 
   await app.setScheduleTime(`${addDays(today, 3)}T10:00:00+03:00`)
@@ -238,8 +240,7 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await expect(dialog.getByRole('button', { name: 'Remove dose' })).toHaveCount(0)
   await capture('unscheduled-changed')
   await dialog.getByRole('button', { name: 'Close dose details' }).click()
-  await expect(doseDiscard(dialog).prompt).toBeFocused()
-  await capture('unscheduled-discard')
+  await capture('unscheduled-discard', alertReady)
   await doseDiscard(dialog).button.click()
   await expect(dialog).toBeHidden()
 

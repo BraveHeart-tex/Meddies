@@ -1,54 +1,57 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
-import { Button } from '@/components/ui/button'
+import { useRef, type RefObject } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
 /** What a dose drawer's dismissal would drop: a saved dose's changes, or a dose being logged. */
 export type UnsavedDose = 'changes' | 'log'
 
-/**
- * The dose drawer's footer while a dismissal waits (715·A9): it names what stays before Discard,
- * and focus starts on its question.
- */
 export function DiscardDoseChanges({
   unsaved,
+  titleRef,
   onDiscard,
   onKeepEditing,
 }: {
   unsaved: UnsavedDose
+  titleRef: RefObject<HTMLHeadingElement | null>
   onDiscard: () => void
   onKeepEditing: () => void
 }) {
-  const heading = useRef<HTMLParagraphElement>(null)
-  useEffect(() => {
-    heading.current?.focus()
-  }, [])
+  const keep = useRef<HTMLButtonElement>(null)
   return (
-    <div className="flex flex-col gap-4.5">
-      <div className="flex flex-col gap-1.5">
-        <p ref={heading} tabIndex={-1} className="text-heading font-extrabold outline-none">
-          Discard changes?
-        </p>
-        <p className="text-body-sm text-muted-foreground">
-          {unsaved === 'changes'
-            ? 'What’s saved stays as it is.'
-            : 'Nothing has been saved for this dose.'}
-        </p>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Button
-          type="button"
-          size="drawer"
-          variant="destructive"
-          className="w-full"
-          onClick={onDiscard}
-        >
-          Discard
-        </Button>
-        <Button type="button" variant="ghost" className="w-full" onClick={onKeepEditing}>
-          Keep editing
-        </Button>
-      </div>
-    </div>
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onKeepEditing()
+      }}
+    >
+      <AlertDialogContent initialFocus={keep} finalFocus={titleRef}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {unsaved === 'changes'
+              ? 'What’s saved stays as it is.'
+              : 'Nothing has been saved for this dose.'}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogAction type="button" size="drawer" variant="destructive" onClick={onDiscard}>
+            Discard
+          </AlertDialogAction>
+          <AlertDialogCancel ref={keep} variant="ghost">
+            Keep editing
+          </AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
