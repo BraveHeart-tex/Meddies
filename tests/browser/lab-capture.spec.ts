@@ -5,6 +5,7 @@ import type { Browser, Locator, Page, Route } from '@playwright/test'
 import { captureCases, hideDevOverlay } from './capture'
 import { expect, test } from './fixtures'
 import { correctionDay, openTimeCorrection } from './dose-review'
+import { doseDiscard } from './locators'
 import { pickTime } from './pickers'
 import { captureSettled } from './settled-capture'
 
@@ -248,6 +249,10 @@ const saveStateCaptures = [
   },
 ]
 
+function reviewTarget(review: Locator, text: string | ((review: Locator) => Locator)) {
+  return typeof text === 'string' ? review.getByText(text, { exact: true }) : text(review)
+}
+
 const reviewCaptures = [
   ...takenAtCaptures.map((entry) => ({
     ...entry,
@@ -265,7 +270,7 @@ const reviewCaptures = [
   {
     slug: '515-a12',
     title: 'closing with unsaved changes',
-    text: 'What’s saved stays as it is.',
+    text: (review: Locator) => doseDiscard(review).message,
     allow: undefined,
     open: async () => {},
     async prepare(_page: Page, review: Locator) {
@@ -317,7 +322,7 @@ for (const { slug, title, text, prepare, open, allow } of reviewCaptures) {
     const review = page.getByRole('dialog', { name: 'Magnesium' })
     await open(review)
     await prepare(page, review)
-    await expect(review.getByText(text, { exact: true })).toBeVisible()
+    await expect(reviewTarget(review, text)).toBeVisible()
     const screenshot = `${slug}-${viewport.width}x${viewport.height}.png`
     await mkdir(out!, { recursive: true })
     await captureSettled(page, { path: resolve(out!, screenshot) })

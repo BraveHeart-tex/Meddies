@@ -20,7 +20,7 @@ import { TodayHeader } from '../src/features/schedules/today-header'
 import { createQueryClient } from '../src/lib/session-query-client'
 import { server } from './helpers/msw-server'
 import { PrivateQueryHandoff } from '../src/lib/private-query-handoff'
-import { findLoadedButton } from './helpers/dose-forms'
+import { doseDiscardButton, findLoadedButton } from './helpers/dose-forms'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -252,7 +252,7 @@ test('unsaved drawer details survive navigation; explicit dismissal discards the
   expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue('3')
   await app.user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
-  await app.user.click(within(dialog).getByRole('button', { name: 'Discard' }))
+  await app.user.click(doseDiscardButton(dialog))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   app.leave()
   app.back()

@@ -6,7 +6,7 @@ import { drawerAtRest } from './drawers'
 import { captureCases } from './capture'
 import { captureSettled } from './settled-capture'
 import { expect, test } from './fixtures'
-import { drawer, loadingStatus, toastMessage } from './locators'
+import { doseDiscard, drawer, loadingStatus, toastMessage } from './locators'
 import { pickTime } from './pickers'
 import { initialScheduleTime, medicineId, out, screenJourney, today } from './screen-capture'
 import { addDays, insertScheduledMedicine } from './seed'
@@ -189,7 +189,7 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await capture('taken-loaded')
   await page.unroute(chunks)
   await page.keyboard.press('Escape')
-  await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
+  await doseDiscard(dialog).button.click()
 
   await app.setScheduleTime(`${addDays(today, 3)}T10:00:00+03:00`)
 
@@ -238,9 +238,9 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   await expect(dialog.getByRole('button', { name: 'Remove dose' })).toHaveCount(0)
   await capture('unscheduled-changed')
   await dialog.getByRole('button', { name: 'Close dose details' }).click()
-  await expect(dialog.getByText('Discard changes?')).toBeFocused()
+  await expect(doseDiscard(dialog).prompt).toBeFocused()
   await capture('unscheduled-discard')
-  await dialog.getByRole('button', { name: 'Discard', exact: true }).click()
+  await doseDiscard(dialog).button.click()
   await expect(dialog).toBeHidden()
 
   // Logging today's dose opens the same row with its quick picks.

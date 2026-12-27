@@ -14,6 +14,7 @@ import {
   schedulesApi,
   setUpTodayClient,
 } from './helpers/today-schedule'
+import { doseDiscardButton } from './helpers/dose-forms'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
@@ -87,7 +88,7 @@ test('an open drawer stays open when a later dose takes over the card', async ()
   expect(dialog).toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: 'Save as taken' })).toBeVisible()
   await user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
-  await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
+  await user.click(doseDiscardButton(dialog))
   await waitFor(() => expect(trigger('Cetirizine')).toHaveFocus())
 })
 
@@ -99,7 +100,7 @@ test('closing a drawer opened from Up next returns focus to the row after the ca
   await advance(6 * 60_000)
   expect(screen.queryByRole('button', { name: /^I took it, /, hidden: true })).toBeNull()
   await user.click(within(dialog).getByRole('button', { name: 'Close dose details' }))
-  await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
+  await user.click(doseDiscardButton(dialog))
   await waitFor(() => expect(trigger('Zinc')).toHaveFocus())
 })
 
