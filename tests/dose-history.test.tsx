@@ -364,7 +364,11 @@ describe('the Dose history screen', () => {
 
   // Regression: the empty state losing Log a dose, or offering it on an Archived medication.
   test.each([
-    { name: 'a medication', medicine: ibuprofen, logs: true },
+    {
+      name: 'a medication without a schedule',
+      medicine: { ...ibuprofen, everHadSchedule: false, everHadDose: false },
+      logs: true,
+    },
     {
       name: 'an Archived medication',
       medicine: { ...ibuprofen, archivedAt: '2035-06-01T06:00:00.000Z' },
@@ -372,11 +376,11 @@ describe('the Dose history screen', () => {
     },
   ])('$name with no Taken doses shows the empty message', async ({ medicine, logs }) => {
     api({ medicines: [medicine], reply: () => empty })
-    renderPanel('doses')
+    const user = renderPanel('doses')
     expect(await screen.findByRole('heading', { name: 'No doses taken yet' })).toBeVisible()
     expect(
-      screen.getByText('Doses you log as taken show here, with how much you took.'),
-    ).toBeVisible()
+      screen.queryByText('Doses you log as taken show here, with how much you took.'),
+    ).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Summary' })).not.toBeInTheDocument()
     expect(
       screen.queryByText(
@@ -384,12 +388,18 @@ describe('the Dose history screen', () => {
       ),
     ).not.toBeInTheDocument()
     expect(Boolean(screen.queryByRole('button', { name: 'Log a dose' }))).toBe(logs)
+    expect(screen.queryByRole('button', { name: 'Previous month' })).not.toBeInTheDocument()
+    if (logs) {
+      await user.click(screen.getByRole('button', { name: 'Log a dose' }))
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Ibuprofen')
+      expect(screen.getByRole('button', { name: 'Save as taken' })).toBeVisible()
+    }
   })
 
   // Regression: a failed first read with no way to retry.
   test('a failed read offers Try again', async () => {
     let fail = true
-    api({
+    const reads = api({
       reply: () =>
         fail ? HttpResponse.json({ error: 'unavailable' }, { status: 503 }) : firstPage,
     })
@@ -398,5 +408,10 @@ describe('the Dose history screen', () => {
     fail = false
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     await summary()
+    expect(reads.slice(0, 2)).toEqual([null, null])
+    expect(screen.getByRole('link', { name: 'Ibuprofen, 400 mg' })).toHaveAttribute(
+      'href',
+      `/medications?medicine=${ibuprofen.id}`,
+    )
   })
 })
