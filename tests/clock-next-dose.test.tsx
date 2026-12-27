@@ -78,9 +78,9 @@ const card = () => screen.findByRole('group', { name: 'Schedule' })
 test('the next Clock dose moves on when its due time passes, with no reload', async () => {
   // 19:59:30 on Monday 9 November in Istanbul.
   renderDetail('2026-11-09T16:59:30.000Z', [schedule('2026-11-02')])
-  expect(within(await card()).getByText('Next at 20:00 · 2.5 ml')).toBeVisible()
+  expect(within(await card()).getByText('Next at 20:00, 2.5 ml')).toBeVisible()
   await advance(31_000)
-  expect(within(await card()).getByText('Next Tue 10 Nov at 08:00 · 5 ml')).toBeVisible()
+  expect(within(await card()).getByText('Next Tue 10 Nov at 08:00, 5 ml')).toBeVisible()
 })
 
 test('a schedule starting tomorrow shows its next dose once midnight passes', async () => {
@@ -88,5 +88,5 @@ test('a schedule starting tomorrow shows its next dose once midnight passes', as
   renderDetail('2026-11-09T20:59:30.000Z', [schedule('2026-11-10')])
   expect(within(await card()).queryByText(/^Next at/)).not.toBeInTheDocument()
   await advance(31_000)
-  expect(within(await card()).getByText('Next at 08:00 · 5 ml')).toBeVisible()
+  expect(within(await card()).getByText('Next at 08:00, 5 ml')).toBeVisible()
 })

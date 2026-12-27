@@ -95,7 +95,7 @@ test('one Notifications group holds This device, Quiet hours and Names in remind
   const rows = within(group).getAllByRole('listitem')
   expect(rows.map((item) => item.querySelector('[data-slot="item-title"]')?.textContent)).toEqual([
     'This device',
-    'Quiet hours · 23:00-08:00',
+    'Quiet hours (23:00-08:00)',
     'Names in reminders',
   ])
   expect(within(row()).getByText('Off')).toBeVisible()

@@ -49,7 +49,7 @@ test('review the lab index and frame links', { tag: '@visual' }, async ({ page }
     resolve(out!, 'index'),
   )
   expect(entry.horizontalOverflow).toBe(false)
-  const link = page.getByRole('link', { name: '109·L1 · Cold launch' })
+  const link = page.getByRole('link', { name: '109·L1: Cold launch' })
   await expect(link).toHaveAttribute('href', '/lab/109-l1')
   await link.focus()
   await page.keyboard.press('Enter')

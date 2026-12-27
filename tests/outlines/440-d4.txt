@@ -2,7 +2,7 @@
   - button "Back"
   - banner
     - paragraph
-      - text: Magnesium · 400 mg
+      - text: Magnesium, 400 mg
     - heading "Review your changes" [level=1]
   - term
     - text: Type across all records
@@ -13,11 +13,11 @@
   - term
     - text: Amounts you entered
   - definition
-    - text: 24 doses · 2 schedules
+    - text: 24 doses, 2 schedules
   - definition
     - button "Review entered amounts"
   - term
-    - text: Stock · Fresh count
+    - text: Stock: Fresh count
   - definition
     - text: 16 capsules
   - term

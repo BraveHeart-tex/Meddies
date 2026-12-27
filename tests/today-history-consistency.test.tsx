@@ -41,7 +41,7 @@ test('a save confirmed on Today shows on its cached History date without a reloa
   await app.user.click(await screen.findByRole('button', { name: 'I took it' }))
   // The Taken form loads after Today's first render (#660).
   await app.user.click(await findLoadedButton('Save as taken'))
-  expect(await screen.findByText(/Morning Tablet 09:00 · Taken at 09:05/)).toBeVisible()
+  expect(await screen.findByText(/Morning Tablet 09:00: Taken at 09:05/)).toBeVisible()
   // Held so the History view shows its cache, not a fresh read.
   server.use(http.get('/api/schedules/history', () => new Promise<Response>(() => {})))
   app.open('history')
@@ -53,7 +53,7 @@ test('a correction confirmed on History updates Today and its own date without a
   const { dose } = api({ records: [takenRecord(today)] })
   const app = session({ view: 'history', today: true, history: { [today]: [dose(today)] } })
   await correctToSkipped(app.user)
-  expect(await screen.findByText(/Morning Tablet 09:00 · Changed to Skipped/)).toBeVisible()
+  expect(await screen.findByText(/Morning Tablet 09:00: Changed to Skipped/)).toBeVisible()
   expect(await historyRow(today)).toHaveTextContent('Skipped')
   // Held so Today shows its cached snapshot, not a fresh read.
   server.use(http.get('/api/schedules', () => new Promise<Response>(() => {})))
@@ -76,11 +76,11 @@ test('a pending then unconfirmed save shows its badge on both Today and History 
   )
   await app.user.click(await screen.findByRole('button', { name: 'I took it' }))
   await app.user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  expect(await todayRow()).toHaveTextContent('Saving · Taken')
+  expect(await todayRow()).toHaveTextContent('Saving: Taken')
   app.open('history')
-  expect(await historyRow(today)).toHaveTextContent('Saving · Taken')
+  expect(await historyRow(today)).toHaveTextContent('Saving: Taken')
   app.open('today')
-  expect(await todayRow()).toHaveTextContent('Saving · Taken')
+  expect(await todayRow()).toHaveTextContent('Saving: Taken')
   app.open('history')
   await act(async () => held.release())
   await waitFor(async () =>
@@ -103,7 +103,7 @@ test('a lost History correction response checks that date and confirms without a
   })
   await correctToSkipped(app.user)
   expect(
-    await screen.findByText(/Morning Tablet 09:00 on Thu 5 Nov · Changed to Skipped/),
+    await screen.findByText(/Morning Tablet 09:00 on Thu 5 Nov: Changed to Skipped/),
   ).toBeVisible()
   expect(await historyRow(yesterday)).toHaveTextContent('Skipped')
   expect(await historyRow(yesterday)).not.toHaveTextContent('Might not have saved')
@@ -142,7 +142,7 @@ test('any later read of a past History date confirms its unconfirmed correction 
   fireEvent(window, new Event('offline'))
   fireEvent(window, new Event('online'))
   expect(
-    await screen.findByText('Morning Tablet 09:00 on Thu 5 Nov · already saved as skipped'),
+    await screen.findByText('Morning Tablet 09:00 on Thu 5 Nov: already saved as skipped'),
   ).toBeVisible()
   expect(state.reads.history.filter((date) => date === yesterday).length).toBeGreaterThan(1)
   app.open('history', yesterday)
@@ -170,7 +170,7 @@ test('a result with no drawer watching names Today for a dose due today', async 
   app.open('medications')
   await act(async () => held.release())
   expect(
-    await screen.findByText('Morning Tablet 09:00 · might not have saved. Open Today to try again'),
+    await screen.findByText('Morning Tablet 09:00: might not have saved. Open Today to try again'),
   ).toBeVisible()
 })
 
@@ -198,7 +198,7 @@ test.each([
     await correctToSkipped(app.user)
     app.open('medications')
     await act(async () => held.release())
-    expect(await screen.findByText(`Morning Tablet 09:00 · ${message}`)).toBeVisible()
+    expect(await screen.findByText(`Morning Tablet 09:00: ${message}`)).toBeVisible()
   },
 )
 
@@ -229,7 +229,7 @@ test('a definite rejection clears only that save and writes no cache', async () 
   expect(client.getQueryData(scheduleKeys.history(yesterday))).toEqual(history[yesterday])
   // Today's own save is still pending, untouched by the rejection.
   app.open('history', today)
-  expect(await historyRow(today)).toHaveTextContent('Saving · Taken')
+  expect(await historyRow(today)).toHaveTextContent('Saving: Taken')
   await act(async () => held.release())
   await waitFor(async () => expect(await historyRow(today)).toHaveTextContent('Taken 09:05'))
   expect(state.writes).toHaveLength(2)
@@ -274,7 +274,7 @@ test('a server-streamed History date confirms a matching unconfirmed correction'
     </QueryClientProvider>,
   )
   expect(
-    await screen.findByText('Morning Tablet 09:00 on Thu 5 Nov · already saved as skipped'),
+    await screen.findByText('Morning Tablet 09:00 on Thu 5 Nov: already saved as skipped'),
   ).toBeVisible()
   expect(await historyRow(yesterday)).not.toHaveTextContent('Might not have saved')
   expect(state.writes).toHaveLength(1)

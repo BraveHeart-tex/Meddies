@@ -68,7 +68,7 @@ test('Today and History offer Clear for recorded doses, naming what goes; Cancel
   await openClear(app.user)
   expect(screen.getByText('Its skip goes, and you can log it again afterwards.')).toBeVisible()
   await app.user.click(screen.getByRole('button', { name: 'Clear dose' }))
-  expect(await screen.findByText('Morning Tablet 09:00 · Cleared')).toBeVisible()
+  expect(await screen.findByText('Morning Tablet 09:00: Cleared')).toBeVisible()
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({ expectedOutcome: 'Skipped' })
   expect(client.getQueryData(scheduleKeys.history(today))).toEqual([
@@ -100,9 +100,9 @@ test('a rejected or missing clear receipt publishes nothing; an absent outcome n
   expect(await screen.findByText('That might not have saved.')).toBeVisible()
   act(() => window.dispatchEvent(new Event('focus')))
   await waitFor(() => expect(state.reads.today).toBeGreaterThan(1))
-  expect(screen.queryByText('Morning Tablet 09:00 · Cleared')).not.toBeInTheDocument()
+  expect(screen.queryByText('Morning Tablet 09:00: Cleared')).not.toBeInTheDocument()
   await app.user.click(screen.getByRole('button', { name: 'Try clearing again' }))
-  expect(await screen.findByText('Morning Tablet 09:00 · Cleared')).toBeVisible()
+  expect(await screen.findByText('Morning Tablet 09:00: Cleared')).toBeVisible()
   expect(writes[2]).toEqual(writes[1])
   expect(writes[2]).toMatchObject({ expectedOutcome: 'Taken', expectedRevision: 3 })
 })
@@ -148,7 +148,7 @@ test('clear stays pending and unconfirmed across navigation; session end drops a
   await act(async () => held.release())
   await waitFor(() => expect(attempts).toBe(2))
   expect(client.getQueryCache().getAll()).toHaveLength(0)
-  expect(screen.queryByText('Morning Tablet 09:00 · Cleared')).not.toBeInTheDocument()
+  expect(screen.queryByText('Morning Tablet 09:00: Cleared')).not.toBeInTheDocument()
 })
 
 test('a stale clear refreshes the current outcome and requires explicit review before another change', async () => {

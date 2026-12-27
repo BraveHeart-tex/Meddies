@@ -2,12 +2,12 @@
   - button "Back"
   - banner
     - paragraph
-      - text: Magnesium · 400 mg
+      - text: Magnesium, 400 mg
     - heading "How many capsules was this dose?" [level=1]
   - paragraph
     - text: Amount 1 of 26
   - paragraph
-    - text: Taken · Sun 8 Nov at 08:10
+    - text: Taken on Sun 8 Nov at 08:10
   - paragraph
     - text: Saved as
     - strong

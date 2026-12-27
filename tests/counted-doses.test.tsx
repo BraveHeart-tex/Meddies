@@ -111,7 +111,7 @@ function renderWith(ui: React.ReactNode) {
   return userEvent.setup()
 }
 
-// The frame's "Taken at 08:00 · 2 puffs" is the review form's Taken at and Amount rows (515·A1).
+// The frame's "Taken at 08:00, 2 puffs" is the review form's Taken at and Amount rows (515·A1).
 test('a scheduled Inhaler dose review shows 2 puffs at 08:00 and saves 1 puff (#265)', async () => {
   const { writes } = api(inhaler, [schedule])
   const user = renderWith(<TodayPanel initialNow={now} />)
@@ -171,6 +171,6 @@ test('an Unscheduled Drops dose at 0 shows "Use 1 drop or more." and blocks savi
   await user.paste('2')
   expect(amount).toHaveAccessibleDescription(/^drops/)
   await user.click(save)
-  expect(await screen.findByText('Eye drops · Taken at 10:00, 2 drops')).toBeVisible()
+  expect(await screen.findByText('Eye drops: Taken at 10:00, 2 drops')).toBeVisible()
   expect(writes[0]).toMatchObject({ medicineId: drops.id, quantity: 2 })
 })
