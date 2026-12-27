@@ -4,7 +4,7 @@ import type { UserEvent } from '@testing-library/user-event'
 // The Taken time choices of the dose drawers, behind their Taken at row.
 
 /** The Now choice, whatever its minute. */
-export const nowTime = /^Now · /
+export const nowTime = /^Now \(/
 /** The choice that opens the day and time fields. */
 export const earlierTime = 'Earlier'
 

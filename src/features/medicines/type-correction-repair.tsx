@@ -70,7 +70,7 @@ export function TypeCorrectionRepair({
       <header className="flex flex-col gap-3">
         <p className="text-body-sm font-bold text-muted-foreground">
           {medicine.label}
-          {medicine.strength ? ` · ${medicine.strength}` : ''}
+          {medicine.strength ? `, ${medicine.strength}` : ''}
         </p>
         <h1 ref={heading} tabIndex={-1} className="text-title font-extrabold outline-none">
           {title}
@@ -84,8 +84,8 @@ export function TypeCorrectionRepair({
             </p>
             <p className="text-body-lg font-extrabold">
               {schedule
-                ? `${conflict.version.replacedAt ? 'Earlier' : 'Current'} schedule · ${conflict.time}`
-                : `Taken · ${formatShortDay(conflict.time, today)} at ${formatTime(conflict.time)}`}
+                ? `${conflict.version.replacedAt ? 'Earlier' : 'Current'} schedule at ${conflict.time}`
+                : `Taken on ${formatShortDay(conflict.time, today)} at ${formatTime(conflict.time)}`}
             </p>
             {schedule && (
               <p className="text-body-sm text-muted-foreground">

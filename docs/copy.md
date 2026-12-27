@@ -15,6 +15,13 @@ A calm friend who keeps your pill box tidy: warm and brief, never clinical, neve
 - Never imply a dose was taken unless it was recorded.
 - No guilt or pressure, no exclamation marks, no emoji.
 - Give no medical advice.
+- Avoid middle dots in visible and accessible copy. Preserve user-entered names and design citations.
+- Put counts, quick times and settings ranges in parentheses: `Logged (2)`, `Now (08:55)`,
+  `Quiet hours (23:00-08:00)`.
+- Use commas between facts (`250 mg/5 ml, 5 ml`) and before the next dose in a routine
+  (`Every day at 08:00, next at 08:00`). Keep `Next` capitalized on its own line.
+- Link a status or date to its time with `at` (`Due now at 09:00`). Use a colon after a
+  save label (`Saving: Taken`) or a scheduled time introducing a medication (`09:00: Iron`).
 
 ## Speaker
 
@@ -56,7 +63,7 @@ constants.
 ## Numbers
 
 Put a space between a number and its unit (`200 mg`, `1000 IU`), and give quantities their unit
-(`1 tablet`, `8 left`). Separate facts on one line with a middle dot: `200 mg · tablet`.
+(`1 tablet`, `8 left`).
 
 ## Dates and times
 
@@ -75,18 +82,19 @@ Never show or announce an ISO date. A dose due today shows no date.
 ## Dose save receipts
 
 Show a factual receipt only after the server confirms the save. A scheduled dose keeps its
-scheduled time in the heading and names its actual Taken time and quantity separately:
+scheduled time in the heading and names its actual Taken time and quantity separately.
+End `{head}` with a colon, as in `Melatonin 22:30: Taken at 22:35, 1 tablet`:
 
 - Ordinary save: `{head} Taken at {time}{day}, {amount}` or `{head} Skipped`.
 - Changed outcome: `{head} Changed to Taken at {time}{day}, {amount}` or
   `{head} Changed to Skipped`.
 - Changed Taken time: `{head} Taken at {time}{day}, {amount}`. A quantity-only edit keeps
   `now {amount}`; reconciliation keeps `already saved as …`.
-- Unscheduled save or changed time: `{label} · Taken at {time}{day}, {amount}`. A
-  quantity-only edit keeps `{label} {time}{day} · now {amount}`; dose removal keeps its
+- Unscheduled save or changed time: `{label}: Taken at {time}{day}, {amount}`. A
+  quantity-only edit keeps `{label} {time}{day}: now {amount}`; dose removal keeps its
   existing receipt.
-- Doses saved together: `{count} doses {scheduled time} · Taken at {time}{day}` or
-  `{count} doses {scheduled time} Skipped`, with no amounts. Count only the doses confirmed
+- Doses saved together: `{count} doses {scheduled time}: Taken at {time}{day}` or
+  `{count} doses {scheduled time}: Skipped`, with no amounts. Count only the doses confirmed
   by that Save; the Alert names the rest. With one confirmed dose, use its ordinary
   single-dose receipt. Name the scheduled day when it differs from today.
 - Clear dose: `{head} Cleared`.

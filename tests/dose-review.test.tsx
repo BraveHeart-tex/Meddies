@@ -89,7 +89,7 @@ test('a Taken review offers the logging quick picks; one tap picks and closes th
   const { user, review, takenAt } = await openReview()
   await user.click(takenAt())
   expect(quickPicks(review)).toEqual([
-    'Now · 10:00',
+    'Now (10:00)',
     '10 min ago',
     '30 min ago',
     '1 hour ago',

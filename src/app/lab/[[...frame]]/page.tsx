@@ -29,7 +29,7 @@ export default async function DesignLab({ params }: { params: Promise<{ frame?: 
           {designFrames.map(({ slug, title, citation }) => (
             <li key={slug}>
               <Link href={`/lab/${slug}`} className={buttonVariants({ variant: 'outline' })}>
-                {citation} · {title}
+                {citation}: {title}
               </Link>
             </li>
           ))}

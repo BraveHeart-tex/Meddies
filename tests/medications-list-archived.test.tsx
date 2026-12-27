@@ -93,7 +93,7 @@ describe('Archived medications', () => {
       screen.queryByText('Kept out of your daily list. Their doses stay in History.'),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Archived 2/ })).toHaveTextContent(
-      '400 mg · tablet · Archived',
+      '400 mg, tablet, Archived',
     )
     expect(screen.queryByText('Medicine 1')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Add a medication' })).not.toBeInTheDocument()

@@ -215,13 +215,13 @@ describe('showing an Interval schedule', () => {
   test('212·M1 the row names the hours and a next dose today', async () => {
     api([intervalSchedule(7, '2026-11-03', '22:00')])
     renderMode('list')
-    expect(await screen.findByText('Every 7 hours · Next at 11:00')).toBeVisible()
+    expect(await screen.findByText('Every 7 hours, next at 11:00')).toBeVisible()
   })
 
   test('212·M1 the row names the day when the next dose is not today', async () => {
     api([intervalSchedule(24, '2026-11-10', '09:00')])
     renderMode('list')
-    expect(await screen.findByText('Every 24 hours · Next Tue 10 Nov at 09:00')).toBeVisible()
+    expect(await screen.findByText('Every 24 hours, next Tue 10 Nov at 09:00')).toBeVisible()
   })
 
   test('212·D1 the detail card lists doses without a drift note when hours divide 24', async () => {

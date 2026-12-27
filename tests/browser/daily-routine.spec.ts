@@ -83,9 +83,9 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await page.goto('/')
     await expect(groupHeadings).toHaveText([
       'Up next',
-      'To log · 3',
-      'Later today · 1',
-      'Logged · 1',
+      'To log (3)',
+      'Later today (1)',
+      'Logged (1)',
     ])
     await expect(page.getByRole('button', { name: `I took it, ${omega} at 14:00` })).toBeVisible()
   })
@@ -102,7 +102,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await app.worker.hold(takenWrite)
     await dialog.getByRole('button', { name: 'Save as taken' }).click()
     await expect.poll(() => app.worker.held(takenWrite)).toBe(1)
-    await expect(doseStatus(omegaRow)).toHaveAccessibleDescription('Saving · Taken')
+    await expect(doseStatus(omegaRow)).toHaveAccessibleDescription('Saving: Taken')
     await expect(dialog.getByRole('button', { name: 'Close dose details' })).toBeDisabled()
     await expect(dialog.getByRole('button', { name: 'Saving...' })).toBeDisabled()
     await page.keyboard.press('Escape')
@@ -111,15 +111,15 @@ test('the daily routine runs from Today through History to sign out', async ({ p
 
   await test.step('the confirmed dose moves to Logged and Up next moves on', async () => {
     await app.worker.release(takenWrite)
-    await expect(toastMessage(page, `${omega} 14:00 · Taken at 14:00, 2 tablets`)).toBeVisible()
+    await expect(toastMessage(page, `${omega} 14:00: Taken at 14:00, 2 tablets`)).toBeVisible()
     // Focus after an Up next save is asserted in the W4 test below.
     await expect(dialog).toHaveCount(0)
     await expect(doseStatus(omegaRow)).toHaveAccessibleDescription(/Taken/)
     await expect(groupHeadings).toHaveText([
       'Up next',
-      'To log · 2',
-      'Later today · 1',
-      'Logged · 2',
+      'To log (2)',
+      'Later today (1)',
+      'Logged (2)',
     ])
     await expect(page.getByRole('button', { name: `I took it, ${omega} at 14:00` })).toHaveCount(0)
     await expect(page.getByRole('button', { name: `I took it, ${evening} at 20:00` })).toBeVisible()
@@ -142,7 +142,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
       'true',
     )
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
-    await expect(toastMessage(page, `${iron} 08:00 · Skipped`)).toBeVisible()
+    await expect(toastMessage(page, `${iron} 08:00: Skipped`)).toBeVisible()
     await expectFocusReturned(ironRow)
     await expect(doseStatus(ironRow)).toHaveAccessibleDescription(/Skipped/)
   })
@@ -160,7 +160,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await pickTime(page, 'Taken time in Istanbul', '09:10')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await expect(
-      toastMessage(page, new RegExp(`^${magnesium} 09:00 · Taken at .*09:10, 1\\u00a0tablet$`)),
+      toastMessage(page, new RegExp(`^${magnesium} 09:00: Taken at .*09:10, 1\\u00a0tablet$`)),
     ).toBeVisible()
     await expectFocusReturned(magnesiumRow)
   })
@@ -174,11 +174,11 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await expect(
       toastMessage(
         page,
-        new RegExp(`^${evening} 20:00 on Thu 14 Jun · Taken at 14:00 on Fri 15 Jun`),
+        new RegExp(`^${evening} 20:00 on Thu 14 Jun: Taken at 14:00 on Fri 15 Jun`),
       ),
     ).toBeVisible()
     await expect(lateEveningRow).toHaveCount(0)
-    await expect(groupHeadings).toHaveText(['Up next', 'Later today · 1', 'Logged · 3'])
+    await expect(groupHeadings).toHaveText(['Up next', 'Later today (1)', 'Logged (3)'])
   })
 
   const pastOmega = historyRow(page, yesterday, instantOn(yesterday, '14:00'))
@@ -225,7 +225,7 @@ test('the daily routine runs from Today through History to sign out', async ({ p
     await switchToSkipped(dialog)
     await dialog.getByRole('button', { name: 'Save as skipped' }).click()
     await expect(
-      toastMessage(page, new RegExp(`^${omega} 14:00 on Thu 14 Jun · Changed to Skipped`)),
+      toastMessage(page, new RegExp(`^${omega} 14:00 on Thu 14 Jun: Changed to Skipped`)),
     ).toBeVisible()
     await expectFocusReturned(pastOmega)
     await expect(doseTrigger(pastOmega, omega)).toHaveAccessibleDescription(/^Skipped\b/)

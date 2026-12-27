@@ -138,14 +138,14 @@ test('quick Taken times cross the hour and midnight, only on allowed days', () =
     quickTakenTimes(now, dueAt).map(({ label, local }) => [label, local])
   // Due 09:40 Istanbul the same day, five past the hour.
   assert.deepEqual(times('2035-06-15T10:05', '2035-06-15T06:40:00.000Z'), [
-    ['Now · 10:05', '2035-06-15T10:05'],
+    ['Now (10:05)', '2035-06-15T10:05'],
     ['10 min ago', '2035-06-15T09:55'],
     ['30 min ago', '2035-06-15T09:35'],
     ['1 hour ago', '2035-06-15T09:05'],
   ])
   // Due 23:30 yesterday, just after midnight.
   assert.deepEqual(times('2035-06-15T00:20', '2035-06-14T20:30:00.000Z'), [
-    ['Now · 00:20', '2035-06-15T00:20'],
+    ['Now (00:20)', '2035-06-15T00:20'],
     ['10 min ago', '2035-06-15T00:10'],
     ['30 min ago', '2035-06-14T23:50'],
     ['1 hour ago', '2035-06-14T23:20'],
@@ -153,7 +153,7 @@ test('quick Taken times cross the hour and midnight, only on allowed days', () =
   // Due tomorrow: yesterday is two days before the dose.
   assert.deepEqual(
     times('2035-06-15T00:20', '2035-06-16T05:00:00.000Z').map(([label]) => label),
-    ['Now · 00:20', '10 min ago'],
+    ['Now (00:20)', '10 min ago'],
   )
   // Due two days ago: 23:50 yesterday is allowed, but Now isn't.
   assert.deepEqual(times('2035-06-15T00:20', '2035-06-13T05:00:00.000Z'), [])

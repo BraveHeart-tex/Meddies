@@ -39,14 +39,14 @@ describe('next actions', () => {
       within(list)
         .getAllByRole('heading', { level: 3 })
         .map((item) => item.textContent),
-    ).toEqual(['To log · 2', 'Later today · 1'])
+    ).toEqual(['To log (2)', 'Later today (1)'])
     expect(
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.textContent?.slice(0, 5)),
     ).toEqual(['08:00', '09:00', '10:00'])
     expect(screen.queryByRole('heading', { name: /^Logged/ })).not.toBeInTheDocument()
-    expect(screen.getByText('Due now ·', { exact: false })).toHaveTextContent(/^Due now · 09:00$/)
+    expect(screen.getByText('Due now at', { exact: false })).toHaveTextContent(/^Due now at 09:00$/)
   })
 
   describe('done-for-today line', () => {
@@ -85,7 +85,7 @@ describe('next actions', () => {
         skipped(schedule, '2026-11-13T21:30:00.000Z'),
         skipped(schedule, '2026-11-14T17:00:00.000Z'),
       ])
-      expect(await screen.findByRole('heading', { name: 'Logged · 2' })).toBeVisible()
+      expect(await screen.findByRole('heading', { name: 'Logged (2)' })).toBeVisible()
       expect(hero()).not.toBeInTheDocument()
       expect(screen.getByText('All logged for today')).toBeVisible()
       expect(screen.getByText('Next is Morning Tablet on Sun 15 Nov at 00:30.')).toBeVisible()
@@ -114,7 +114,7 @@ describe('next actions', () => {
 
     test("373·B4: with only yesterday's old To log doses, the line names only the next dose", async () => {
       seed('2026-11-14T07:30:00.000Z', fridays)
-      expect(await screen.findByRole('heading', { name: 'To log · 1' })).toBeVisible()
+      expect(await screen.findByRole('heading', { name: 'To log (1)' })).toBeVisible()
       expect(hero()).not.toBeInTheDocument()
       expect(screen.queryByText('All logged for today')).not.toBeInTheDocument()
       expect(screen.getByText('Next is Morning Tablet on Fri 20 Nov at 22:00.')).toBeVisible()
@@ -123,14 +123,14 @@ describe('next actions', () => {
 
     test("373·B3, B4: with only yesterday's To log doses and no next dose, neither shows", async () => {
       seed('2026-11-14T07:30:00.000Z', { ...fridays, endDate: '2026-11-14' })
-      expect(await screen.findByRole('heading', { name: 'To log · 1' })).toBeVisible()
+      expect(await screen.findByRole('heading', { name: 'To log (1)' })).toBeVisible()
       expect(hero()).not.toBeInTheDocument()
       expect(line()).toBeUndefined()
     })
 
     test('never shows while a dose due today is unresolved past the Up next window', async () => {
       seed('2026-11-14T08:00:00.000Z', scheduleFor('09:00'))
-      expect(await screen.findByRole('heading', { name: 'To log · 1' })).toBeVisible()
+      expect(await screen.findByRole('heading', { name: 'To log (1)' })).toBeVisible()
       expect(hero()).not.toBeInTheDocument()
       expect(line()).toBeUndefined()
     })
@@ -196,15 +196,15 @@ describe('next actions', () => {
         )
         server.events.removeAllListeners('request:start')
         expect(writes).toEqual([])
-        expect(screen.getByRole('heading', { name: 'To log · 1' })).toBeVisible()
+        expect(screen.getByRole('heading', { name: 'To log (1)' })).toBeVisible()
       },
     )
   })
 
   // Catches the hero pulling its dose out of the list, or a count leaving it out.
   test.each([
-    ['a Due now', '2026-11-14T06:35:00.000Z', /^Due now · 09:30$/],
-    ['a Scheduled', '2026-11-14T08:00:00.000Z', /^Scheduled · 20:00$/],
+    ['a Due now', '2026-11-14T06:35:00.000Z', /^Due now at 09:30$/],
+    ['a Scheduled', '2026-11-14T08:00:00.000Z', /^Scheduled at 20:00$/],
   ])('%s featured dose stays in its group and its count', async (_, now, eyebrow) => {
     schedulesApi(now, [
       {
@@ -219,14 +219,14 @@ describe('next actions', () => {
     renderToday(now)
     const list = await doses()
     const hero = screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot=card]')
-    expect(within(hero as HTMLElement).getByText(/^(Due now|Scheduled) ·/)).toHaveTextContent(
+    expect(within(hero as HTMLElement).getByText(/^(Due now|Scheduled) at/)).toHaveTextContent(
       eyebrow,
     )
     expect(
       within(list)
         .getAllByRole('heading', { level: 3 })
         .map((item) => item.textContent),
-    ).toEqual(['To log · 2', 'Later today · 1'])
+    ).toEqual(['To log (2)', 'Later today (1)'])
     expect(
       within(list)
         .getAllByRole('listitem')
@@ -246,8 +246,8 @@ describe('next actions', () => {
       renderToday(now)
       const list = await doses()
       const hero = screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot=card]')
-      expect(within(hero as HTMLElement).getByText(/^Not logged ·/)).toHaveTextContent(
-        /^Not logged · 23:30 on Fri 13 Nov$/,
+      expect(within(hero as HTMLElement).getByText(/^Not logged at/)).toHaveTextContent(
+        /^Not logged at 23:30 on Fri 13 Nov$/,
       )
       expect(
         screen.getByRole('button', { name: 'I took it, Morning Tablet at 23:30' }),
@@ -259,7 +259,7 @@ describe('next actions', () => {
         within(list)
           .getAllByRole('heading', { level: 3 })
           .map((item) => item.textContent),
-      ).toEqual(['To log · 1', 'Later today · 1'])
+      ).toEqual(['To log (1)', 'Later today (1)'])
       expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
         // The short day sits under the badge, not in the dosage line (238·A1).
         /^23:30.*Morning Tablet1 tabletNot loggedFri 13 NovRecord dose/,
@@ -275,7 +275,7 @@ describe('next actions', () => {
         screen.getByRole('button', { name: 'I skipped it, Morning Tablet at 23:30' }),
       )
       await user.click(await screen.findByRole('button', { name: 'Save as skipped' }))
-      expect(await screen.findByText('Morning Tablet 23:30 on Fri 13 Nov · Skipped')).toBeVisible()
+      expect(await screen.findByText('Morning Tablet 23:30 on Fri 13 Nov: Skipped')).toBeVisible()
       await waitFor(() =>
         expect(screen.queryByRole('heading', { name: /^To log/ })).not.toBeInTheDocument(),
       )
@@ -284,7 +284,7 @@ describe('next actions', () => {
         within(await doses())
           .getAllByRole('heading', { level: 3 })
           .map((item) => item.textContent),
-      ).toEqual(['Later today · 1'])
+      ).toEqual(['Later today (1)'])
     })
   })
 

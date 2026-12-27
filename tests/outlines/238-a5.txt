@@ -10,7 +10,7 @@
       - paragraph
         - text: Asks permission first.
     - listitem
-      - text: Quiet hours · 23:00-08:00
+      - text: Quiet hours (23:00-08:00)
       - text: Off
       - switch "Quiet hours on all your devices"
       - paragraph

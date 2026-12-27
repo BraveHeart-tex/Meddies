@@ -222,10 +222,10 @@ describe('the Dose history screen', () => {
       `/medications?medicine=${ibuprofen.id}`,
     )
     expect(screen.getByRole('region', { name: 'Summary' })).toHaveTextContent(
-      'Last doseThu 14 Jun · 20:151 tablet',
+      'Last doseThu 14 Jun at 20:151 tablet',
     )
     expect(windowTotal('Today')).toHaveTextContent('None taken')
-    expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg) · 3 tablets (200 mg)')
+    expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg), 3 tablets (200 mg)')
 
     const days = within(screen.getByRole('region', { name: 'Doses by day' }))
       .getAllByRole('heading', { level: 3 })
@@ -240,9 +240,9 @@ describe('the Dose history screen', () => {
     ).toEqual(['20:151 tablet', '14:10½ tablet', '08:051 tablet'])
     // Wednesday saved two strengths: its total splits, newest first, and each dose names its own.
     const wednesdayCard = dayCard('Wednesday, 13 June')
-    expect(wednesdayCard).toHaveTextContent('1 tablet (400 mg) · 1 tablet (200 mg)')
+    expect(wednesdayCard).toHaveTextContent('1 tablet (400 mg), 1 tablet (200 mg)')
     expect(within(wednesdayCard).getByRole('link', { name: /^08:05/ })).toHaveTextContent(
-      '1 tablet · 400 mg',
+      '1 tablet, 400 mg',
     )
     expect(screen.queryByRole('status', { name: 'Loading dose history' })).not.toBeInTheDocument()
   })
@@ -298,22 +298,20 @@ describe('the Dose history screen', () => {
 
     const todayCard = await screen.findByRole('region', { name: 'Friday, 15 June' })
     expect(within(todayCard).getByRole('link')).toHaveTextContent('08:101 tablet')
-    expect(within(todayCard).getByText('Saving · Taken')).toBeVisible()
-    expect(within(await summary()).getAllByText('Saving · Taken')).toHaveLength(1)
+    expect(within(todayCard).getByText('Saving: Taken')).toBeVisible()
+    expect(within(await summary()).getAllByText('Saving: Taken')).toHaveLength(1)
     expect(screen.getByRole('region', { name: 'Summary' })).toHaveTextContent('Last dose08:10')
     expect(windowTotal('Today')).toHaveTextContent('1 tablet')
-    expect(windowTotal('Last 7 days')).toHaveTextContent('4½ tablets (400 mg) · 3 tablets (200 mg)')
-    expect(windowTotal('Last 30 days')).toHaveTextContent(
-      '4½ tablets (400 mg) · 3 tablets (200 mg)',
-    )
+    expect(windowTotal('Last 7 days')).toHaveTextContent('4½ tablets (400 mg), 3 tablets (200 mg)')
+    expect(windowTotal('Last 30 days')).toHaveTextContent('4½ tablets (400 mg), 3 tablets (200 mg)')
 
     // Confirmation rereads Dose history: the dose stays, unmarked, counted once.
     act(() => release())
-    await waitFor(() => expect(screen.queryByText('Saving · Taken')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('Saving: Taken')).not.toBeInTheDocument())
     expect(reads).toEqual([null, null])
     expect(screen.getByRole('region', { name: 'Friday, 15 June' })).toHaveTextContent('1 tablet')
     expect(windowTotal('Today')).toHaveTextContent('1 tablet')
-    expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg) · 3 tablets (200 mg)')
+    expect(windowTotal('Last 7 days')).toHaveTextContent('3½ tablets (400 mg), 3 tablets (200 mg)')
   })
 
   // Regression: Show earlier days repeating a day, or a late dose losing its History date.
@@ -332,7 +330,7 @@ describe('the Dose history screen', () => {
     const user = renderPanel('doses')
     await summary()
     const late = within(dayCard('Wednesday, 13 June')).getByRole('link', { name: /^00:30/ })
-    expect(late).toHaveTextContent('00:301 tablet · 200 mg20:00 dose on Tue 12 Jun')
+    expect(late).toHaveTextContent('00:301 tablet, 200 mg20:00 dose on Tue 12 Jun')
     expect(late).toHaveAttribute('href', '/history?date=2035-06-12')
 
     await user.click(screen.getByRole('button', { name: 'Show earlier days' }))

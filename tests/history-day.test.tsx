@@ -129,7 +129,7 @@ test('a populated day lists doses in time order; every row opens the dose drawer
   ).toBeVisible()
   // Cross-midnight intake shows its actual day and the amount that differs.
   expect(taken).toHaveTextContent('Taken 00:10')
-  expect(doseFacts(taken)).toEqual(['3 mg · 1½ tablets (changed)'])
+  expect(doseFacts(taken)).toEqual(['3 mg, 1½ tablets (changed)'])
   expect(within(taken).getByText('Fri 6 Nov')).toBeVisible()
   expect(taken).not.toHaveTextContent('Taken on')
 })

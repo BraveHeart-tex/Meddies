@@ -41,8 +41,8 @@ const recordFromHistory = async (
 }
 
 test.each([
-  ['Taken', /^Morning Tablet 09:00 on Thu 5 Nov · Taken at \d\d:\d\d on Fri 6 Nov, 1 tablet$/],
-  ['Skipped', /^Morning Tablet 09:00 on Thu 5 Nov · Skipped$/],
+  ['Taken', /^Morning Tablet 09:00 on Thu 5 Nov: Taken at \d\d:\d\d on Fri 6 Nov, 1 tablet$/],
+  ['Skipped', /^Morning Tablet 09:00 on Thu 5 Nov: Skipped$/],
 ] as const)(
   'saving %s from a past History row updates that date and names its day (#278)',
   async (outcome, toast) => {

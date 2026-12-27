@@ -31,7 +31,7 @@ export function NotOnScheduleChip({
         <ItemTitle className="text-body-sm font-bold text-muted-foreground">
           {dose ? (
             <span>
-              Not on a schedule ·{' '}
+              Not on a schedule,{' '}
               <time dateTime={dose.takenAt} className="font-extrabold text-foreground">
                 {date === today ? 'today' : formatShortDay(date, today)}
               </time>
@@ -43,7 +43,7 @@ export function NotOnScheduleChip({
       </ItemContent>
       <ItemActions>
         {saving ? (
-          <Badge variant="pending">Saving · Taken</Badge>
+          <Badge variant="pending">Saving: Taken</Badge>
         ) : unconfirmed ? (
           <Badge variant="unconfirmed">
             <TriangleAlert aria-hidden="true" />

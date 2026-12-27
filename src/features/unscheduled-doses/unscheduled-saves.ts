@@ -343,7 +343,7 @@ class UnscheduledSaves {
         : date === today
           ? 'Open Today'
           : `Open History for ${formatShortDay(date, today)}`
-    const head = `${label(save, attempt)} ·`
+    const head = `${label(save, attempt)}:`
     toast.add({
       title: isUnconfirmed(save)
         ? `${head} might not have saved. ${open} to try again`

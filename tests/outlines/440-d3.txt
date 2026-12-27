@@ -2,7 +2,7 @@
   - button "Back"
   - banner
     - paragraph
-      - text: Magnesium · 400 mg
+      - text: Magnesium, 400 mg
     - heading "How many capsules do you have?" [level=1]
   - paragraph
     - text: Count what you have now. The saved count of 18 tablets can’t be used as a capsule count.

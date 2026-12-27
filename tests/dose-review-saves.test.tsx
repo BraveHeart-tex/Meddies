@@ -100,7 +100,7 @@ test('while saving, the pending badge takes the status slot and the review is lo
   })
   const { user, dialog, review, amount, primary } = await changeAmount()
   await user.click(review.getByRole('button', { name: 'Save changes' }))
-  expect(await review.findByText('Saving · Taken')).toBeVisible()
+  expect(await review.findByText('Saving: Taken')).toBeVisible()
   expect(review.queryByText(/^Taken\b/, { selector: '[data-slot="badge"]' })).toBeNull()
   expect(primary()).toHaveTextContent('Saving...')
   expect(primary()).toBeDisabled()
