@@ -97,15 +97,17 @@ export function formatTodayRelativeDay(value: string, today: string): string {
   return istanbulDay(value) === istanbulDay(today) ? `Today, ${short}` : short
 }
 
-const time = new Intl.DateTimeFormat('en-GB', {
-  timeZone: SCHEDULE_TIMEZONE,
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
+// Sign-in loads this module too. Keep Intl setup off its Cold launch.
+let time: Intl.DateTimeFormat | undefined
 
 /** '14:05': the 24-hour Istanbul time of an instant. Midnight reads '00:00'. */
 export function formatTime(instant: string | number): string {
+  time ??= new Intl.DateTimeFormat('en-GB', {
+    timeZone: SCHEDULE_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
   return time.format(new Date(instant))
 }
 
