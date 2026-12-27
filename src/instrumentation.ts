@@ -5,7 +5,12 @@ import { isWarmupRequest, sentryOptions } from '@/lib/sentry-config'
 export function register() {
   const options = sentryOptions(process.env.NEXT_PUBLIC_SENTRY_DSN)
   if (!options) return
-  const client = Sentry.init(options)
+  const client = Sentry.init({
+    ...options,
+    // Next.js emits request spans directly. No external server library here needs
+    // Sentry's runtime module transforms, which start a loader thread during register.
+    enableRuntimeChannelInjection: false,
+  })
   client?.on('httpServerRequest', (_req, _res, request) => {
     if (isWarmupRequest(request)) Sentry.getIsolationScope().setTag('traffic', 'warmup')
   })
