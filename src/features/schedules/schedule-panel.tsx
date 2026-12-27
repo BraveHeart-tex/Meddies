@@ -1,20 +1,40 @@
 'use client'
 
+import dynamic from 'next/dynamic'
+import {
+  MedicationDetailSkeleton,
+  MedicationSetupSkeleton,
+} from '@/features/medicines/medications-skeleton'
 import type { ReactNode, Ref } from 'react'
 import type { Medicine } from '@/features/medicines/contract'
 import { useMedicines } from '@/features/medicines/queries'
 import { SchedulingClockProvider } from './scheduling-clock'
 import { useScheduleSnapshot } from './queries'
-import { ScheduleSetupForm } from './schedule-setup-form'
 import { istanbulDate } from './contract'
-import { MedicineRecordScreen } from '@/features/medicines/medicine-record-screen'
 import type { MedicineRecord } from '@/features/medicines/contract'
 import { MedicationDetail } from './medication-detail'
 import { MedicationsList } from './medications-list'
 import { ArchivedMedications } from '@/features/medicines/archived-medications'
-import { ScheduleResumeScreen } from './schedule-resume-screen'
 import type { MedicationRecord } from '@/features/medicines/routes'
-import { DoseHistoryScreen } from '@/features/dose-history/dose-history-screen'
+
+// Keep the calendar and editing forms off the list navigation path.
+const ScheduleSetupForm = dynamic(
+  () => import('./schedule-setup-form').then((mod) => mod.ScheduleSetupForm),
+  { loading: MedicationSetupSkeleton },
+)
+const ScheduleResumeScreen = dynamic(
+  () => import('./schedule-resume-screen').then((mod) => mod.ScheduleResumeScreen),
+  { loading: MedicationSetupSkeleton },
+)
+const MedicineRecordScreen = dynamic(
+  () =>
+    import('@/features/medicines/medicine-record-screen').then((mod) => mod.MedicineRecordScreen),
+  { loading: MedicationDetailSkeleton },
+)
+const DoseHistoryScreen = dynamic(
+  () => import('@/features/dose-history/dose-history-screen').then((mod) => mod.DoseHistoryScreen),
+  { loading: MedicationDetailSkeleton },
+)
 
 export function SchedulePanel({
   mode = 'setup',
