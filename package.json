@@ -32,6 +32,7 @@
     "dev": "next dev",
     "dev:stack": "node scripts/dev-stack.mjs",
     "build": "next build",
+    "profile:instrumentation": "node scripts/profile-instrumentation.mjs",
     "verify:local": "node scripts/verify.mjs",
     "start": "next start",
     "typecheck": "node scripts/typecheck.mjs",
