@@ -3,12 +3,12 @@
     - link "Medications"
   - heading "Amoxicillin" [level=1]
   - paragraph
-    - text: 250 mg/5 ml · liquid
+    - text: 250 mg/5 ml, liquid
   - group "Schedule"
     - text: Schedule
     - text: Every day
     - paragraph
-      - text: Next at 20:00 · 2.5 ml
+      - text: Next at 20:00, 2.5 ml
     - list
       - listitem
         - text: 08:00

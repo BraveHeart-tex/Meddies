@@ -28,7 +28,7 @@ test('icon-only quantity controls retain accessible names', () => {
 })
 
 test.each([
-  [false, 'Saving · Taken'],
+  [false, 'Saving: Taken'],
   [true, 'Might not have saved'],
 ] as const)('save feedback retains text and an icon (unconfirmed: %s)', (unconfirmed, label) => {
   render(<DoseStatusBadge status="Taken" pending={{ id: 'save', outcome: 'Taken', unconfirmed }} />)

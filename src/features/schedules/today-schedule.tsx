@@ -201,7 +201,7 @@ export function TodaySchedule({
                               className="px-1 pt-2.5 first:pt-0"
                             >
                               <h3 className="text-heading font-extrabold">
-                                {group.label} · {group.rows.length}
+                                {group.label} ({group.rows.length})
                               </h3>
                             </li>,
                             ...group.rows.map((row) =>

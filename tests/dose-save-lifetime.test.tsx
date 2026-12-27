@@ -142,11 +142,11 @@ test('leaving Today keeps a pending save going and its confirmation reaches the 
   const app = session()
   await recordTaken(app.user)
   await app.user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  expect(await row()).toHaveTextContent('Saving · Taken')
+  expect(await row()).toHaveTextContent('Saving: Taken')
   app.leave()
   expect(screen.getByText('Medications')).toBeVisible()
   await act(async () => held.release())
-  expect(await screen.findByText(/Morning Tablet 09:00 · Taken at 09:05/)).toBeVisible()
+  expect(await screen.findByText(/Morning Tablet 09:00: Taken at 09:05/)).toBeVisible()
   expect(state.puts).toHaveLength(1)
   app.back()
   expect(await row()).toHaveTextContent('Taken')
@@ -170,7 +170,7 @@ test('a closed unconfirmed save keeps its badge across navigation and retries th
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(await row()).toHaveTextContent('Might not have saved')
   // The badge is the card's only message (238·A1).
-  expect(await row()).not.toHaveTextContent(/might not have saved ·|open to try again|Taken at/)
+  expect(await row()).not.toHaveTextContent(/might not have saved,|open to try again|Taken at/)
   expect((await row()).firstElementChild).toHaveAttribute('data-variant', 'attention')
   app.leave()
   await vi.advanceTimersByTimeAsync(2 * 60_000)
@@ -179,7 +179,7 @@ test('a closed unconfirmed save keeps its badge across navigation and retries th
   await app.user.click(screen.getByRole('button', { name: /^Record dose for Morning Tablet/ }))
   expect(await screen.findByLabelText(/^Amount/)).toHaveValue('2')
   await app.user.click(screen.getByRole('button', { name: 'Try saving as taken again' }))
-  expect(await screen.findByText(/Morning Tablet 09:00 · Taken at 09:05/)).toBeVisible()
+  expect(await screen.findByText(/Morning Tablet 09:00: Taken at 09:05/)).toBeVisible()
   expect(state.puts).toHaveLength(2)
   expect(state.puts[1]).toEqual(state.puts[0])
 })
@@ -202,7 +202,7 @@ test('focus and reconnect recheck an unconfirmed save; a found record confirms o
   fireEvent(window, new Event('offline'))
   fireEvent(window, new Event('online'))
   expect(
-    await screen.findByText(/Morning Tablet 09:00 · already saved as taken at 09:05/),
+    await screen.findByText(/Morning Tablet 09:00: already saved as taken at 09:05/),
   ).toBeVisible()
   await waitFor(() => expect(state.reads).toBe(reads + 2))
   // Nothing is left to recheck, so returning to the page away from Today reads nothing more.

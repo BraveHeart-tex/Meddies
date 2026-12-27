@@ -212,13 +212,13 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
 
   await page.goto(`/medications?medicine=${id}`)
   await page.getByRole('button', { name: 'Log a dose', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Taken at Now · 10:00' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Taken at Now (10:00)' })).toBeVisible()
   await capture('unscheduled')
-  await dialog.getByRole('button', { name: 'Taken at Now · 10:00' }).click()
+  await dialog.getByRole('button', { name: 'Taken at Now (10:00)' }).click()
   await capture('unscheduled-times')
   await dialog.getByRole('button', { name: '30 min ago' }).click()
   await dialog.getByRole('button', { name: 'Save as taken' }).click()
-  await expect(toastMessage(page, 'Vitamin D · Taken at 09:30, 1 tablet')).toBeVisible()
+  await expect(toastMessage(page, 'Vitamin D: Taken at 09:30, 1 tablet')).toBeVisible()
 
   await page.goto('/')
   await page.getByRole('button', { name: /^Review dose for Vitamin D/ }).click()
@@ -246,7 +246,7 @@ test('capture older and Unscheduled dose drawers', { tag: '@visual' }, async ({ 
   // Logging today's dose opens the same row with its quick picks.
   await page.getByRole('button', { name: /^Record dose for Capture Fixture Medicine/ }).click()
   await dialog.getByRole('button', { name: 'I took it', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Taken at Now · 10:00' }).click()
+  await dialog.getByRole('button', { name: 'Taken at Now (10:00)' }).click()
   await expect(dialog.getByRole('button', { name: 'At 08:00' })).toBeVisible()
   await capture('today-times')
 })
@@ -270,13 +270,13 @@ test.describe('History cards', () => {
     await expect(
       page
         .getByRole('listitem')
-        .filter({ has: page.getByRole('heading', { name: '10:00 · Magnesium' }) }),
+        .filter({ has: page.getByRole('heading', { name: '10:00: Magnesium' }) }),
     ).toContainText('Skipped 10:15')
     expect(await scrollsHorizontally(page)).toBe(false)
     await captureSettled(page, { path: resolve(out!, 'history-cards-top-402x874.png') })
     const last = page
       .getByRole('listitem')
-      .filter({ has: page.getByRole('heading', { name: '23:30 · Prednisolone' }) })
+      .filter({ has: page.getByRole('heading', { name: '23:30: Prednisolone' }) })
     await last.scrollIntoViewIfNeeded()
     await expect(last).toContainText('Taken 00:40')
     await expect(last).toContainText('Fri 15 Jun')
@@ -298,9 +298,9 @@ test.describe('History cards', () => {
     await review.getByRole('button', { name: 'I skipped it', exact: true }).click()
     await review.getByRole('button', { name: 'Save as skipped' }).click()
     const saving = page.getByRole('listitem', { includeHidden: true }).filter({
-      has: page.getByRole('heading', { name: '12:00 · Iron bisglycinate', includeHidden: true }),
+      has: page.getByRole('heading', { name: '12:00: Iron bisglycinate', includeHidden: true }),
     })
-    await expect(saving).toContainText('Saving · Skipped')
+    await expect(saving).toContainText('Saving: Skipped')
     await expect(saving).toHaveAttribute('data-variant', 'card')
     release()
     await review.getByRole('button', { name: 'Close dose details' }).click()
@@ -356,7 +356,7 @@ test('capture Clear dose confirmation and recovery', { tag: '@visual' }, async (
   await capture('retry')
   await page.unroute('**/api/schedules')
   await dialog.getByRole('button', { name: 'Try clearing again' }).click()
-  await expect(toastMessage(page, 'Capture Fixture Medicine 08:00 · Cleared')).toBeVisible()
+  await expect(toastMessage(page, 'Capture Fixture Medicine 08:00: Cleared')).toBeVisible()
   await expect(dialog).toHaveCount(0)
   await capture('receipt')
 })

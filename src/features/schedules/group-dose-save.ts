@@ -54,7 +54,7 @@ export async function saveGroupDoses(
     title:
       confirmed.length === 1
         ? outcomeConfirmation({ ...medicine, previous: 'Due now', record, today: reference })
-        : `${confirmed.length} doses ${formatTime(record.dueAt)}${dueDay}${record.outcome === 'Taken' ? ` · Taken at ${formatTime(record.takenAt)}${takenDay}` : ' Skipped'}`,
+        : `${confirmed.length} doses ${formatTime(record.dueAt)}${dueDay}${record.outcome === 'Taken' ? `: Taken at ${formatTime(record.takenAt)}${takenDay}` : ': Skipped'}`,
     type: record.outcome === 'Taken' ? 'success' : 'skipped',
   })
 }

@@ -103,9 +103,9 @@ test('one Save records each chosen amount at the shared chosen time and announce
   expect(requests).toHaveLength(3)
   expect(requests.map(({ takenAt }) => takenAt)).toEqual(Array(3).fill('2026-11-09T06:55:00.000Z'))
   expect(requests.map(({ quantity }) => quantity).sort()).toEqual([1, 1, 1.5])
-  expect(screen.getByText('3 doses 09:55 · Taken at 09:55')).toBeVisible()
-  expect(screen.queryByText(/Zinc 09:55 · Taken/)).toBeNull()
-  expect(screen.queryByText(/Cetirizine 09:55 · Taken/)).toBeNull()
+  expect(screen.getByText('3 doses 09:55: Taken at 09:55')).toBeVisible()
+  expect(screen.queryByText(/Zinc 09:55: Taken/)).toBeNull()
+  expect(screen.queryByText(/Cetirizine 09:55: Taken/)).toBeNull()
 })
 
 // Catches writing on the outcome switch and losing the single group receipt for skips.
@@ -132,7 +132,7 @@ test('switching to skipped waits for Save and confirms all skips with one receip
     expect(request).not.toHaveProperty('quantity')
     expect(request).not.toHaveProperty('takenAt')
   }
-  expect(screen.getByText('3 doses 09:55 Skipped')).toBeVisible()
+  expect(screen.getByText('3 doses 09:55: Skipped')).toBeVisible()
 })
 
 // Catches resending confirmed doses or changing an unconfirmed attempt's identity on retry.
@@ -169,8 +169,8 @@ test.each([
     expect(
       screen.getByText(
         failed.length === 1
-          ? '2 doses 09:55 · Taken at 10:00'
-          : 'Omega 3 09:55 · Taken at 10:00, 1 capsule',
+          ? '2 doses 09:55: Taken at 10:00'
+          : 'Omega 3 09:55: Taken at 10:00, 1 capsule',
       ),
     ).toBeVisible()
     fail = false
@@ -185,8 +185,8 @@ test.each([
       expect(
         screen.getByText(
           failed.length === 1
-            ? 'Cetirizine 09:55 · Taken at 10:00, 1 tablet'
-            : '2 doses 09:55 · Taken at 10:00',
+            ? 'Cetirizine 09:55: Taken at 10:00, 1 tablet'
+            : '2 doses 09:55: Taken at 10:00',
         ),
       ).toBeVisible()
     } else {
@@ -208,7 +208,7 @@ test.each([
       await waitFor(() => expect(screen.queryByRole('dialog', { name: '3 doses' })).toBeNull())
       expect(requests).toHaveLength(3)
       expect(
-        screen.getByText('Cetirizine 09:55 · already saved as taken at 10:00, 1 tablet'),
+        screen.getByText('Cetirizine 09:55: already saved as taken at 10:00, 1 tablet'),
       ).toBeVisible()
     }
   },

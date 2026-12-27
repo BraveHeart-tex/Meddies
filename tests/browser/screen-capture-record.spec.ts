@@ -243,11 +243,11 @@ test.describe('Edit details groups', () => {
       await amount.fill('1')
       await page.getByRole('button', { name: 'Continue', exact: true }).click()
     }
-    await expect(page.getByText('Current schedule · 08:00')).toBeVisible()
+    await expect(page.getByText('Current schedule at 08:00')).toBeVisible()
     await captureCorrection('type-current-schedule-repair')
     await amount.fill('1')
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expect(page.getByText('Earlier schedule · 08:00')).toBeVisible()
+    await expect(page.getByText('Earlier schedule at 08:00')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'How many capsules per dose?' })).toBeFocused()
     await captureCorrection('type-earlier-schedule-repair')
     await amount.fill('2')
@@ -260,7 +260,7 @@ test.describe('Edit details groups', () => {
     await page.getByRole('textbox', { name: 'Current count' }).fill('16')
     await page.getByRole('button', { name: 'Review changes' }).click()
     await expect(page.getByRole('heading', { name: 'Review your changes' })).toBeFocused()
-    await expect(page.getByText('24 doses · 2 schedules')).toBeVisible()
+    await expect(page.getByText('24 doses, 2 schedules')).toBeVisible()
     await captureCorrection('type-final-review-tracked')
     await page.context().setOffline(true)
     try {

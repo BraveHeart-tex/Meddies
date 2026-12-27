@@ -70,7 +70,7 @@ export function TakenTimeRow({
   const value = !local
     ? 'Choose a time'
     : values.when === 'now'
-      ? `Now · ${local.slice(11)}`
+      ? `Now (${local.slice(11)})`
       : `${local.slice(11)} ${day}`
 
   function close() {

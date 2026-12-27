@@ -34,7 +34,7 @@ function renderQuietHours() {
 
 /** Quiet hours' row, which holds its own save alert. */
 const group = () =>
-  screen.getByText('Quiet hours · 23:00-08:00').closest<HTMLElement>('[role="listitem"]')!
+  screen.getByText('Quiet hours (23:00-08:00)').closest<HTMLElement>('[role="listitem"]')!
 const toggle = () => screen.getByRole('switch', { name: 'Quiet hours on all your devices' })
 
 /** Answers every read with the saved value. */

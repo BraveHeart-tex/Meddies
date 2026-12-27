@@ -5,14 +5,14 @@ import { intervalLabel } from './interval-preview'
 const isToday = (dose: string, today: string) => istanbulDate(new Date(dose)) === today
 
 /** 'Next at 11:00', or 'Next Fri 4 Dec at 09:00' when the dose isn't today. */
-export function nextDoseLabel(next: string, today: string) {
+export function nextDoseLabel(next: string, today: string, prefix = 'Next') {
   const day = isToday(next, today) ? '' : `${formatShortDay(next, today)} `
-  return `Next ${day}at ${formatTime(next)}`
+  return `${prefix} ${day}at ${formatTime(next)}`
 }
 
-/** 'Every 7 hours · Next at 11:00', naming the day only when it isn't today. */
+/** 'Every 7 hours, next at 11:00', naming the day only when it isn't today. */
 export function intervalRowSummary(hours: number, next: string, today: string) {
-  return `${intervalLabel(hours)} · ${nextDoseLabel(next, today)}`
+  return `${intervalLabel(hours)}, ${nextDoseLabel(next, today, 'next')}`
 }
 
 /** Upcoming doses of an Interval schedule: the time, then the day it falls on. */

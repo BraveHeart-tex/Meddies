@@ -38,7 +38,7 @@ test('changing an Unscheduled dose from Today saves the new intake and says so',
     }),
   )
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
-  expect(drawer).toHaveTextContent(/Not on a schedule · today.*Taken 09:30/)
+  expect(drawer).toHaveTextContent(/Not on a schedule, today.*Taken 09:30/)
   expect(
     within(drawer).getByRole('button', { name: 'Taken at 09:30 today, 30 min ago' }),
   ).toBeVisible()
@@ -54,7 +54,7 @@ test('changing an Unscheduled dose from Today saves the new intake and says so',
   )
   await pickTime(user, '09:15')
   await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await screen.findByText('Ibuprofen · Taken at 09:15, 1 tablet')).toBeVisible()
+  expect(await screen.findByText('Ibuprofen: Taken at 09:15, 1 tablet')).toBeVisible()
   expect(state.writes[0]).toMatchObject({
     doseId: morningIbuprofen.id,
     expectedRevision: 0,
@@ -176,7 +176,7 @@ test('changing only the amount of an Unscheduled dose names the new amount', asy
   await user.clear(amount)
   await user.type(amount, '2')
   await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
-  expect(await screen.findByText('Ibuprofen 09:30 · now 2 tablets')).toBeVisible()
+  expect(await screen.findByText('Ibuprofen 09:30: now 2 tablets')).toBeVisible()
 })
 
 test('Remove dose asks first, then the dose leaves Today with its Toast', async () => {
@@ -196,7 +196,7 @@ test('Remove dose asks first, then the dose leaves Today with its Toast', async 
   expect(state.writes).toHaveLength(0)
   await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
   await user.click(within(drawer).getByRole('button', { name: 'Remove dose' }))
-  expect(await screen.findByText('Ibuprofen 09:30 · dose removed')).toBeVisible()
+  expect(await screen.findByText('Ibuprofen 09:30: dose removed')).toBeVisible()
   expect(state.writes[0]).toEqual(
     expect.objectContaining({ doseId: morningIbuprofen.id, expectedRevision: 0, removed: true }),
   )
@@ -205,7 +205,7 @@ test('Remove dose asks first, then the dose leaves Today with its Toast', async 
       screen.queryByRole('button', { name: /^Review dose for Ibuprofen/ }),
     ).not.toBeInTheDocument(),
   )
-  expect(screen.getByRole('heading', { name: 'Logged · 1' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Logged (1)' })).toBeVisible()
   // The row and its drawer are gone, so focus lands on Today's heading.
   await waitFor(() => expect(screen.getByRole('heading', { name: 'Your doses' })).toHaveFocus())
 })

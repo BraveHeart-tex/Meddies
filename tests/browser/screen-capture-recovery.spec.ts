@@ -193,7 +193,7 @@ test('capture save recovery copy', { tag: '@visual' }, async ({ page }) => {
       await page.getByRole('button', { name: 'I took it', exact: true }).click()
     },
     save: 'Save as taken',
-    receipt: 'Capture Fixture Medicine 08:00 · Taken at 09:00, 1 tablet',
+    receipt: 'Capture Fixture Medicine 08:00: Taken at 09:00, 1 tablet',
   })
   await captureDoseReceipt({
     name: 'unscheduled',
@@ -202,7 +202,7 @@ test('capture save recovery copy', { tag: '@visual' }, async ({ page }) => {
       await page.getByRole('button', { name: 'Log a dose', exact: true }).click()
     },
     save: 'Save as taken',
-    receipt: 'Capture Fixture Medicine · Taken at 09:00, 1 tablet',
+    receipt: 'Capture Fixture Medicine: Taken at 09:00, 1 tablet',
     motion: 'reduce',
   })
 })

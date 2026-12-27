@@ -45,10 +45,10 @@ test('Today lists an Unscheduled dose in Logged by its taken time, marked and ne
   expect(shown[0]).toMatch(/^20:00.*Magnesium/)
   expect(shown[1]).toMatch(/^08:00.*Magnesium/)
   // A dash, not a time, in the time column, and the taken time in the badge (238·A1).
-  expect(shown[2]).toMatch(/^09:30 · Not on a schedule · Ibuprofen200 mg1\u00a0tabletTaken 09:30$/)
-  const card = screen.getByRole('heading', { name: /^09:30 · Not on a schedule · ?Ibuprofen$/ })
-  expect(doseFacts(card.closest('li')!)).toEqual(['200 mg · 1 tablet'])
-  expect(screen.getByRole('heading', { name: 'Logged · 2' })).toBeVisible()
+  expect(shown[2]).toMatch(/^09:30, Not on a schedule: Ibuprofen200 mg, 1\u00a0tabletTaken 09:30$/)
+  const card = screen.getByRole('heading', { name: /^09:30, Not on a schedule: ?Ibuprofen$/ })
+  expect(doseFacts(card.closest('li')!)).toEqual(['200 mg, 1 tablet'])
+  expect(screen.getByRole('heading', { name: 'Logged (2)' })).toBeVisible()
   expect(
     screen.getByRole('heading', { name: 'Up next' }).closest('[data-slot=card]'),
   ).toHaveTextContent('Magnesium')
@@ -61,7 +61,7 @@ test('a Today with only Unscheduled doses lists them instead of its empty state'
     doses: [morningIbuprofen, dose(2, '2026-11-14T04:15:00.000Z', 2)],
   })
   renderToday()
-  expect(await screen.findByRole('heading', { name: 'Logged · 2' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Logged (2)' })).toBeVisible()
   expect((await rows())[0]).toMatch(/^07:15.*2\u00a0tablets/)
   expect(screen.queryByText('No scheduled doses')).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Up next' })).not.toBeInTheDocument()
@@ -95,7 +95,7 @@ test('History shows Unscheduled doses in time order and counts scheduled doses o
     .map((row) => row.textContent ?? '')
   expect(shown).toHaveLength(4)
   expect(shown.map((row) => row.slice(0, 5))).toEqual(['08:00', '15:10', '20:00', '23:30'])
-  expect(shown[3]).toMatch(/^23:30 · Not on a schedule · Ibuprofen200 mg½\u00a0tabletTaken 23:30$/)
+  expect(shown[3]).toMatch(/^23:30, Not on a schedule: Ibuprofen200 mg, ½\u00a0tabletTaken 23:30$/)
   expect(screen.getByText('0 of 2 scheduled doses logged')).toBeVisible()
 })
 
@@ -114,7 +114,7 @@ test('a History day with only Unscheduled doses shows no logged count', () => {
     </QueryClientProvider>,
   )
   expect(
-    screen.getByRole('heading', { name: /^23:30 · Not on a schedule · ?Ibuprofen$/ }),
+    screen.getByRole('heading', { name: /^23:30, Not on a schedule: ?Ibuprofen$/ }),
   ).toBeVisible()
   expect(screen.queryByText(/ of \d+ scheduled doses logged$/)).not.toBeInTheDocument()
 })
@@ -129,7 +129,7 @@ test('Log a dose sits under the schedule with or without one and lists no past d
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   expect(drawer).toHaveTextContent('Not on a schedule')
   await openTakenTimes(user, drawer)
-  expect(within(drawer).getByRole('button', { name: 'Now · 10:00' })).toHaveAttribute(
+  expect(within(drawer).getByRole('button', { name: 'Now (10:00)' })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
@@ -161,9 +161,7 @@ test('Log a dose shows field errors, then saves another minute yesterday and nam
   await pickTime(user, '23:30')
   await user.click(screen.getByLabelText('Fewer: Amount'))
   await user.click(screen.getByRole('button', { name: 'Save as taken' }))
-  expect(
-    await screen.findByText('Ibuprofen · Taken at 23:30 on Fri 13 Nov, ½ tablet'),
-  ).toBeVisible()
+  expect(await screen.findByText('Ibuprofen: Taken at 23:30 on Fri 13 Nov, ½ tablet')).toBeVisible()
   expect(state.writes[0]).toMatchObject({
     medicineId: ibuprofen.id,
     takenAt: '2026-11-13T20:30:00.000Z',
@@ -182,7 +180,7 @@ test('Log a dose saves a quick time', async () => {
   const drawer = await screen.findByRole('dialog', { name: 'Ibuprofen' })
   await pickTakenTime(user, '10 min ago', drawer)
   await user.click(within(drawer).getByRole('button', { name: 'Save as taken' }))
-  expect(await screen.findByText('Ibuprofen · Taken at 09:50, 1 tablet')).toBeVisible()
+  expect(await screen.findByText('Ibuprofen: Taken at 09:50, 1 tablet')).toBeVisible()
   expect(state.writes[0]).toMatchObject({ takenAt: '2026-11-14T06:50:00.000Z', quantity: 1 })
 })
 
@@ -196,7 +194,7 @@ test('Not on a schedule logs Now without recording the offered scheduled dose', 
   expect(drawer).toHaveTextContent('Not on a schedule')
   expect(within(drawer).queryByText('Which dose did you take?')).not.toBeInTheDocument()
   await user.click(within(drawer).getByRole('button', { name: 'Save as taken' }))
-  expect(await screen.findByText('Magnesium · Taken at 10:00, 1 tablet')).toBeVisible()
+  expect(await screen.findByText('Magnesium: Taken at 10:00, 1 tablet')).toBeVisible()
   expect(state.writes).toEqual([
     expect.objectContaining({
       medicineId: magnesium.id,
@@ -240,7 +238,7 @@ test('a lost response keeps the details and retries the same attempt, so one dos
   expect(await within(drawer).findByText('That might not have saved.')).toBeVisible()
   expect(drawer).toHaveTextContent('Might not have saved')
   await user.click(within(drawer).getByRole('button', { name: 'Try saving as taken again' }))
-  expect(await screen.findByText('Ibuprofen · Taken at 10:00, 1 tablet')).toBeVisible()
+  expect(await screen.findByText('Ibuprofen: Taken at 10:00, 1 tablet')).toBeVisible()
   expect(state.writes).toHaveLength(2)
   expect(state.writes[1]).toEqual(state.writes[0])
   expect(state.doses).toHaveLength(1)
@@ -276,7 +274,7 @@ test('a confirmed log shows the new Stock count on Medication detail', async () 
   expect(await screen.findByText('24 tablets left')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Log a dose' }))
   await user.click(await screen.findByRole('button', { name: 'Save as taken' }))
-  expect(await screen.findByText('Ibuprofen · Taken at 10:00, 1 tablet')).toBeVisible()
+  expect(await screen.findByText('Ibuprofen: Taken at 10:00, 1 tablet')).toBeVisible()
   expect(await screen.findByText('23 tablets left', {}, { timeout: 3000 })).toBeInTheDocument()
 })
 
