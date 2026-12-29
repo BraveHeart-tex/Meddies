@@ -42,7 +42,7 @@ function renderToday(reminder: string | null = null) {
   render(
     <QueryClientProvider client={client}>
       <Toaster>
-        <ReminderLinkProvider occurrence={reminder}>
+        <ReminderLinkProvider link={{ occurrence: reminder }}>
           <TodayPanel initialNow={initialNow} />
         </ReminderLinkProvider>
       </Toaster>

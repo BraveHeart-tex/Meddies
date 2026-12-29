@@ -16,6 +16,7 @@ import { DoseDrawer } from '../schedules/dose-drawer'
 import { DoseFacts } from '../schedules/dose-facts'
 import { DoseSaveProblem } from '../schedules/dose-save-problem'
 import { DoseStatusBadge } from '../schedules/dose-status-badge'
+import { useReminderLinkLeave } from '../schedules/reminder-link-provider'
 import { localMinute, takenFormDefaults } from '../schedules/taken-time'
 import type { UnscheduledDose } from './contract'
 import { takenWhen } from './messages'
@@ -101,10 +102,19 @@ export function UnscheduledDoseRow({
     discardSessionFormDraft(client, draftKey)
     save.dismiss()
     setConfirming(false)
+    hide()
+  }
+  function hide() {
     setOpen(false)
     setHasActions(false)
     setChanged(false)
   }
+  // A Reminder link closes the drawer like navigation, keeping a started change.
+  useReminderLinkLeave(() => {
+    if (!open) return
+    hide()
+    setConfirming(save.unconfirmed && attemptKind === 'remove')
+  })
 
   return (
     <Item render={<li data-dose-id={dose.id} />} variant="card" className={className}>

@@ -83,7 +83,7 @@ function renderDay(props: Partial<Parameters<typeof HistoryDay>[0]> = {}, remind
   return render(
     <QueryClientProvider client={createQueryClient()}>
       <SchedulingClockProvider serverNow="2026-11-06T09:00:00.000Z">
-        <ReminderLinkProvider occurrence={reminder ?? null}>
+        <ReminderLinkProvider link={{ occurrence: reminder ?? null }}>
           <HistoryDay
             date="2026-11-05"
             today="2026-11-06"

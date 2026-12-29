@@ -138,6 +138,9 @@ eligibility; all doses remain unconfirmed unless specified.
 - Tapping a several-dose reminder opens the screen that lists them, with no drawer: Today when
   their due day is today, otherwise History for that day.
 - A signed-out tap opens its destination after sign-in.
+- A tap while Meddies is open and signed in shows its destination inside the running app, without
+  reloading. It replaces any open dose drawer and keeps that drawer's draft. When the app does not
+  answer the tap, the window loads the link instead.
 
 ## #31 - Approved follow-up reminder rules (November 17, 2026)
 

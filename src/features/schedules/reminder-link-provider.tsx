@@ -6,14 +6,47 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import { reminderLinkParam } from './reminder-link'
 
-type ReminderLinkState = { occurrence: string | null; consume: () => void }
+/**
+ * What one server render of Today or History found in its URL. Each render sends a new object,
+ * so two links to the same Occurrence stay distinct (#817).
+ */
+export type RenderedLink = { occurrence: string | null }
+type ReminderLinkState = {
+  link: RenderedLink
+  /** The Occurrence still waiting for its drawer. */
+  pending: string | null
+  consume: () => void
+}
 
-const ReminderLink = createContext<ReminderLinkState>({ occurrence: null, consume: () => {} })
+const noLink: RenderedLink = { occurrence: null }
+const ReminderLink = createContext<ReminderLinkState>({
+  link: noLink,
+  pending: null,
+  consume: () => {},
+})
+
+let mountedLink: RenderedLink | null = null
+
+/**
+ * Whether following `href` needs `router.refresh()` after the push. Consuming a link leaves its
+ * parameter in the router's rendered page, so pushing the same link on that screen again reuses
+ * the page without asking the server. A link that redirects renders its screen anew by itself.
+ */
+export function reusesRenderedLink(href: string) {
+  const { pathname, searchParams } = new URL(href, window.location.origin)
+  const occurrence = searchParams.get(reminderLinkParam)
+  return (
+    occurrence !== null &&
+    occurrence === mountedLink?.occurrence &&
+    pathname === window.location.pathname
+  )
+}
 
 /**
  * Holds the Occurrence a server-verified Reminder link names until its row's dose drawer opens.
@@ -21,19 +54,25 @@ const ReminderLink = createContext<ReminderLinkState>({ occurrence: null, consum
  * and reload never reopen the drawer and no server request runs (#367).
  */
 export function ReminderLinkProvider({
-  occurrence,
+  link,
   children,
 }: {
-  occurrence: string | null
+  link: RenderedLink
   children: ReactNode
 }) {
-  const [pending, setPending] = useState(occurrence)
-  // A later link on the same mounted screen opens its own dose.
-  const [linked, setLinked] = useState(occurrence)
-  if (linked !== occurrence) {
-    setLinked(occurrence)
-    setPending(occurrence)
+  const [pending, setPending] = useState(link.occurrence)
+  // A later link on the same mounted screen opens its own dose, or the same one again.
+  const [current, setCurrent] = useState(link)
+  if (current !== link) {
+    setCurrent(link)
+    setPending(link.occurrence)
   }
+  useEffect(() => {
+    mountedLink = link
+    return () => {
+      mountedLink = null
+    }
+  }, [link])
   const consume = useCallback(() => {
     setPending(null)
     const url = new URL(window.location.href)
@@ -41,24 +80,36 @@ export function ReminderLinkProvider({
     window.history.replaceState(null, '', `${url.pathname}${url.search}`)
   }, [])
   return (
-    <ReminderLink.Provider value={{ occurrence: pending, consume }}>
-      {children}
-    </ReminderLink.Provider>
+    <ReminderLink.Provider value={{ link, pending, consume }}>{children}</ReminderLink.Provider>
   )
 }
 
 /**
  * Runs `open` once, after the dose's row has mounted with its data, when the Reminder link names
- * this dose.
+ * this dose. Runs `leave` when a link names another dose, or a later one names none, so a link
+ * never shows its screen under this dose's drawer. `leave` keeps drafts, as navigation does.
  */
-export function useReminderLinkOpen(doseId: string, open: () => void) {
-  const { occurrence, consume } = useContext(ReminderLink)
-  const linked = occurrence === doseId
-  const openLinked = useEffectEvent(() => {
-    consume()
-    open()
+export function useReminderLinkOpen(doseId: string, open: () => void, leave: () => void) {
+  useRenderedLink(doseId, open, leave)
+}
+
+/** Runs `leave` when a Reminder link arrives, for a drawer no Reminder link opens. */
+export function useReminderLinkLeave(leave: () => void) {
+  useRenderedLink(null, leave, leave)
+}
+
+function useRenderedLink(doseId: string | null, open: () => void, leave: () => void) {
+  const { link, pending, consume } = useContext(ReminderLink)
+  const seen = useRef(link)
+  const follow = useEffectEvent((later: boolean) => {
+    if (pending !== null && pending === doseId) {
+      consume()
+      open()
+    } else if (pending !== null || later) leave()
   })
   useEffect(() => {
-    if (linked) openLinked()
-  }, [linked])
+    const later = seen.current !== link
+    seen.current = link
+    follow(later)
+  }, [link, pending])
 }

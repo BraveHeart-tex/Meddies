@@ -90,7 +90,7 @@ export default async function HistoryPage({
           <ScreenStack>
             <AppHeader title="History" />
             <HistoryDateNav today={today} />
-            <ReminderLinkProvider occurrence={occurrence}>
+            <ReminderLinkProvider link={{ occurrence }}>
               <Suspense fallback={<HistoryDayFallback date={date} today={today} notice={notice} />}>
                 <HistoryDateResults date={date} today={today} notice={notice} state={state} />
               </Suspense>

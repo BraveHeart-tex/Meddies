@@ -9,7 +9,7 @@ import { SkippedForm } from './skipped-form'
 import { ReviewForm, TakenForm, takenForm } from './dose-forms'
 import { ClearDoseButton, ClearDoseConfirm } from './clear-dose-confirm'
 import { DoseTrigger } from './dose-trigger'
-import { DoseDrawer } from './dose-drawer'
+import { DoseDrawer, openDrawerHasFocus } from './dose-drawer'
 import { OutcomeChoice } from './outcome-choice'
 import { showDoseReceipt } from './dose-save-feedback'
 import { DoseStatusLine } from './dose-status-line'
@@ -127,7 +127,7 @@ export function DoseActions({
       setOpenedWithoutOutcome(false)
       // Up next's button now shows the following dose, so the close must not return to it.
       returnFocus.current = homeTrigger.current
-      requestAnimationFrame(() => returnFocus.current?.focus())
+      requestAnimationFrame(() => openDrawerHasFocus() || returnFocus.current?.focus())
       logFrom?.onClose()
     },
   })
@@ -194,8 +194,18 @@ export function DoseActions({
     if (!recorded && unconfirmed && attempt && attempt.outcome !== 'Cleared')
       choose(attempt.outcome)
   }
+  // Closes like navigation: a started log keeps its draft, and a review starts over.
+  function leaveDrawer() {
+    if (!drawerOpen) return
+    setDrawerOpen(false)
+    setClearing(false)
+    if (!reviewing) return
+    setEditor(null)
+    setReviewPin(null)
+    pinCorrection(null)
+  }
   // A Reminder link for this dose opens its drawer like a row tap (#367).
-  useReminderLinkOpen(dose.id, openDrawer)
+  useReminderLinkOpen(dose.id, openDrawer, leaveDrawer)
   // A Taken form that arrives after the drawer opened still takes the open focus from the title.
   useEffect(() => {
     const waiting = focusTakenAtOnOpen.current && document.activeElement === title.current
