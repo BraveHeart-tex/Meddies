@@ -126,7 +126,9 @@ export const builtFrames = [
         <AppShell current="/">
           <ScreenStack>
             <TodayHeader initialNow={NOW} />
-            <ReminderLinkProvider occurrence={`${magnesiumSchedule.id}:${morningTaken.dueAt}`}>
+            <ReminderLinkProvider
+              link={{ occurrence: `${magnesiumSchedule.id}:${morningTaken.dueAt}` }}
+            >
               <TodayPanel initialNow={NOW} />
             </ReminderLinkProvider>
           </ScreenStack>

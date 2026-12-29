@@ -80,7 +80,7 @@ export default async function HomePage({
         <AppShell>
           <ScreenStack>
             <TodayHeader initialNow={initialNow} givenName={session.user.givenName} />
-            <ReminderLinkProvider occurrence={occurrence}>
+            <ReminderLinkProvider link={{ occurrence }}>
               <TodayDosesSection initialNow={initialNow}>
                 <Suspense fallback={null}>
                   <TodayDoses state={state} />

@@ -61,13 +61,14 @@ const wallClockSyntax = [
     message: wallClockMessage,
   },
 ]
-// Wall clock owners: the server scheduling clock, the schedule operations default, and auth,
-// whose session lifetime is real time by design.
+// Wall clock owners: the server scheduling clock, the schedule operations default, auth, whose
+// session lifetime is real time by design, and tapped links, whose expiry the service worker sets.
 export const wallClockOwners = [
   'src/features/schedules/server.ts',
   'src/features/schedules/operations.ts',
   'src/features/auth/server.ts',
   'src/features/auth/session-boundary.tsx',
+  'src/features/device-registrations/tapped-links.tsx',
 ]
 
 const eslintConfig = defineConfig([

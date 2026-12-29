@@ -15,6 +15,11 @@ import { TypeTile } from '@/features/medicines/type-tile'
 import type { MedicineType } from '@/lib/quantity-policy'
 import { DiscardDoseChanges, type UnsavedDose } from './discard-dose-changes'
 
+/** Whether a Reminder link's drawer took over focus, so the drawer it replaced leaves it there. */
+export function openDrawerHasFocus() {
+  return !!document.activeElement?.closest('[role="dialog"][data-open]')
+}
+
 // Every dismissal path (swipe, Close, backdrop, Escape) discards the draft through onClose and
 // never saves. With unsaved changes each one stays open and asks first (715·A9); while a save is
 // pending, all of them are refused. A refused swipe snaps back.
@@ -78,7 +83,9 @@ export function DoseDrawer({
       <DrawerContent
         footer={footer}
         initialFocus={() => initialFocus?.() ?? titleRef.current}
-        finalFocus={finalFocus}
+        finalFocus={
+          finalFocus && (() => (openDrawerHasFocus() ? false : (finalFocus.current ?? true)))
+        }
       >
         <DrawerHeader className="flex-row items-center gap-3">
           {type && <TypeTile type={type} size="md" />}

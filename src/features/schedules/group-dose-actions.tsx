@@ -8,6 +8,7 @@ import type { Medicine } from '@/features/medicines/contract'
 import { discardSessionFormDraft, readSessionDraft, writeSessionDraft } from '@/lib/session-drafts'
 import { istanbulDate, type DoseOccurrence, type DoseOutcomeRecord } from './contract'
 import { doseSaveKey } from './dose-saves'
+import { useReminderLinkLeave } from './reminder-link-provider'
 import { GroupDoseDrawer, groupDoseForm } from './group-dose-drawer'
 import { useDoseSaves } from './use-dose-outcome-mutation'
 import type { TakenFormValues } from './taken-form-schema'
@@ -31,7 +32,10 @@ export function useGroupDoseActions(doses: DoseOccurrence[], medicines: Medicine
   const [draft, setDraft] = useState(
     () => readSessionDraft<GroupDoseDraft>(client, draftKey) ?? null,
   )
-  const [restored] = useState(draft !== null)
+  const [restored, setRestored] = useState(draft !== null)
+  const [open, setOpen] = useState(draft !== null)
+  // A Reminder link closes the drawer like navigation; its button then restores the kept draft.
+  useReminderLinkLeave(() => setOpen(false))
   const current = useRef(draft)
   groupDoseForm.usePreload()
   const update = useCallback(
@@ -65,8 +69,11 @@ export function useGroupDoseActions(doses: DoseOccurrence[], medicines: Medicine
         size="lg"
         className="w-full"
         aria-haspopup="dialog"
-        aria-expanded={draft !== null}
+        aria-expanded={open}
         onClick={() => {
+          setOpen(true)
+          setRestored(draft !== null)
+          if (draft) return
           const next: GroupDoseDraft = {
             members: eligible.map((dose) => ({
               dose,
@@ -89,7 +96,7 @@ export function useGroupDoseActions(doses: DoseOccurrence[], medicines: Medicine
     ) : null
   return {
     trigger,
-    drawer: draft && (
+    drawer: draft && open && (
       <GroupDoseDrawer draft={draft} restored={restored} update={update} close={close} />
     ),
   }

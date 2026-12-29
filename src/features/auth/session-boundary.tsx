@@ -7,6 +7,7 @@ import { SessionSaveFeedback } from './session-save-feedback'
 import { SignInScreen } from './sign-in-screen'
 import { isServer, QueryClientProvider } from '@tanstack/react-query'
 import { RegistrationUpkeep } from '@/features/device-registrations/registration-upkeep'
+import { TappedLinks } from '@/features/device-registrations/tapped-links'
 import { confirmSessionEnd } from '@/lib/session-check'
 import { createQueryClient, sessionQueryClient } from '@/lib/session-query-client'
 
@@ -14,7 +15,8 @@ import { createQueryClient, sessionQueryClient } from '@/lib/session-query-clien
  * Replaces authenticated content with sign-in at session end: the absolute deadline without a
  * request, and a server-confirmed end when the page returns. Reads and saves confirm their own 401s.
  * Provides the session's Query client: one per server request, one per browser session, and
- * keeps this device's registration current once per signed-in launch.
+ * keeps this device's registration current once per signed-in launch. Follows tapped
+ * notifications while signed in.
  */
 export function SessionBoundary({
   ownerId,
@@ -64,6 +66,7 @@ export function SessionBoundary({
       <EntryFocus />
       <SessionSaveFeedback />
       <RegistrationUpkeep />
+      <TappedLinks />
       {children}
     </QueryClientProvider>
   )
